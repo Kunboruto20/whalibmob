@@ -66,6 +66,25 @@ for (const mode of ['primary', 'web']) {
     assert.equal(c.acks().length, 1);
   });
 
+  test(`${mode}: the ack echoes participant and recipient when the stanza carries them`, () => {
+    const c = client(mode);
+    c._handleNotification(notif('picture', {
+      participant: '40700000000@s.whatsapp.net',
+      recipient:   '40711111111@s.whatsapp.net'
+    }));
+    const a = c.acks()[0].attrs;
+    assert.equal(a.participant, '40700000000@s.whatsapp.net');
+    assert.equal(a.recipient,   '40711111111@s.whatsapp.net');
+  });
+
+  test(`${mode}: the ack omits participant and recipient when the stanza lacks them`, () => {
+    const c = client(mode);
+    c._handleNotification(notif('picture'));
+    const a = c.acks()[0].attrs;
+    assert.ok(!('participant' in a));
+    assert.ok(!('recipient' in a));
+  });
+
   test(`${mode}: a receipt is acked even when a listener throws`, () => {
     const c = client(mode, () => { throw new Error('listener failed'); });
     c._captureReceipt = () => {};
