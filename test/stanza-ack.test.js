@@ -95,6 +95,21 @@ for (const mode of ['primary', 'web']) {
     assert.equal(acks[0].attrs.class, 'receipt');
     assert.equal(acks[0].attrs.type, 'read');
   });
+
+  test(`${mode}: a group receipt's participant is acked as participant, not recipient`, () => {
+    const c = client(mode);
+    c._captureReceipt = () => {};
+    c._handleRetryFromRecipient = () => {};  // retry receipt would trigger a resend
+    c._handleReceipt(new BinaryNode('receipt', {
+      id: 'R2', from: '120363000000000000@g.us', type: 'retry',
+      participant: '5511999999999@s.whatsapp.net'
+    }, null));
+    const a = c.acks()[0].attrs;
+    assert.equal(a.class, 'receipt');
+    assert.equal(a.type, 'retry');
+    assert.equal(a.participant, '5511999999999@s.whatsapp.net');
+    assert.ok(!('recipient' in a), 'participant must not be put on recipient');
+  });
 }
 
 test('primary: the pairing notification keeps its own ack (no second one)', () => {
