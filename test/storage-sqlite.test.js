@@ -2,15 +2,6 @@
 
 // What the SQLite backend has to get right beyond the shared contract, which
 // storage-backend.test.js already runs against it.
-//
-// Two of these exist because of something the driver does that a test would
-// not think to look for. node:sqlite binds a string to a TEXT column as a C
-// string, so a value carrying a NUL byte arrives truncated and the session
-// loads with keys that are silently wrong from that byte on — which is why the
-// column holds BLOBs and why the first test here is about a NUL. The other is
-// the file handle: a number's two halves and fifty other numbers are all one
-// database, and the handle they share is counted, so one of them finishing
-// must not close the file under the rest.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

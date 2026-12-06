@@ -3,14 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 // The primary bootstraps a newly linked companion with the history it holds:
-// inline up to 64 KiB deflated, an md-msg-hist blob above that. What goes out
-// is pinned on disk first, so a resume sends those bytes and no others, and a
-// step whose outcome is unknown is never sent again without being asked to.
-//
-// The companion side is the same synthetic protocol peer as in
-// primary-linking.test.js, copied here, with a critical_block that keeps the
-// patches written to it. The notifications are read back with the fixture
-// schema, not with the library.
+// inline up to 64 KiB deflated, an md-msg-hist blob above that.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -42,12 +35,7 @@ const EMPTY = { source: 'owned_primary_store', messageCount: 0, conversationCoun
 // ─── the synthetic peer (after primary-linking.test.js) ─────────────────────
 
 // server holds critical_block as patches written to it, at the version the
-// server gave them, or as a snapshot blob reference. hangPatch: 'applied'
-// keeps the write and never answers it, 'lost' drops it and never answers it.
-// refusePatch: 'iq' answers the write with an IQ error, 'node' with an error
-// inside a result; either way nothing is kept.
-// control.hangAck / control.ackError pick the peer messages whose ACK never
-// comes or refuses.
+// server gave them, or as a snapshot blob reference.
 async function fixture(t) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'primary-history-test-'));
     fs.chmodSync(dir, 0o700);
@@ -199,10 +187,7 @@ function historyOf(hsn) {
 }
 const messageIds = history => history.conversations.flatMap(c => (c.messages || []).map(m => m.message.key.ID));
 // The RECENT chunk at 100% that follows every history: Web counts the history
-// as synced only once one has come. Always a blob, never inline: Web left one
-// sent inline at "downloading" for good. The notification points at exactly
-// what was uploaded, and it and the chunk both say RECENT at 100%; what the
-// chunk carries is returned.
+// as synced only once one has come.
 function recentOf(m) {
     const hsn = notificationOf(m);
     assert.equal(hsn.syncType, 3);
@@ -218,10 +203,8 @@ function recentOf(m) {
     assert.equal(chunk.progress, 100);
     return chunk;
 }
-// One that carries nothing at all: what follows a history no delta was asked for.
-// Its chunkOrder is 1: Web processes a RECENT chunk only as 1 once the initial
-// bootstrap is in, or as the one after the last it processed, so a chunk 0 sat
-// in its queue unprocessed for good (found live).
+// One that carries nothing at all: what follows a history no delta was asked
+// for.
 const EMPTY_RECENT = { syncType: 3, chunkOrder: 1, progress: 100 };
 function keyShareOf(m) {
     const key = decodeMessageContainer(plain(m)).appStateSyncKeyShare.keys[0];
@@ -872,11 +855,8 @@ test('a step its ACK refused is not sent again, even with resendUncertain', asyn
     assert.equal(f.requests.length, count);
 });
 
-// Web counts the history as synced only once a RECENT chunk at progress 100
-// has come (recentCompleted, in handleHistorySyncChunk). Without one it showed
-// "Syncing older messages" in the chat, and after two minutes "Syncing paused".
-// It goes as a blob even when the history rode inline: Web left a RECENT
-// chunk sent inline at "downloading" for good.
+// Web counts the history as synced only once a RECENT chunk at progress 100 has
+// come (recentCompleted, in handleHistorySyncChunk).
 test('a RECENT chunk at 100% always follows the history, empty when no delta was asked for', async t => {
     const f = await bootstrapFixture(t);
     const result = await f.client.bootstrapPrimaryCompanion({ history: async () => chatSnapshot(2) });

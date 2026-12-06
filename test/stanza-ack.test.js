@@ -1,14 +1,6 @@
 'use strict';
 
-// Every stanza the server pushes needs a transport <ack>. One that does not get
-// it is held server-side for ~5 minutes, after which the server ends the stream
-// with <stream:error><ack/></stream:error> and closes it — on every connection,
-// in both primary (mobile) and companion (web) mode, since they share the
-// handlers below.
-//
-// The notification handler acked only at the end of its body, so a branch that
-// returned early (a devices delta that verified, a mediaretry) or a listener
-// that threw left the stanza unacked. These tests pin the ack on every path.
+// Every stanza the server pushes needs a transport <ack>.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

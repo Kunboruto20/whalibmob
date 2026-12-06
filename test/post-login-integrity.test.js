@@ -2,12 +2,6 @@
 
 // Post-login integrity_payload and the ClientPayload fields a real client
 // always announces (sessionId 9, lc 24, yearClass 36, memClass 37).
-//
-// integrity_payload is the blob handed over in <ib><integrity_payload> in answer
-// to the server's SafetyNet nonce. It is the same AES-256-CBC envelope as the
-// registration _gi (key SHA256(std-base64(authkey)), IV‖ciphertext, PKCS7), but
-// the plaintext JSON has a fixed, wider key order and nests _ge and _ga as
-// objects. The live key order (reverse of 2.26.37.73) is checked exactly.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

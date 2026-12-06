@@ -1,9 +1,7 @@
 'use strict';
 
 // The ClientPayload and userAgent fields a real Android client always writes on
-// the Noise login, beyond the handful the library sent before. These are pure
-// fidelity: a login payload missing fields every genuine client carries is itself
-// a fingerprint. Checked here by decoding the protobuf field numbers on the wire.
+// the Noise login, beyond the handful the library sent before.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

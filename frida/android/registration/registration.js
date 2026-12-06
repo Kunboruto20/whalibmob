@@ -1,20 +1,9 @@
 /*
- * Registration parameter tracer  ·  libwhatsapp.so  ·  Android
- * ------------------------------------------------------------------
- * WhatsApp assembles the /code, /register and /exist request bodies as a
- * plain query string, then seals that string in an AES-256-GCM "ENC" envelope
- * before it ever reaches the socket. A network proxy therefore only sees the
- * opaque ciphertext. This agent instruments the GCM layer *inside*
- * libwhatsapp.so and reconstructs the registration payload in clear text,
- * exactly as the native client built it -- the same shape whalibmob's
- * lib/Registration.js produces, so the two can be diffed byte for byte.
- *
- * It follows both encryption entry points WhatsApp can take:
- *   - the one-shot  mbedtls_gcm_crypt_and_tag  (whole body in one call)
- *   - the streaming mbedtls_gcm_starts/update/finish (body fed in chunks,
- *     reassembled here per context pointer)
- *
- * Reference material. Run it on a device you own, with your own number.
+ * Registration parameter tracer · libwhatsapp.so · Android
+ * ------------------------------------------------------------------ WhatsApp
+ * assembles the /code, /register and /exist request bodies as a plain query
+ * string, then seals that string in an AES-256-GCM "ENC" envelope before it
+ * ever reaches the socket.
  */
 
 'use strict';

@@ -9,8 +9,7 @@ const { SignalProtocol } = require('../lib/signal/SignalProtocol');
 // test/fixtures/signal-legacy was written by the JavaScript Signal
 // implementation this library used before 5.41: two accounts with a session
 // between them, a sender key for a group, and messages encrypted by the old
-// code that were never read. The files are the ones a session directory
-// holds, untouched. Everything here has to work on them as it did before.
+// code that were never read.
 
 const FIX = path.join(__dirname, 'fixtures', 'signal-legacy');
 const meta = JSON.parse(fs.readFileSync(path.join(FIX, 'fixture.json'), 'utf8'));

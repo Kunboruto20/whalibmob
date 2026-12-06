@@ -3,13 +3,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 // Before a link is approved, find out whether the primary can finish it.
-// Approving one it cannot finish is the failure this exists to prevent: Web
-// hangs on "Loading chats" and then logs out.
-//
-// Two halves. evaluateReadiness is pure: facts in, verdict out, one test per
-// blocker. client.getPrimaryLinkReadiness gathers those facts from a client and
-// must never approve, send a message, write a patch or write the link journal;
-// that half runs against a synthetic server and reads back what went out.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -667,9 +660,7 @@ test('getPrimaryLinkReadiness reports a store it cannot read as a store that is 
 });
 
 // getPrimaryMessageStore() forgives a store that cannot write down what has
-// expired, and hands out what it holds. The bootstrap does not: its snapshot
-// is the sweeping one, and that throws. Readiness asks the way the bootstrap
-// does, so it never calls ready a store the bootstrap then cannot read.
+// expired, and hands out what it holds.
 const sweepFails = () => ({ snapshot: ({ sweep = true } = {}) => {
     if (sweep) throw C.failure('PRIMARY_MESSAGE_STORE_WRITE_FAILED');
     return kept();

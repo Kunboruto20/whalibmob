@@ -1,25 +1,6 @@
 'use strict';
 
 // DeviceSentMessage — the copy of a message that goes to our own other devices.
-//
-// When this account sends a direct message, every device it owns gets a copy of
-// it wrapped in a DeviceSentMessage. The wrapper exists for one reason: the
-// stanza those devices receive comes *from* this account, so `from` names the
-// sender and nothing names the chat. The chat is written in the envelope, and
-// only there.
-//
-// Two things were wrong with it.
-//
-// Sending: the message's messageContextInfo stayed buried inside the envelope.
-// It is a field of Message, and a recipient reads it from the outer Message —
-// so a poll echoed to our own devices reached them with no message secret and
-// none of them could decrypt a vote. The reference clients copy it up beside
-// the envelope. This one did not.
-//
-// Receiving: the envelope was opened and discarded. destinationJid never
-// reached the caller, so a message sent from the phone arrived with no way to
-// tell which conversation it belonged to. The reference client keeps both
-// fields on its device-sent metadata.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

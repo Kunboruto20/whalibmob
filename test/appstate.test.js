@@ -1,13 +1,6 @@
 'use strict';
 
 // App state, against the reference client's behaviour.
-//
-// Three things here are worth pinning down, because getting any of them wrong
-// is silent: the shape of an app-state key request (a collection stays
-// unreadable forever if the ask never goes out, and nothing errors), the LT
-// hash arithmetic on a snapshot as against a patch (a wrong subtraction fails
-// the snapshot MAC and the whole collection is discarded), and the fields a
-// decoded mutation carries out to a caller.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');
@@ -140,10 +133,7 @@ test('a patch displacing an earlier value subtracts it', () => {
 });
 
 test('a snapshot adds every record and subtracts none', () => {
-  // Two records sharing an index. The reference client hands its snapshot pass
-  // a callback that always answers "no previous value", so both are added and neither
-  // displaces the other. Displacing the first would leave us one value short
-  // of the hash the snapshot is signed against.
+  // Two records sharing an index.
   const gen = makeGenerator(newState(), { snapshot: true });
   gen.mix({ indexMac: idx(1), valueMac: val(1), remove: false });
   gen.mix({ indexMac: idx(1), valueMac: val(2), remove: false });

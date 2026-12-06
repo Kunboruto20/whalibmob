@@ -2,14 +2,6 @@
 
 // X25519 through Node's OpenSSL, against the JavaScript implementation it
 // replaces.
-//
-// This is the one change in the library where "it looks right" is worth
-// nothing. A shared secret that differs in one byte does not throw — it
-// produces a session that encrypts fine and decrypts to noise on the other
-// side, and the failure surfaces days later as messages that never arrive. So
-// every operation is compared byte for byte against curve25519-js over random
-// inputs, and the two signature operations are checked to still be the
-// JavaScript ones rather than quietly swapped for Ed25519.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

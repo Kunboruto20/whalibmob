@@ -2,19 +2,6 @@
 
 // Three fields of the /code request that described something other than the
 // phone the rest of the request declared.
-//
-// A registration payload is one statement about one handset. When two fields of
-// it disagree, the payload is wrong in the same plain way a wrong os_version
-// would be — it is not a matter of taste.
-//
-//   device_ram  was the constant 3.57 while the same request declared a Galaxy
-//               S24 Ultra. No such handset exists: the S24 Ultra ships with
-//               12 GB and no variant has ever had 3.57.
-//   pid         was process.pid — the Node process. In a container that is 1,
-//               and pid 1 on Android is init; no app process is ever 1.
-//   sim_mcc/mnc named one operator per country and could not be told otherwise,
-//               so every Romanian number registered as an Orange subscriber
-//               whatever SIM was actually in the phone.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

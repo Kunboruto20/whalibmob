@@ -1,9 +1,7 @@
 'use strict';
 
 // Interactive ("card") messages: body, optional header image, and up to three
-// native-flow buttons (link / call / copy / quick-reply). These are encoded by
-// hand, so the tests pin the protobuf field numbers on the wire — a wrong field
-// is a message WhatsApp silently drops.
+// native-flow buttons (link / call / copy / quick-reply).
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

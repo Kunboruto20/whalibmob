@@ -1,11 +1,7 @@
 'use strict';
 
 // A contact's status update can arrive as a top-level <status> stanza rather
-// than as a <message> from status@broadcast. It needs its own transport ack
-// (class="status"): one left unacked holds back the offline backlog and every
-// live message queued behind it, and the server then ends the stream with
-// <stream:error><ack class="status"/>. These tests pin the ack, the delivery
-// receipt and the routing — live and offline, in both modes.
+// than as a <message> from status@broadcast.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

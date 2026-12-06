@@ -12,12 +12,8 @@ const { SignalProtocol } = require('../lib/signal/SignalProtocol');
 const { createNewStore } = require('../lib/Store');
 const { BinaryNode } = require('../lib/BinaryNode');
 
-// A device that cannot read a group message sends a retry receipt carrying
-// the keys it holds. The answer goes to that device alone, under the same
-// message id, built from those keys, with the SenderKey distribution inside —
-// the way whatsmeow answers it. Nobody else in the group is sent anything.
-//
-// Signal is real on both sides: the bot and the device that asks.
+// A device that cannot read a group message sends a retry receipt carrying the
+// keys it holds.
 
 const PHONE   = '40700000001';
 const OWN_LID = '111000111@lid';

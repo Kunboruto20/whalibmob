@@ -3,13 +3,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 // The logic behind the CLI's link commands, tested without a terminal.
-//
-// The owner ran /link-code against real WhatsApp Web and it failed three ways:
-// the journal had nowhere to live, Web's duplicate requests from one browser
-// looked like several browsers, and after the approval nothing bootstrapped the
-// companion, so Web sat on "Loading chats" until it logged out. Every one of
-// those is a sequence of calls and a message to a person, so both are checked
-// here against a client that records what it was asked to do.
 
 const fs = require('node:fs');
 const path = require('node:path');

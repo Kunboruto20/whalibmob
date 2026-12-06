@@ -1,9 +1,6 @@
 'use strict';
 
-// Where a number's files live. Two layouts have to coexist: the current one,
-// a folder per number, and the legacy one where files sat loose in the base
-// directory. Picking the wrong one for an existing session loses it, so these
-// tests exercise both against a real temporary directory.
+// Where a number's files live.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

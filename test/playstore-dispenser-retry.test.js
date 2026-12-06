@@ -1,15 +1,6 @@
 'use strict';
 
 // Asking the Aurora token dispenser more than once.
-//
-// The dispenser is a free service shared by everyone who uses it, and the way it
-// sheds load is to refuse: 403 when it is rate limiting, 5xx when it is having a
-// bad minute. Both are usually over in seconds. Before this, one refusal ended
-// the whole APK download and the user was told to go and find an APK by hand —
-// for something that would have answered on the second try.
-//
-// A 400, by contrast, means the request itself is wrong and asking again only
-// makes the same error take three times as long to arrive.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

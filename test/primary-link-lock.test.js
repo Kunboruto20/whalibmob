@@ -10,17 +10,7 @@ const { PrimaryLinkStore } = require('../lib/PrimaryLinkStore');
 const { WhalibmobClient } = require('../lib/Client');
 const { createNewStore } = require('../lib/Store');
 
-// The primary link journal is guarded by a lock file. A process that crashed
-// used to leave that file behind, and every later link attempt failed with
-// PRIMARY_LINK_STORE_BUSY until someone deleted it by hand.
-//
-// Taking a lock over is only safe when its owner is provably gone: a paused
-// owner is alive, an owner on another host cannot be checked, two recoverers
-// can race, and an owner that lost its lock can still try to write. So a lock
-// is taken over automatically only from a dead process on this same boot of
-// this same host, through a single-winner mutex, and every journal write checks
-// that the lock and the journal's generation are still this owner's. Anything
-// else stays BUSY until an operator breaks the lock explicitly.
+// The primary link journal is guarded by a lock file.
 
 const STORE = path.join(__dirname, '..', 'lib', 'PrimaryLinkStore.js');
 const BINDING = 'synthetic-binding';
@@ -33,10 +23,7 @@ function scratch(t) {
     return { dir, file, lock: file + '.lock' };
 }
 
-// The other process. It is passed to `node -e` rather than kept as a file under
-// test/, so `node --test` never runs it on its own. 'crash' opens the store and
-// dies without closing it; 'hold' opens it and waits for commands on stdin;
-// 'die-in-takeover' is a recoverer killed while it holds the takeover mutex.
+// The other process.
 function child() {
     const fs = require('node:fs');
     const [storeModule, file, binding, mode] = process.argv.slice(1);
@@ -427,8 +414,7 @@ test('a live recoverer\'s mutex gives BUSY, marked as the mutex, even to an expl
 
 // Two takeovers interleaved deterministically, without timing: the code under
 // test is interrupted the first time it moves the takeover mutex aside, and
-// `during(aside)` runs there. The rename itself goes ahead unless `during`
-// returns true.
+// `during(aside)` runs there.
 const realRename = fs.renameSync;
 function interruptMutexSetAside(t, mutex, during) {
     let armed = true;
@@ -443,11 +429,7 @@ function interruptMutexSetAside(t, mutex, during) {
     t.after(() => { fs.renameSync = realRename; });
 }
 
-// B has judged a dead recoverer's mutex and is about to move it aside. In that
-// gap A clears it, takes the lock and finishes, with A's own new mutex standing
-// exactly where B's rename would have put the old one. That mutex is over: its
-// writer holds the lock now. Put back, it would block every later recovery,
-// explicit ones included, for as long as A lives.
+// B has judged a dead recoverer's mutex and is about to move it aside.
 test('two automatic recoverers on one stale mutex leave no mutex behind', t => {
     const { dir, file } = scratch(t);
     crashed(file);
@@ -467,10 +449,7 @@ test('two automatic recoverers on one stale mutex leave no mutex behind', t => {
     assert.deepEqual(fs.readdirSync(dir).sort(), ['journal.json', 'journal.json.lock']);
 });
 
-// Two operators breaking at once, both having judged the same stale mutex. X
-// either finishes entirely before Y moves anything, or is caught mid-way with
-// its new mutex where Y's rename would have put the old one. Either way exactly
-// one of them breaks the dead lock, and no file is left behind.
+// Two operators breaking at once, both having judged the same stale mutex.
 test('two explicit breakers on one stale mutex: one wins, nothing is left behind', t => {
     for (const variant of ['x finishes first', 'x mid-way']) {
         const { dir, file } = scratch(t);
@@ -520,9 +499,7 @@ test('a mutex written by the lock holder is finished and does not stop an explic
 });
 
 // A takeover is named by its token, not by its process: one process can hold
-// the lock through one store while another store in it writes a mutex. That
-// mutex belongs to a takeover that has not got the lock, live and fresh, and
-// even an explicit break leaves it be.
+// the lock through one store while another store in it writes a mutex.
 test('a mutex from the lock holder\'s process under another token is not a finished takeover', t => {
     const { file, lock } = scratch(t);
     const a = open(t, file);
@@ -573,9 +550,7 @@ test('an old owner is LOST even when the new lock is unreadable to it', { skip: 
 });
 
 // A recoverer that died between moving something aside and removing it leaves
-// <lock>.dead-* or <lock>.takeover.dead-* behind. Nobody reads them; the next
-// owner removes them, and nothing else. One from the last minute may still be
-// in a concurrent clearer's hands, and is left to it.
+// <lock>.dead-* or <lock>.takeover.dead-* behind.
 test('the next owner sweeps away what dead takeovers left aside', t => {
     const { dir, file, lock } = scratch(t);
     const old = (Date.now() - 120000) / 1000;
@@ -624,10 +599,7 @@ test('unlockPrimaryLink breaks a lock no process here can prove dead', t => {
     assert.equal(PrimaryLinkStore.readHolder(file).token, linking.journal.token);
 });
 
-// /link-unlock shows who holds the lock and asks before breaking it (spec
-// 6.7). What it shows is read without breaking anything, and what it then
-// breaks is that holder and no other: one that took its place while the
-// operator was reading is not theirs to break.
+// /link-unlock shows who holds the lock and asks before breaking it (spec 6.7).
 test('the holder can be read before an unlock, and the unlock breaks only the holder that was read', t => {
     const { dir } = scratch(t);
     const file = path.join(dir, '15550000123.primary-linking.json');

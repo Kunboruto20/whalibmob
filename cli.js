@@ -1,17 +1,13 @@
 #!/usr/bin/env node
 'use strict';
 
-// Load .env from the current working directory (silently — no error if missing).
-// This lets users configure WA_OS, WA_DEVICE, WA_VERSION etc. without touching
-// their shell environment.  Must happen before any other require() so that
-// process.env is fully populated when modules read it at load time.
+// Load .env from the current working directory (silently — no error if
+// missing).
 try { require('dotenv').config(); } catch (_) {}
 
-// ─── Wire trace ───────────────────────────────────────────────────────────────
-// Full protocol tracing prints every stanza this client sends and receives.
-// It is opt-in: an interactive session asks once at startup. `--debug` turns it
-// on without asking (for scripts and pipes), `--no-debug` / `--quiet` / `-q` /
-// WA_DEBUG=0 turn it off without asking.
+// ─── Wire trace
+// ─────────────────────────────────────────────────────────────── Full protocol
+// tracing prints every stanza this client sends and receives.
 const TRACE_FORCE_ON = process.argv.includes('--debug') || process.env.WA_DEBUG === '1';
 const TRACE_FORCE_OFF = (
   process.argv.includes('--no-debug') ||
@@ -67,16 +63,9 @@ const { defaultBaseDir, sessionDirFor, storeFileFor, webStoreFileFor,
 // arguments, asks y/N, and prints what comes back.
 const LinkCli = require('./lib/cli/linkCommands');
 
-// ─── Wire trace implementation ────────────────────────────────────────────────
-// Everything below is CLI-only instrumentation; the library is untouched.
-//
-// Two hooks cover the whole protocol surface:
-//   * NoiseSocket.prototype.sendNode  — every stanza leaving this client
-//   * NoiseSocket.prototype.emit      — the 'node' event, every stanza arriving
-// They are patched on the prototype rather than on an instance so the trace
-// survives reconnects and covers frames sent during the handshake, before any
-// client-level event has fired. https.request is wrapped as well, because SMS
-// registration runs over HTTP and never touches the socket.
+// ─── Wire trace implementation
+// ──────────────────────────────────────────────── Everything below is CLI-only
+// instrumentation; the library is untouched.
 let _wireTraceOn = false;
 function enableWireTrace() {
   if (_wireTraceOn) return;
@@ -88,20 +77,13 @@ function enableWireTrace() {
   const https = require('https');
 
   // Logs are printed without ANSI colour, so the output is plain text wherever
-  // it is read — a terminal, a file, a pipe, or a log collector. The structure
-  // (timestamp, level, SENT/RECV markers, XML) is unchanged; only the colour
-  // escape codes are gone.
+  // it is read — a terminal, a file, a pipe, or a log collector.
   const C = { out:'', in:'', http:'', dim:'', tag:'', off:'' };
 
-  // pino writes newline-delimited JSON to stdout. That is the right shape for a
-  // log collector and the wrong one for someone watching a live session, so
-  // reformat its lines on the way out. Anything that is not a pino record is
-  // passed through byte-for-byte.
+  // pino writes newline-delimited JSON to stdout.
   const stamp = () => new Date().toISOString().slice(11, 23);
   // Traffic arrives while readline owns the bottom line, so writing straight
-  // out overwrites the prompt and leaves the two interleaved. Clear the line
-  // first and redraw the prompt after, the same way the CLI's own event
-  // handlers do.
+  // out overwrites the prompt and leaves the two interleaved.
   const trace = (s) => {
     const live = _rl && process.stdout.isTTY;
     if (live) {
@@ -113,11 +95,6 @@ function enableWireTrace() {
   };
 
   // Route the library's internal [DBG] stream through pino at full verbosity.
-  // pino writes newline-delimited JSON straight to fd 1 via sonic-boom, which
-  // bypasses process.stdout — so rather than trying to reformat its output we
-  // intercept at pino's own logMethod hook, render the record ourselves and let
-  // pino emit nothing. The library still logs through pino; only the rendering
-  // is ours.
   const LEVEL_NAME = { 10: 'TRACE', 20: 'DEBUG', 30: 'INFO ', 40: 'WARN ', 50: 'ERROR', 60: 'FATAL' };
   configureLogger({
     level: 'trace',
@@ -184,9 +161,7 @@ function enableWireTrace() {
 
   // The Noise handshake never goes through sendNode — sendNode refuses to run
   // until the channel is secured, and the ClientHello/ClientFinish frames are
-  // written straight to the TCP socket. Wrap that socket as soon as connect()
-  // creates it so the handshake is visible too, then step aside once the
-  // channel is up and the stanza-level hooks take over.
+  // written straight to the TCP socket.
   const HS_OUT = ['ClientHello', 'ClientFinish'];
   const HS_IN  = ['ServerHello'];
   const origConnect = NoiseSocket.prototype.connect;
@@ -209,10 +184,7 @@ function enableWireTrace() {
       };
 
       // Prepended, not appended: the socket already carries the handshake's own
-      // data listener, registered while connect() was building the socket. An
-      // appended one runs after the frame has been read, so a frame the server
-      // sent would print *after* the error it caused — or not at all, once the
-      // failure tears the connection down. The trace has to come first.
+      // data listener, registered while connect() was building the socket.
       sock.prependListener('data', (d) => {
         if (this.secured) return;
         // Label positionally, but say so when the reply is plainly not a Noise
@@ -265,11 +237,7 @@ function enableWireTrace() {
     };
     req.on('response', (res) => {
       trace(`\n${C.http}${stamp()} ◀── HTTP ${res.statusCode} from ${host}${C.off}`);
-      // Registration answers in JSON, so the body was printed as text. An APK
-      // download answers in tens of megabytes of binary, and printing that as
-      // text emptied a terminal full of control characters. Keep a bounded head
-      // of it, decide from those bytes whether it is text at all, and say what
-      // it was rather than showing it when it is not.
+      // Registration answers in JSON, so the body was printed as text.
       const head = [];
       let seen = 0, total = 0;
       res.on('data', (d) => {
@@ -331,15 +299,7 @@ function participantLine(p) {
 }
 
 // A chat setting either reached app state — and so every other device — or it
-// did not, and stayed here. Saying which costs one word and saves the user
-// wondering why their phone did not follow.
-// A live HH:MM:SS countdown, redrawn in place once a second.
-//
-// The restriction's end is a fixed moment, so every tick recomputes from it
-// rather than decrementing a counter — a tick that arrives late, or a laptop
-// that slept, then shows the truth instead of drifting further behind.
-//
-// Returns a promise that settles when the time runs out or the user stops it.
+// did not, and stayed here.
 function countdown(client, initial) {
   return new Promise((resolve) => {
     const tty = process.stdout.isTTY;
@@ -424,16 +384,6 @@ function defaultSessionDir() {
 }
 
 // A folder name typed by a person, turned into somewhere to write.
-//
-//   ""  or blank      null, and the caller falls back to the default
-//   whalibmob_auth    under the home directory — what a bare name means
-//   ~/anything        under the home directory
-//   /data/sessions    taken as given
-//   project/auth      relative to where the command is being run, as a shell
-//                     would read it
-//
-// Returning null rather than a path for a blank answer keeps the "just press
-// enter" case in one place: the caller owns what the default is.
 function resolveAuthFolder(name) {
   const raw = String(name || '').trim();
   if (!raw) return null;
@@ -450,11 +400,6 @@ function expandHome(p) {
 }
 
 // Ask what to call the authentication folder, once, and remember the answer.
-//
-// Skipped entirely when --session or WA_SESSION_DIR already say where it is,
-// when a previous run answered, when the default folder already holds sessions
-// (an existing installation is not asked to rename anything), and when stdin is
-// not a terminal, so scripts and cron never block on it.
 function askSessionDir(cmd, explicit) {
   const OFFLINE = ['version', '--version', '-v', 'help', '--help', '-h'];
   if (explicit) return Promise.resolve(expandHome(explicit));
@@ -496,14 +441,7 @@ function normalizePhone(s) {
   return String(s || '').replace(/^\+/, '').replace(/\D/g, '');
 }
 
-// What to tell the person once a code request has gone through. A flash call
-// needs its own words: nothing arrives in a message, so "enter the code" names
-// something they will never receive. What they get is a call that stops before
-// it can be answered, and the code is the number it came from.
-//
-// The method printed is the one that actually went out — a flash request the
-// server declined and fell back to SMS has to say SMS, or the instructions
-// describe a call that is never coming.
+// What to tell the person once a code request has gone through.
 function printCodeNextSteps(store, phone, confirmCmd) {
   if (store && store.codeMethod === 'flash') {
     const cc      = store.flashCliCc ? ' (from +' + store.flashCliCc + ')' : '';
@@ -521,22 +459,7 @@ function printCodeNextSteps(store, phone, confirmCmd) {
 
 // A number registered here starts its message store at registration, so a
 // companion it links later is handed everything since then and is told so,
-// instead of everything since some later connect. These are the files the
-// client opens at each login (Client._openMessageStore): the number's session
-// folder under the base, and the number the session file carries.
-//
-// A store already there is from before this registration: an earlier one of
-// the same number, or connects before it. Nothing in it records the time in
-// between, so carried on it would claim a coverage it does not have. It is
-// renamed aside (kept, never handed over) and the store starts again here.
-// That happens under --no-message-store too, which then starts none: the old
-// one must not be picked up again by a later connect with the store on.
-//
-// It is renamed under the store's own lock, as a store holds it from open to
-// close: a wa that has it open right now (or a lock no one can prove gone) is
-// BUSY, and then nothing is renamed and the holder is named.
-//
-// Nothing here may cost the registration: a failure is a warning.
+// instead of everything since some later connect.
 async function startMessageStoreAtRegistration(store, phone) {
   const dir = sessionDirFor(_sessDir, phone);
   const who = String(store.phoneNumber || phone);
@@ -567,11 +490,9 @@ async function startMessageStoreAtRegistration(store, phone) {
   }
 }
 
-// --unlock-message-store, for the number whose store is about to open in
-// `dir`: who holds its lock, and the lock broken on a yes (LinkCli's
-// runMessageStoreUnlock). `ask(question)` is the y/N, or null where nothing can
-// be asked. Used once a run. A failure is said and the run goes on: the store
-// then reports BUSY, with who holds it, when it opens.
+// --unlock-message-store, for the number whose store is about to open in `dir`:
+// who holds its lock, and the lock broken on a yes (LinkCli's
+// runMessageStoreUnlock).
 async function unlockMessageStore(dir, phone, ask) {
   _messageStoreUnlock = false;
   const { PrimaryMessageStore } = require('./lib/primary/MessageStore');
@@ -1068,14 +989,7 @@ function attachEvents(client) {
     notConnected();
   });
 
-  // Linking a companion, as the primary. A pairing request is announced as it
-  // arrives, whether or not a /link-code is waiting for it; the rest is the
-  // link's own progress, in the words /link-status uses, and the message store
-  // reporting that it could not record something.
-  //
-  // In the middle of a link command the line goes in among the command's own,
-  // which redraws the prompt when it is done. Otherwise the prompt (or a
-  // pending y/N) is cleared off its line first and drawn again under it.
+  // Linking a companion, as the primary.
   const linkEvent = (print) => (e) => {
     if (_linkActive > 0 && !_linkAsking) { print(e || {}); return; }
     if (_rl && process.stdout.isTTY) {
@@ -1127,17 +1041,6 @@ function openShell(prompt) {
 
 // Which way in: register this number over SMS as the account's own device, or
 // link to an account that already exists the way WhatsApp Web does.
-//
-// Which kind of session a number has, read off the file rather than guessed.
-//
-// A number can hold both — registered over SMS as its own device, and linked
-// as a companion to some other account — so "the file is there" was never
-// enough to go on. It is also not enough on its own: a registration that was
-// started and never finished leaves a store behind with `registered` still
-// false, and connecting with it can only fail.
-//
-// Returns null when there is nothing usable, otherwise when the session was
-// last written. That timestamp is the tie-breaker below.
 function readSessionKind(file, extra) {
   if (!fs.existsSync(file)) return null;
   try {
@@ -1162,17 +1065,6 @@ function hasWebSession(phone)    { return !!webSession(phone); }
 /**
  * Work out how to connect a number, without asking.
  *
- * This used to put a question on the terminal, and the question was worse than
- * useless: it opened a second reader on the same stdin while the shell's own
- * was still running, so the two split the answer between them and the one that
- * mattered usually got nothing. An unrecognised answer then fell through to
- * "sms" — the more destructive of the two — and a companion session that was
- * perfectly good was met with a login as a primary device, which the server
- * answers with a 401 that reads exactly like a revoked session.
- *
- * There is nothing to ask. The session files say which kinds exist, and when
- * both do, the one used most recently is the one being asked for.
- *
  * @returns {'sms'|'pairing'|null}  null when the number has no usable session
  */
 function resolveLoginMethod(phone) {
@@ -1185,18 +1077,10 @@ function resolveLoginMethod(phone) {
 }
 
 // Handlers for the two things a registration can stop and ask for.
-//
-// The server can answer a submitted code with a captcha, or with a demand for
-// the account's two-step PIN. Neither is something the library can work out, so
-// both come back to whoever is driving it — here, the person at the terminal.
 function registrationPrompts() {
   const prompt = (question) => new Promise((resolve) => {
     if (!process.stdin.isTTY) return resolve(null);
-    // The shell's own reader has to stand down first. Two readline interfaces
-    // on one stdin both take the keypresses, so the answer is split between
-    // them: the shell treats it as a command and this one is left with
-    // nothing. Every other place that asks something mid-session already does
-    // this — the two that did not were where the answer went missing.
+    // The shell's own reader has to stand down first.
     _rl && _rl.pause();
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     rl.question(question, (answer) => {
@@ -1238,9 +1122,6 @@ function registrationPrompts() {
 }
 
 // Link as a companion device.
-//
-// Connect first, then ask for the code: the request rides on the encrypted
-// channel, so there has to be one before there can be a code.
 async function doConnectWeb(phone, opts) {
   opts  = opts || {};
   phone = normalizePhone(phone);
@@ -1381,7 +1262,7 @@ async function doConnect(phone) {
   // A WA_VERSION left in .env is announced by every connect from this
   // directory, in place of the version the session was registered with, and a
   // stale one is refused with a 405 that says nothing about where the value
-  // came from. Say it out loud before connecting rather than after failing.
+  // came from.
   if (process.env.WA_VERSION) {
     warn('WA_VERSION=' + process.env.WA_VERSION + ' is pinned (shell or .env in ' +
          process.cwd() + ') — connecting announces it instead of the version ' +
@@ -1469,11 +1350,6 @@ async function doConnect(phone) {
 }
 
 // Put the shell back in its disconnected state.
-//
-// The prompt is the only standing indication of whether there is a session, so
-// it has to be right after a failure: a prompt reading "wa +<number>>" under an
-// error saying there is no session for that number is the shell contradicting
-// itself.
 function notConnected() {
   _client = null;
   _phone  = null;
@@ -1505,9 +1381,7 @@ function tokens(line) {
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     // A quote groups only when it opens an argument and is actually closed
-    // later in the line. Anything else is text the user typed — an apostrophe
-    // inside a word, an unterminated quote — and message bodies go out
-    // verbatim, so it has to survive as itself.
+    // later in the line.
     if ((c === '"' || c === "'") && b === '') {
       const end = s.indexOf(c, i + 1);
       if (end !== -1) { b += s.slice(i + 1, end); i = end; continue; }
@@ -1518,12 +1392,9 @@ function tokens(line) {
   return t;
 }
 
-// ─── companion linking ────────────────────────────────────────────────────────
-//
+// companion linking
 // This number as the primary: it approves a separate companion (WhatsApp Web)
-// and hands it the chats it has kept. What each command does, and every word
-// it prints about the link, comes from lib/cli/linkCommands.js. What is here
-// reads the arguments, asks y/N, and prints.
+// and hands it the chats it has kept.
 
 const printLines = (lines) => { for (const line of lines) out(line); };
 
@@ -1552,10 +1423,7 @@ function requirePrimary() {
 }
 
 // y/N through the shell's own reader: a second reader on the same stdin would
-// split the answer with it. Anything but y or yes is no, and so is having no
-// way to ask. Before the shell is open (wa registration --register) a terminal
-// is asked through a reader of its own, as the startup questions are; a pipe
-// is not, since a reader closed on one keeps lines meant for the shell.
+// split the answer with it.
 function askYesNo(question) {
   return new Promise((resolve) => {
     if (!_rl && process.stdin.isTTY) {
@@ -2179,8 +2047,7 @@ async function handleLine(line) {
 
         // The server answers the set IQ before the new about has to be visible
         // anywhere, so "result" is not the same as "changed" — this used to
-        // report success on the strength of that empty reply alone. Read it
-        // back and say what is actually stored.
+        // report success on the strength of that empty reply alone.
         let stored = null;
         try { stored = await _client.queryOwnAbout(); } catch (_) {}
         if (stored === text)  out('about updated');
@@ -2528,10 +2395,7 @@ async function handleLine(line) {
       case '/ephemeral': {
         requireConn();
         // The timer is set with a different stanza for a group than for a DM,
-        // so the domain decides which one goes out. A bare id has none, and
-        // normalizeJid answers the user domain for anything it is given, so a
-        // group id has to be recognised by its shape first: either the legacy
-        // "<creator>-<created>" form or the 120363… ids groups are issued now.
+        // so the domain decides which one goes out.
         const raw = p[1] || '';
         const isGroupId = /@g\.us$/.test(raw) ||
                           (!raw.includes('@') && (/^\d+-\d+$/.test(raw) || /^120363\d*$/.test(raw)));
@@ -2959,9 +2823,7 @@ async function handleLine(line) {
           if (!store.device) store.device = getDeviceConfig();
 
           // Push verification needs a push line, and it has to be the one the
-          // announced platform actually keeps open. Android and iOS both have
-          // one; a profile that is neither would sit for three minutes on a push
-          // that can never be routed to it, so say so now instead.
+          // announced platform actually keeps open.
           const pushClient = pushClientFor(store.device);
           if (!pushClient.supportsPush) {
             fail('push verification is not available for this device profile (' +
@@ -3213,10 +3075,8 @@ async function handleLine(line) {
 
 // ─── argument parser ──────────────────────────────────────────────────────────
 
-// Options that are switches: on when present, and never followed by a value,
-// so `wa connect --no-message-store <phone>` keeps the phone as the phone.
-// Every other option takes the argument after it as its value, unless that is
-// itself an option.
+// Options that are switches: on when present, and never followed by a value, so
+// `wa connect --no-message-store <phone>` keeps the phone as the phone.
 const SWITCHES = new Set(['no-message-store', 'reset-message-store', 'unlock-message-store', 'sms', 'pair', 'business', 'all', 'download']);
 // What `--switch=value` may say.
 const SWITCH_VALUES = { 'true': true, 'yes': true, 'on': true, '1': true,
@@ -3225,13 +3085,6 @@ const SWITCH_VALUES = { 'true': true, 'yes': true, 'on': true, '1': true,
 const COMMAND_OPTIONS = new Set(['--version', '--help']);
 
 // `wa [options] <command> [<sub>] [arguments and options]`
-//
-// An option is `--name value` or `--name=value`, and may come before the
-// command as well as after it: `wa --session ~/s connect <phone>` reads as
-// `wa connect <phone> --session ~/s`. `--session=./dir` used to be taken for an
-// option called "session=./dir" and ignored, and an option typed before the
-// command was taken for the command. `--name=` is an empty value, which
-// --session refuses like a missing one.
 function parseArgs(argv) {
   const a = argv.slice(2);
   const r = { cmd: null, sub: null, flags: {}, pos: [], error: null };
@@ -3324,10 +3177,7 @@ function announceTrace() {
       (TRACE_BYTES ? ', with raw frame bytes' : '') + '.\n');
 }
 
-// Ask once, at startup, whether to trace the protocol. Commands that never
-// touch the network skip the question entirely. A non-interactive stdin (a
-// pipe, a script) is treated as "no" rather than hanging on a prompt that
-// nobody is there to answer.
+// Ask once, at startup, whether to trace the protocol.
 function askDebugMode(cmd) {
   if (TRACE_FORCE_ON)  { enableWireTrace(); announceTrace(); return Promise.resolve(); }
   if (TRACE_FORCE_OFF) return Promise.resolve();
@@ -3352,10 +3202,7 @@ function askDebugMode(cmd) {
   });
 }
 
-// Donation prompt — asked at startup, right after the debug question. Purely
-// optional and interactive-only: a piped/non-TTY run, the offline commands, and
-// WA_NO_DONATE=1 all skip it in silence, so nothing about it can get in the way
-// of a script or a real command.
+// Donation prompt — asked at startup, right after the debug question.
 function askDonation(cmd) {
   // Commands that never open a WhatsApp connection: there is no wire for a
   // trace to show, and stopping a maintenance command to ask is what makes
@@ -3404,10 +3251,6 @@ async function main() {
 
   // `--session` with nothing after it parses as `true`, and so does an empty
   // value, which is what `--session "$DIR"` turns into when $DIR is unset.
-  // Neither names a folder. Carried on as one, it either ends up as a directory
-  // called "true" or surfaces as a TypeError from path handling that never
-  // mentions the flag, so refuse it here, before a prompt, a file or a
-  // connection depends on the answer.
   if (flags.session !== undefined && !(typeof flags.session === 'string' && flags.session.trim())) {
     fail('--session needs a directory, e.g. --session ./sessions');
     process.exit(1);
@@ -3423,30 +3266,16 @@ async function main() {
   // The authentication folder first: it decides where everything this run
   // touches lives, and asking it after the other two made the answer to the
   // first question land in the wrong prompt.
-  //
-  // Absolute from here on, however it was given — --session, WA_SESSION_DIR,
-  // the remembered answer or the prompt all come back through askSessionDir.
-  // It is published below and handed to every client, and none of them should
-  // depend on the directory the command happens to run in.
   _sessDir = path.resolve(await askSessionDir(cmd, flags.session));
 
-  // One source of truth for the rest of the run. The library resolves the files
-  // that belong to the installation rather than to a number — the Android token
-  // material above all — through SessionPaths.defaultBaseDir(), which reads
-  // WA_SESSION_DIR. The CLI, though, can arrive at its directory three other
-  // ways: --session, the folder remembered from the setup prompt, or the home
-  // default. Without publishing the answer here, `wa apk-material` wrote into
-  // the resolved directory while registration went looking in ~/.waSession and
-  // reported no material at all.
+  // One source of truth for the rest of the run.
   process.env.WA_SESSION_DIR = _sessDir;
 
   await askDebugMode(cmd);
   await askDonation(cmd);
 
   // `--business` is the flag form of WA_BUSINESS, mapped onto the environment
-  // before anything reads a device profile. The device config is env-driven, so
-  // this is the whole of it: the profile, the token material, the version
-  // lookup and the vname certificate all follow from that one variable.
+  // before anything reads a device profile.
   if (flags.business) process.env.WA_BUSINESS = '1';
 
   if (!cmd) {
@@ -3467,10 +3296,6 @@ async function main() {
   }
 
   // Move sessions out of the old flat layout into a folder each.
-  //
-  // Nothing forces this: a number whose files sit loose in the base directory
-  // keeps working exactly where it is. This is for anyone who wants the tidier
-  // shape for what they already have.
   if (cmd === 'migrate-sessions') {
     const one = normalizePhone(sub || '');
     const all = listSessions(_sessDir);
@@ -3503,12 +3328,6 @@ async function main() {
   }
 
   // Bring a session's stored version up to date.
-  //
-  // A session announces the version it registered with, forever — nothing else
-  // writes that field, so a number registered today is still announcing today's
-  // version next year, and one day the server stops accepting it. Refreshing
-  // the APK material does not reach the sessions already on disk; this does.
-  // Run it after `wa apk-material --download`, or on a schedule.
   if (cmd === 'refresh-version') {
     const { refreshSessionVersion } = require('./lib/Registration');
     const one = normalizePhone(sub || '');
@@ -3570,11 +3389,6 @@ async function main() {
   }
 
   // Read the Android registration token material out of a WhatsApp APK.
-  //
-  // Registering as Android signs its token with the APK's own signing
-  // certificates, the MD5 of its classes.dex, and a key derived from
-  // about_logo.png — none of which can be derived, so they are read out of a
-  // real APK once and kept. Registering as iOS needs none of it.
   if (cmd === 'apk-material') {
     // parseArgs puts the first non-flag argument in sub, the rest in pos.
     const apks = [sub, ...pos].filter(Boolean);
@@ -3585,8 +3399,7 @@ async function main() {
     }
     // The Business build gets its own file: it is signed with different
     // certificates and carries a different classes.dex, so its token cannot be
-    // computed from the consumer material. `wa apk-material --download` and
-    // `--download --business` therefore do not overwrite each other.
+    // computed from the consumer material.
     const outFile = flags.out ||
       process.env.WA_ANDROID_APK_MATERIAL ||
       path.join(_sessDir, flags.business
@@ -3782,10 +3595,7 @@ async function main() {
       out('  or link it to an account:       wa pair ' + phone);
       process.exit(1);
     }
-    // Plain `wa>` until the connection actually opens. Naming the number in the
-    // prompt before that says "connected as this number" while the line above
-    // it says there is no session, which is the opposite of what happened —
-    // doConnect sets the real prompt from the 'connected' event.
+    // Plain `wa>` until the connection actually opens.
     openShell();
     out('connecting to +' + phone + '...');
     if (method === 'pairing') await doConnectWeb(phone);

@@ -1,11 +1,9 @@
 'use strict';
 
-// Two registration details that have to agree with a real handset:
-//   _gp — the SHA-256 of the manifest permission list, computed from the APK
-//         itself rather than pinned, with the Android-12+ normalization that
-//         drops the legacy BLUETOOTH permission.
-//   the SIM fields — sim_type, simnum and the operator codes, which must all
-//         tell one story: a SIM is present, or it is not.
+// Two registration details that have to agree with a real handset: _gp — the
+// SHA-256 of the manifest permission list, computed from the APK itself rather
+// than pinned, with the Android-12+ normalization that drops the legacy
+// BLUETOOTH permission.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

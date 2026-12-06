@@ -1,11 +1,6 @@
 'use strict';
 
 // The contract between index.js and index.d.ts.
-//
-// Types drift silently: someone adds an export and forgets the declaration, or
-// renames a method and leaves a declaration behind that promises something the
-// runtime does not have. The second kind is worse — it type-checks and then
-// throws at runtime. These tests make both fail in CI instead.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,12 +1,6 @@
 'use strict';
 
 // The history store, read back from where it was written.
-//
-// A companion's files carry a `.web` in the middle — 40712345678.web.history.json
-// — because a number can be registered over SMS and separately linked as a
-// companion, and the two are different accounts' views of it. The writer knew
-// that and the readers did not, which is the quietest kind of wrong: nothing
-// errors, the file is written correctly, and every read of it comes back empty.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

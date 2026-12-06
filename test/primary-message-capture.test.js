@@ -2,12 +2,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-// What a primary sends and receives reaches its message store through the
-// paths every message takes: the receive handler, the decrypt paths, the
-// sender, receipts. The client here is real. The network, Signal and the
-// server are a fake socket and a few stubs, in the manner of the peer in
-// test/primary-linking.test.js; the "ciphertext" a stub decrypts is simply the
-// plaintext it hands back.
+// What a primary sends and receives reaches its message store through the paths
+// every message takes: the receive handler, the decrypt paths, the sender,
+// receipts.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -961,8 +958,7 @@ const packedField = (number, values) => field(number, Buffer.concat(values.map(v
 // MessageContextInfo { deviceListMetadata = 1, deviceListMetadataVersion = 2,
 // messageSecret = 3 }, its DeviceListMetadata { senderKeyHash = 1,
 // senderTimestamp = 2, senderKeyIndexes = 3 (packed), recipientKeyHash = 8,
-// recipientTimestamp = 9, recipientKeyIndexes = 10 (packed) }. A 1:1 message
-// names both sides; a group message only the sender.
+// recipientTimestamp = 9, recipientKeyIndexes = 10 (packed) }.
 function deviceListContext(rng, recipient) {
     const indexes = () => Array.from({ length: 1 + rng.int(4) }, () => rng.int(300));
     const metadata = Buffer.concat([
@@ -1196,9 +1192,7 @@ test('a quote split over copies a reader merges is judged whole and cut whole', 
         assert.ok(r.raw.equals(expected), id);
     }
     // Elements of a repeated field are not merged: of two contacts, only the
-    // one quoting view-once loses its quote. contactsArrayMessage {
-    // displayName = 1, contacts = 2 }, ContactMessage { displayName = 1,
-    // contextInfo = 17 }.
+    // one quoting view-once loses its quote.
     const contact = (name, q) => field(2, Buffer.concat([field(1, Buffer.from(name)), field(17, Buffer.concat([head, ...(q ? [field(3, q)] : [])]))]));
     const quoteOk = encode({ conversation: 'alinti' });
     const contacts = (a, b) => field(13, Buffer.concat([field(1, Buffer.from('2 kisi')), contact('Ana', a), contact('Bob', b)]));

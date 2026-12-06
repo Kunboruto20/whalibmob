@@ -1,17 +1,6 @@
 'use strict';
 
 // Terms-of-Service notices.
-//
-// The wire shapes are the IqQueryTosRequest, IqUpdateTosRequest and
-// IqDeleteTosRequest stanzas — read off the stanza builders rather than the
-// javadoc, which calls the namespace "w:tos" while the code writes "tos".
-//
-// The one thing worth pinning hardest is the reading of `state`, because it is
-// backwards from how it looks: the attribute is present and "false" for a
-// notice that has NOT been accepted, and absent for one that has. Reading a
-// missing attribute as "unknown" would report every accepted notice as
-// outstanding, and a caller acting on that would prompt for something the user
-// already agreed to.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

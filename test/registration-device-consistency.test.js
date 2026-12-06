@@ -1,21 +1,6 @@
 'use strict';
 
 // A registration session keeps one device identity from start to finish.
-//
-// The bug, straight out of a real log: /exist went out as
-//   WhatsApp/2.26.34.74 Android/14 Device/Samsung-SM-S928B
-// and /code, the very next request for the same number in the same run, as
-//   WhatsApp/2.26.34.74 iOS/17.4.1 Device/iPhone 15 Pro
-//
-// The cause was the gate in deviceForRegistration: it only returned the stored
-// device once `registered || codePending` was set. On the first /code of a
-// session both are false, so the stored device (Android, loaded from the
-// session file) was discarded and re-read from the environment — which, with no
-// WA_OS set, defaults to iOS. /exist had already used the Android device, so the
-// two requests disagreed. One number, two phones, in one flow.
-//
-// The fix freezes the device the session was created with. These tests pin that
-// down across the paths a registration takes.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

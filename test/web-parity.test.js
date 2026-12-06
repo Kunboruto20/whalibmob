@@ -1,16 +1,6 @@
 'use strict';
 
 // Four things the reference client does on the web side that this did not.
-//
-//   - every media download checks both digests the message carried, not just
-//     the MAC and not only when asked
-//   - a link preview's thumbnail is a media file of its own and can be fetched
-//   - <clean> carries the timestamp the <dirty> announcement named, so the
-//     server knows which change is being acknowledged
-//   - a vote on a poll can be read
-//
-// The fifth, logout, needs a live server to mean anything; what is checked here
-// is that it refuses the cases it should refuse.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

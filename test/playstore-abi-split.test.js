@@ -1,13 +1,6 @@
 'use strict';
 
 // Which splits `wa apk-material --download` pulls from Play.
-//
-// The density splits carry about_logo.png, the source of the token key, and
-// were the only ones fetched. libwhatsapp.so — the file the login
-// integrity_payload's _lh hashes — ships in an ABI split (config.arm64_v8a and
-// friends), so one ABI split is now fetched too, or _lh falls back to a pinned
-// value. These tests pin the picker that chooses it; the density selection is
-// unchanged.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

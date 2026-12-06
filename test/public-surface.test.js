@@ -1,15 +1,6 @@
 'use strict';
 
 // What the package hands back when you require it.
-//
-// The point of the namespaces is that every module in lib/ can be reached
-// without a deep require. That is a claim about ninety-five modules and nearly
-// five hundred names, which is too many to check by reading, so it is checked
-// here: the tree is walked, every export is looked for in what index.js
-// returns, and anything unreachable is named.
-//
-// The other half is that adding them broke nothing. Every name the library
-// exported before is still exported, still holding the same value.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');
@@ -204,13 +195,7 @@ test('every namespace index.d.ts declares actually exists, and the reverse', () 
 test('every export can be imported by name from an ES module', async () => {
   // Node reads a CommonJS module's names statically when something imports it
   // as ESM, and the reader gives up at the first property of module.exports
-  // whose value is not a plain identifier. An arrow function five entries in
-  // once cost the package a hundred and sixteen of its hundred and twenty-one
-  // names — `import { createNewStore } from 'whalibmob'` was a SyntaxError,
-  // while `require` and the default import were fine, so nothing here noticed.
-  //
-  // A dynamic import puts the same reader over the file, so this is the real
-  // check and not an approximation of one.
+  // whose value is not a plain identifier.
   const esm = await import('../index.js');
 
   const named   = Object.keys(esm).filter(k => k !== 'default');

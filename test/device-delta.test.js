@@ -1,22 +1,6 @@
 'use strict';
 
 // Applying a `devices` notification without asking the server again.
-//
-// When a contact links or unlinks a device the server sends a notification
-// saying what changed, and on each change the `device_hash` of the list we
-// should end up with. That hash is the thing worth having: it turns "I applied
-// the change, probably correctly" into something checkable, so the cached
-// device list can be kept instead of thrown away and re-fetched.
-//
-// The hash is per change, not per notification. Someone linking a laptop and a
-// tablet in one sitting sends two children carrying two different hashes — the
-// list after the first change, then after the second. Reading them as a single
-// change with a single hash, which is what this did, meant such a notification
-// could never verify: it was rejected outright, the cache dropped, and a full
-// usync round-trip paid on the next send. Exactly the case it was supposed to
-// save.
-//
-// The steps are now applied one at a time and checked one at a time.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

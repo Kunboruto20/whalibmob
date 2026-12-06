@@ -1,19 +1,6 @@
 'use strict';
 
 // Reading a flash-call code out of the number that rang.
-//
-// A flash call delivers no code of its own: WhatsApp rings the handset from a
-// one-time caller id and drops the call, and the code is embedded in that
-// number. The /code reply says exactly how to read it — cli_filter is a regex
-// isolating the code after cli_prefix, and `length` is how many digits it is.
-//
-// This used to assume the code was simply the last six digits of the caller id.
-// That held only by accident, for a caller id whose code sat flush at the end.
-// The live case that broke it is pinned below: an Italian +39 373 9799312 has
-// seven digits after the "373" prefix, so a blind last-six took "799312" off a
-// number the server had actually framed with its own filter — and a wrong slice
-// is answered with "mismatch". The fields in these tests are the ones a real
-// /code reply carried.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

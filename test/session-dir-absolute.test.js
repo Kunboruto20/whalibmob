@@ -10,8 +10,7 @@ const { sessionDirFor } = require('../lib/SessionPaths');
 
 // The authentication folder used to reach the client exactly as the caller
 // wrote it, so './auth' stayed relative and every path under it followed the
-// working directory. Primary linking keeps its journal at an absolute path and
-// refused to start on one (PRIMARY_LINK_STORE_REQUIRED).
+// working directory.
 
 test('relative sessionDir resolves to absolute', () => {
   const c = new WhalibmobClient({ sessionDir: 'rel/dir', refreshVersion: false });

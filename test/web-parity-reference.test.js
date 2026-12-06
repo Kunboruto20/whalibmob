@@ -1,18 +1,6 @@
 'use strict';
 
 // What the reference web client does that this did not, beyond linking.
-//
-//   - add-ons sealed under a message secret can be read and written: a vote, a
-//     reaction or comment in an announcement group, an event response
-//   - a Message the caller encoded can be sent, and a vote and a pin with it
-//   - a keepalive ping that goes unanswered is noticed
-//   - the server's offline-sync, ban, picture and about announcements surface
-//   - channels can be read, reacted to and followed along
-//   - labels and delete-for-me travel through app state
-//   - sub groups, links and bots can be asked about
-//
-// The client is a prototype instance over a stub socket. Where a derivation is
-// checked, the other side of it is computed here with node's own crypto.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,19 +1,6 @@
 'use strict';
 
 // Linking as a companion, the parts the reference client does and this did not.
-//
-//   - a refused pairing-code request is an error, not a code that cannot work
-//   - the notification that completes a code has to name the ref that was issued
-//   - a pair-success that is turned down is answered, with the reason
-//   - prePair can turn a link down before it is confirmed
-//   - the phone's identity key is recorded when the link is made
-//   - the adv secret is replaced when the server asks, and the QR follows
-//   - linking with a passkey, end to end against a stand-in for the phone
-//   - the login payload and the history settings carry what the reference sends
-//
-// No server is involved: the client is a prototype instance over a stub socket,
-// and the phone's side of each exchange is computed here with node's own
-// crypto, so a mistake in the library's derivations does not check itself.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,15 +1,6 @@
 'use strict';
 
 // The answer to a media-retry request.
-//
-// What decryptRetryNotification hands back is described in three places — the
-// JSDoc, MediaRetryResult in index.d.ts, and the code — and they had drifted:
-// the declaration made directPath optional where the code returns null, and the
-// JSDoc promised a url, a handle and a ciphertextSha256 that have never been
-// returned at all. A caller under --strict who tested for undefined got it
-// wrong, because null is what arrives.
-//
-// So the shape is pinned here, on both paths, against a real round-trip.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');
