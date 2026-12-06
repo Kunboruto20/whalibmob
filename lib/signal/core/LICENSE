@@ -22,6 +22,5 @@ SOFTWARE.
 
 ---
 
-index.cjs and wasm/*.wasm are the unmodified build of @whiskeysockets/baileys-core
-0.6.0 (MIT). The WebAssembly is compiled from the Rust crates listed, with their
-licenses, in THIRD_PARTY_LICENSES.md.
+wasm/*.wasm is compiled from the Rust crates listed, with their licenses, in
+THIRD_PARTY_LICENSES.md. index.cjs is the JavaScript loader for it.
