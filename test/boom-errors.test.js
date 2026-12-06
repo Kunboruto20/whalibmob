@@ -71,8 +71,8 @@ test('@hapi/boom is a runtime dependency, not a dev one', () => {
 // ─── nothing went back to a bare Error ───────────────────────────────────────
 
 test('no file in lib/ raises a bare Error', () => {
-  // lib/signal/libsignal is the Signal protocol port and keeps its own error
-  // classes (SessionError, PreKeyError, …), which callers already tell apart.
+  // lib/signal/libsignal is the vendored libsignal and keeps its own error
+  // class (SignalError with a string code), which callers already tell apart.
   const skip = path.join(ROOT, 'lib', 'signal', 'libsignal') + path.sep;
   const files = [path.join(ROOT, 'cli.js'), path.join(ROOT, 'index.js')];
   (function walk(dir) {

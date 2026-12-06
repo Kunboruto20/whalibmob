@@ -92,8 +92,7 @@ test('a namespace is the module, not a copy of it', () => {
   assert.notEqual(wa.Signal, require('../lib/signal/SignalProtocol'));
   assert.equal(wa.Signal.SignalProtocol,
     require('../lib/signal/SignalProtocol').SignalProtocol);
-  assert.equal(wa.Signal.libsignal.crypto,
-    require('../lib/signal/libsignal').crypto);
+  assert.equal(wa.Signal.libsignal.encrypt, require('../lib/signal/libsignal').encrypt);
   assert.equal(wa.AppState.SyncdProto, require('../lib/appstate/SyncdProto'));
   assert.equal(wa.Image.Jpeg, require('../lib/image/Jpeg'));
 });
@@ -124,9 +123,7 @@ test('gathering a directory into one namespace shadowed nothing', () => {
     { Jpeg: 1, JpegEncoder: 1, Png: 1, Gif: 1, Bmp: 1 }), [], 'Image');
 
   assert.deepEqual(overlaps(
-    require('../lib/signal/libsignal'),
-    { BaseKeyType: 1, ChainType: 1, protobufs: 1, queueJob: 1,
-      FingerprintGenerator: 1, textsecure: 1 }), [], 'Signal.libsignal');
+    require('../lib/signal/libsignal'), { internals: 1 }), [], 'Signal.libsignal');
 });
 
 test('no namespace took a name the library already exported', () => {

@@ -2408,19 +2408,17 @@ export declare const Messages: {
 
 /**
  * `whalibmob/lib/signal/` — SignalProtocol.js, SignalStore.js and SenderKey.js
- * gathered into one namespace, with the two vendored libraries under their own.
+ * gathered into one namespace, with the vendored libsignal under its own.
  */
 export declare const Signal: LibModule & {
   SignalProtocol: any;
   SignalStore: any;
   SenderKeyStore: any;
   SenderKeyCrypto: any;
-  /** Group ciphers and sender-key records. */
-  WaSignalGroup: LibModule;
   /**
-   * The vendored libsignal. Its own barrel leaves six modules out; they are
-   * here — `BaseKeyType`, `ChainType`, `protobufs`, `queueJob`,
-   * `FingerprintGenerator`, `textsecure`.
+   * The vendored libsignal (MIT, WebAssembly core): `encrypt`, `decrypt`,
+   * `processPreKeyBundle`, `groupEncrypt`, `groupDecrypt`,
+   * `createSenderKeyDistribution`, `processSenderKeyDistribution`, ...
    */
   libsignal: LibModule;
 };
