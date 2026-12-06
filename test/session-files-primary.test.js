@@ -132,8 +132,7 @@ test('the backend keys map to those same suffixes', () => {
 
 // The link journal is bound to the number it was written for: its body embeds a
 // digest of the phone and the identity key, and the store refuses a file whose
-// digest differs. A move to a new directory keeps the number, so it carries the
-// journal; re-filing the session under another number must not rename it.
+// digest differs.
 const LINK_JOURNAL_SUFFIX = '.primary-linking.json';
 
 test('re-filing a session under its canonical number renames the message files, leaves the link journal and lock', async () => {

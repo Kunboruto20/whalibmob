@@ -14,10 +14,7 @@ const { version } = require('../package.json');
 const CLI = path.join(__dirname, '..', 'cli.js');
 const REFUSAL = 'error: --session needs a directory, e.g. --session ./sessions';
 
-// The CLI in a throwaway home and working directory. HOME, WA_SESSION_DIR and the
-// cwd all point at it, so nothing here can reach the real home or the folder
-// remembered in ~/.whalibmob.json, and the commands used (version,
-// migrate-sessions) are ones that never open a connection.
+// The CLI in a throwaway home and working directory.
 function runCli(args, env) {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cli-session-dir-')));
   try {

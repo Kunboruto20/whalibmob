@@ -3,13 +3,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 // The history a primary hands a newly linked WhatsApp Web, as a HistorySync.
-//
-// Web never says what it disliked about one: it sits on "Loading chats" and
-// then logs itself out. So nothing here decodes with the library. Every
-// assertion reads the bytes back through protobufjs over the fixture schema,
-// which is written from WhatsApp's field numbers and shares no code with the
-// encoder. The one thing compared to the library is the empty export, against
-// the bootstrap that was validated live, and that comparison is byte for byte.
 
 const fs   = require('node:fs');
 const os   = require('node:os');
@@ -51,9 +44,6 @@ function textMessage(text) {
 }
 
 // The independent read: inflate, decode with the fixture, numbers as numbers.
-// Without `defaults`, a field the encoder did not write is absent from the
-// object, so `'name' in conv` means the field was on the wire.
-// The HistorySync as it goes over the wire.
 function decodeSyncWire(deflated) {
   const H = type('HistorySync');
   return H.toObject(H.decode(zlib.inflateSync(deflated)), { longs: Number });
@@ -79,12 +69,7 @@ test('empty snapshot is byte-identical to the live-validated bootstrap', () => {
     .equals(Bootstrap.initialHistory({ source: 'owned_primary_store', messageCount: 0, conversationCount: 0 })));
 });
 
-// The encoder does not sort. The store hands chats out by conversationTimestamp
-// desc and records by ts asc. Chats go over in that order; a chat's messages go
-// newest first, as the phone sends them: Web reverses the list it is given
-// (handleInitialSyncMsgs) and takes the last one's msgOrderID as the oldest it
-// holds. msgOrderID counts up from the oldest, 1..n. Found live: sent oldest
-// first, Web showed the chat upside down with the oldest message as its last.
+// The encoder does not sort.
 test('a chat\'s messages go newest first, with msgOrderID counting up from the oldest', () => {
   const snap = snapshot({
     chats: [
@@ -244,9 +229,9 @@ test('pushnames and pn-lid mappings are exported', () => {
 });
 
 // Web on an account moved to LIDs skips a 1:1 chat that comes under a number
-// without accountLid ("Migrated account not sending accountLid for a PN chat
-// in history sync" in its handleInitialSyncMsgs): the chat and every message
-// in it are dropped. Found live: the history arrived, Web acked it, no chats.
+// without accountLid ("Migrated account not sending accountLid for a PN chat in
+// history sync" in its handleInitialSyncMsgs): the chat and every message in it
+// are dropped.
 test('a 1:1 chat under a number carries its lid as accountLid, which Web needs to keep it', () => {
   const sync = decodeSync(buildHistorySync(snapshot({
     chats: [
@@ -568,12 +553,9 @@ test('a real store snapshot goes through the encoder', (t) => {
   assert.deepEqual(sync.pushnames, [{ ID: ANA, pushname: 'Ana' }, { ID: BOB, pushname: 'Ana' }]);
 });
 
-// ─── one contact, two jids ──────────────────────────────────────────────────
-//
+// one contact, two jids
 // A contact first seen by lid and later by phone number (or the other way
-// round) can be two chats in the store, tied by setChatMeta on both sides. The
-// official phone shows one chat for them, so Web must get one conversation:
-// under the phone number, with both jids, and every message once.
+// round) can be two chats in the store, tied by setChatMeta on both sides.
 
 const ANA_LID = '99999@lid';
 

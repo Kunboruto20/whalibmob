@@ -1,19 +1,6 @@
 'use strict';
 
 // One suite, every backend.
-//
-// A contract with two implementations is only worth the name if both answer
-// the same way, and the only way to know is to ask them the same questions.
-// Everything under "the contract" below runs against each backend in turn; a
-// backend that disagrees fails here rather than in somebody's session.
-//
-// After that come the questions only the file backend can be asked, and they
-// are the ones that matter most: the file names. Every installed copy of
-// whalibmob reads and writes the names in SessionPaths.SESSION_SUFFIXES, so a
-// backend that spells one of them differently does not store a session — it
-// starts a new one over the top of the old, and the number the old one held is
-// gone. Those names are checked against SessionPaths itself, not against a
-// copy written out here, so the two cannot drift apart quietly.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

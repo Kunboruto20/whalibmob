@@ -61,35 +61,11 @@ const {
   HistorySyncTypeName
 } = require('./lib/HistorySyncHandler');
 
-// ─── Everything below is bound to a name before it is exported ───────────────
-//
-// Not for tidiness. Node reads a CommonJS module's names statically when
-// something imports it as ESM, and the reader it uses gives up at the first
-// property of module.exports whose value is not a plain identifier. There used
-// to be an arrow function five entries in, and everything after it — a hundred
-// and sixteen of the hundred and twenty-one names — could not be imported by
-// name at all:
-//
-//   import { createNewStore } from 'whalibmob'
-//   SyntaxError: Named export 'createNewStore' not found.
-//
-// The default import always worked and still does, so this broke no CommonJS
-// caller and no `import wa from 'whalibmob'`. It broke `import { … }`, which is
-// how a bot written as an ES module reaches for anything.
-//
-// So: functions defined here get a name first, member accesses get a name
-// first, and the modules below get a name first. The object at the bottom is
-// nothing but identifiers, and test/public-surface.test.js fails if any name
-// stops being importable that way.
+// Everything below is bound to a name before it is exported
+// Not for tidiness.
 
 // Receive the verification code as a silent push, without an SMS — opens the
-// listener the native client of that platform keeps open. See "Receiving the
-// code over push" in the README.
-//
-// Routed through the push client for the device's platform: Android opens the
-// Firebase MCS stream, iOS the APNs courier. Either way the code arrives over
-// the line the announced platform actually keeps open, and a profile with no
-// push transport resolves null rather than listening on somebody else's.
+// listener the native client of that platform keeps open.
 const receivePushCode = (store, device, opts) => {
   const dev = device || (store && store.device);
   return require('./lib/PushClient')
@@ -372,31 +348,9 @@ module.exports = {
   HistorySyncType,
   HistorySyncTypeName,
 
-  // ─── Namespaces ────────────────────────────────────────────────────────────
-  //
+  // Namespaces
   // Everything above is a name picked out of a module by hand — eighty-two of
-  // the four hundred and ninety-five the library actually has. What follows is
-  // the rest: every module, whole, under a name of its own. Nothing above is
-  // renamed, moved or removed by any of it.
-  //
-  // The rule is that a namespace is named after the module it comes from, and a
-  // directory in lib/ becomes one namespace rather than several. Two names
-  // could not be had: Devices is lib/DeviceManager.js, because the flat export
-  // of that name is the class rather than the module, and Proto is lib/proto.js,
-  // because lib/proto/ would want the same name and is MessageProto.
-  //
-  // Most are the very object a deep require returns —
-  // wa.MediaService === require('whalibmob/lib/MediaService') — which is worth
-  // knowing because deep requires work and always have: the package declares no
-  // `exports` map, so nothing here is the only way in. The four built with
-  // Object.assign (Signal, AppState, Image, Signal.libsignal) are new objects
-  // holding the same functions, gathered from the several modules of a
-  // directory. Nothing is copied out of a module and nothing is written back
-  // into one.
-  //
-  // test/public-surface.test.js walks lib/ and fails if any module has an
-  // export that none of this reaches, so the coverage is checked rather than
-  // claimed.
+  // the four hundred and ninety-five the library actually has.
 
   // Registration, sessions and the device a session presents itself as
   Client,

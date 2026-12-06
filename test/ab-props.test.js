@@ -1,13 +1,6 @@
 'use strict';
 
 // AB props — the per-account feature flags the server hands out.
-//
-// The wire shape here is not inferred: it is the one the ABPropsService
-// builds and parses, adapted from WhatsApp Web's own
-// WAGetAbPropsProtocol. What these tests pin down is the half that is easy to
-// get subtly wrong and impossible to notice: which attribute goes on the
-// request, how a delta merges onto what is already held, and the three
-// readings of a value that the wire always spells as a string.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

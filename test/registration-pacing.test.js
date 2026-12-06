@@ -1,14 +1,6 @@
 'use strict';
 
 // Two things the registration flow said about itself that were not true.
-//
-//   timing          The funnel events claim a person walked the screens, but
-//                   session_start, the number lookup and the code request all
-//                   left inside the same millisecond. No handset does that; the
-//                   server sees the gap on every event.
-//   is_sim_absent   A constant false, sent alongside sim_mcc/sim_mnc of 000 —
-//                   the values a handset reports when there is no SIM in it. One
-//                   request, two answers.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

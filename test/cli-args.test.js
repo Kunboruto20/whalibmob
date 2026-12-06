@@ -7,14 +7,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { version } = require('../package.json');
 
-// How `wa` reads its options. Three ways of typing one were quietly wrong:
-// `--session=./dir` was taken as a flag named "session=./dir" and ignored,
-// `wa connect --no-message-store <phone>` handed the phone to the flag as its
-// value, and `wa --session <dir> connect ...` read "--session" as the command.
-//
-// main() runs as cli.js loads, so the CLI is run for real, in a throwaway home
-// with no network: every command used here stops before a connection (version,
-// help, migrate-sessions, and connect for a number with no session on disk).
+// How `wa` reads its options.
 
 const CLI = path.join(__dirname, '..', 'cli.js');
 const REFUSAL = 'error: --session needs a directory, e.g. --session ./sessions';

@@ -3,9 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 // The store a primary keeps of what it sent and received, so a newly linked
-// companion can be handed its chat history. Two things matter more than
-// anything else here: nothing that was seen may vanish without a trace, and
-// nothing revoked, expired or view-once may come back out.
+// companion can be handed its chat history.
 
 const fs   = require('node:fs');
 const os   = require('node:os');

@@ -1,19 +1,6 @@
 'use strict';
 
 // Where the Android token material is looked for.
-//
-// The bug, reported from a real setup: `wa apk-material` writes the extracted
-// material into the session directory the CLI resolved — WA_SESSION_DIR, or
-// --session, or the folder remembered from the setup prompt — but
-// androidMaterialPath() read it from a hardcoded ~/.waSession. So a user who
-// kept their sessions anywhere else extracted the material successfully,
-// registration then reported no material at all, and the only way out was to
-// set WA_ANDROID_APK_MATERIAL by hand to point at a file that was already
-// exactly where it belonged.
-//
-// SessionPaths.defaultBaseDir() is the resolver the writer goes through, and
-// SHARED_FILES there already declares both material files as belonging to the
-// base directory. The reader now goes through the same place.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

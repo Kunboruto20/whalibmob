@@ -1,11 +1,6 @@
 'use strict';
 
 // contextInfo, on the way in.
-//
-// The encoder has always written it; the decoder never read it back. A reply
-// therefore arrived indistinguishable from a message sent on its own — no
-// quoted message, no mentions, no stanza id — so anything that acts on what was
-// quoted had nothing to act on.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,10 +1,7 @@
 'use strict';
 
 // On its first login the native client checks the general terms-of-service
-// notice (id 20210210) right after <success>. The library now does the same,
-// fire-and-forget: query the notice and accept it only if the server reports it
-// outstanding. A fresh account is already accepted server-side, so the common
-// path sends only the query.
+// notice (id 20210210) right after <success>.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

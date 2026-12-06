@@ -7,18 +7,14 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 // WA_DEBUG_BOOTSTRAP_STOP_AFTER=<phase> is a testing aid for the interrupted
-// bootstrap: the process kills itself, as kill -9 would, right after <phase>
-// is journaled, so "kill it after history_uploaded, restart, resume" can be
-// done by hand on a real link. It is checked here the way it is used: in a
-// process of its own that really dies, with what it left on disk read back.
+// bootstrap: the process kills itself, as kill -9 would, right after <phase> is
+// journaled, so "kill it after history_uploaded, restart, resume" can be done
+// by hand on a real link.
 
 const ROOT = path.join(__dirname, '..');
 const PHONE = '15550000123';
 
-// The bootstrapping process. It is passed to `node -e` rather than kept as a
-// file under test/, so `node --test` never runs it on its own. The link it
-// bootstraps is already approved (written straight into the journal), and the
-// server and the companion are a socket that accepts everything at once.
+// The bootstrapping process.
 function child() {
     const path = require('node:path');
     const crypto = require('node:crypto');

@@ -7,12 +7,7 @@ const path = require('node:path');
 const { COMMANDS } = require('../lib/cli/linkCommands');
 
 // The shell's help has to list every link command, and every command the link
-// messages send a person to has to exist in the shell. The owner was handed
-// commands that did not work as typed; a message naming one that /help does
-// not list, or that the shell answers with "unknown command", is the same
-// mistake made by the program instead of by a person.
-//
-// cli.js starts its main() as it loads, so it is read as text here.
+// messages send a person to has to exist in the shell.
 
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'cli.js'), 'utf8');
 

@@ -1,12 +1,6 @@
 'use strict';
 
 // The envelopes in Message that carry another Message inside.
-//
-// A view-once photo, a message from a disappearing chat and a document sent
-// with a caption all reach the decoder wrapped. Nothing about the inner message
-// changes, so the whole of what is tested here is that the envelope is opened
-// and that nothing riding on it — a sender-key distribution, a poll's secret —
-// is dropped on the way.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');
@@ -132,9 +126,7 @@ const nest = (depth) => {
 
 test('the depth bound holds exactly where it says it does', () => {
   // Checked at the edge, and against the constant rather than a number copied
-  // out of it. Asserting only that deep nesting does not throw proves nothing:
-  // forty levels of recursion do not exhaust the stack, so such a test passes
-  // just as well with no bound at all.
+  // out of it.
   assert.equal(decodeMessageContainer(nest(MAX_WRAPPER_DEPTH)).type, 'text',
     'at the bound the message is still reached');
 

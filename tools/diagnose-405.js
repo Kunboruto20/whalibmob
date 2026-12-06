@@ -1,24 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-//
 // Asks the server which part of the login it objects to.
-//
-//   node tools/diagnose-405.js <phone> [--session <dir>]
-//
-// A 405 says "client outdated" and names nothing else, so the only way to find
-// out what it actually dislikes is to vary one thing at a time and read the
-// answer. Each row below is one login attempt with the session already on disk:
-// nothing is registered, no code is requested, and the session is never
-// written to. The verdict per row is what the server replied.
-//
-//   405  the client was refused — that row's combination is not accepted
-//   401  the client was accepted and only the credentials were rejected
-//   ok   the login succeeded
-//
-// Read it by comparing rows: the first row is what a connect actually sends, so
-// if it is accepted the payload is not the problem — check WA_VERSION, which the
-// CLI reads from .env and this tool does not. If it is refused, the row that
-// behaves differently names the field responsible.
 
 const path = require('path');
 const os   = require('os');

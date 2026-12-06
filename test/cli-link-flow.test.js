@@ -9,14 +9,6 @@ const { spawn, spawnSync } = require('node:child_process');
 const { PrimaryMessageStore } = require('../lib/primary/MessageStore');
 
 // The link commands as the owner types them, through the real shell.
-//
-// The owner's live run of /link-code failed in ways no unit test of the logic
-// could see: the shell never ran the bootstrap after the approval, so WhatsApp
-// Web sat on "Loading chats" and logged out. Here cli.js runs in a subprocess,
-// in a throwaway home, with a stand-in client (test/helpers/fake-cli-client.js)
-// that answers from a script and records every call. What is checked is what
-// the shell parses, which client calls that turns into, and what it prints,
-// including on every failure.
 
 const CLI = path.join(__dirname, '..', 'cli.js');
 const FAKE = path.join(__dirname, 'helpers', 'fake-cli-client.js');

@@ -1,12 +1,6 @@
 'use strict';
 
 // Property lists — the encoding both halves of the APNs handshake speak.
-//
-// Two things have to hold. The writer has to produce a document Apple's parser
-// accepts, which here means the shape is pinned rather than merely round-trips.
-// And the reader has to handle the binary encoding, because the /bag response
-// nests a binary plist inside an XML one and the courier hostname is on the
-// inside.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

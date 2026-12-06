@@ -1,18 +1,6 @@
 'use strict';
 
 // Contact sync — the address-book upload every phone does on first launch.
-//
-// The usync machinery already existed for device discovery; this only drives
-// it with the contact protocol and the mode and context that make the stanza an
-// address-book upload rather than a lookup. So what is worth testing is not the
-// stanza (DeviceManager builds it, and has for a long time) but the decisions
-// around it: which numbers get asked about, how the answer is matched back to
-// what the caller passed in, and — the one that matters — what happens to a
-// chunk the server does not answer.
-//
-// That last one is the whole reason for the unclassified case. Reporting "not
-// on WhatsApp" for a timeout is the single wrong answer available here, because
-// a caller acts on it: it skips the number, or worse, deletes it.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

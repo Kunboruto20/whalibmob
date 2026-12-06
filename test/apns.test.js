@@ -1,13 +1,6 @@
 'use strict';
 
 // APNs — the push line an iOS profile announces.
-//
-// Nothing here touches Apple. What is worth pinning is everything that has to
-// be right *before* a packet leaves: the FairPlay credential albert checks, the
-// DER of the certificate request, the bytes the activation signature covers,
-// and the framing the courier reads. Each of those is a place where a silent
-// mistake would look exactly like a network refusal, and the fail-soft contract
-// would hide it.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');
@@ -264,11 +257,7 @@ test('a notification is acknowledged and its code handed on', () => {
 });
 
 // The first is the issuer Apple's courier presents, exactly as seen on a clean
-// network. The second stands for any middlebox that terminates TLS — a
-// corporate proxy, an antivirus, a gateway — which has to present a certificate
-// its own CA signed because it cannot hold Apple's key. Apple answers without
-// an ALPN echo, and so did the intercepting gateway it was compared against,
-// which is why ALPN cannot tell them apart and the issuer has to.
+// network.
 const APPLE_COURIER_ISSUER = {
   CN: 'Apple Server Authentication CA', OU: 'Certification Authority', O: 'Apple Inc.', C: 'US'
 };

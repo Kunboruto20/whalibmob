@@ -2,12 +2,6 @@
 
 // HKDF through Node's OpenSSL, against the JavaScript implementation it
 // replaces.
-//
-// Same standard as the curve: a derived key that differs anywhere produces
-// ciphertext that decrypts to noise rather than an error, so equality is
-// checked byte for byte over random inputs, and over every shape the callers
-// in this library actually pass — an empty salt, a 32-zero salt, a string as
-// info, an empty Uint8Array as info, and the exact lengths in use.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,18 +1,6 @@
 'use strict';
 
 // Refusing calls, or deciding not to.
-//
-// Every incoming call was refused unconditionally, with nothing to turn it off.
-// That is the right default and the wrong only option: a caller that wants to
-// let some calls ring and reject the rest had no way in, because the refusal
-// was already on the wire before any event handler saw it.
-//
-// And then it refused nothing at all. The call id was read as `call_id`, a name
-// no stanza carries — the protocol spells it `call-id`, and the binary token
-// table this library ships proves it: `call-id` and `call-creator` are in there,
-// the underscored spellings are not. So the id was always null, the event
-// announced a call nobody could identify, and the automatic refusal never fired.
-// These tests use the real attribute names.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

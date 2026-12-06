@@ -1,16 +1,6 @@
 'use strict';
 
 // The reporting token and the message secret it rides on.
-//
-// The native client stamps a random 32-byte secret into
-// MessageContextInfo.messageSecret on every reportable message and attaches a
-// <reporting> node whose token is an HMAC keyed by material derived from that
-// secret and the two identities of the exchange. A message sent without the
-// secret — and therefore without the token — is a shape no real client
-// produces. These tests pin both halves: the secret gets stamped on the
-// messages that should carry it and only those, and the token is keyed by the
-// sender and the recipient as separate identities rather than the recipient
-// twice.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

@@ -2,29 +2,6 @@
 
 // A stand-in for WhalibmobClient, so cli.js can be driven end to end with no
 // network:
-//
-//   WA_FAKE_CLIENT=<scenario.json> node -r test/helpers/fake-cli-client.js cli.js ...
-//
-// cli.js takes WhalibmobClient (and verifyCode) out of lib/Client as it loads,
-// so this preload swaps them first. The scenario says what each client method
-// answers, and every call the CLI makes is appended to scenario.log as one
-// JSON line, for the test to read back. stderr is written to stdout, so what
-// the CLI prints arrives in the order it printed it.
-//
-// Scenario:
-//   log           file the calls are appended to
-//   invitations   [{ id, companion, expiresIn }]: pending at connect, each
-//                 announced with 'primary_link_invitation'
-//   onConnect     [[event, payload], ...] emitted after them
-//   answers       { method: [answer, ...] }, taken in order, the last one kept;
-//                 an answer is { result } or { error: { code, ... } }, with
-//                 optional emit: [[event, payload], ...] sent first
-//   verify        what verifyCode resolves with
-//   storeOpenError  a code PrimaryMessageStore.open throws, for a store that
-//                 will not open
-//
-// `node --test` runs every .js under test/, helpers included, so without
-// WA_FAKE_CLIENT this does nothing at all.
 
 if (process.env.WA_FAKE_CLIENT) install(process.env.WA_FAKE_CLIENT);
 

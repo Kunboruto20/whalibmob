@@ -1,14 +1,6 @@
 'use strict';
 
 // The library's own errors are Booms.
-//
-// A Boom is still an Error — same message, same stack, same string `code` where
-// one was set — with an HTTP-style status on `output.statusCode`, so a caller
-// can tell a timeout from a refusal from a bad argument without reading the
-// message. These tests pin the three things that would be easy to lose: that
-// nothing in lib/ went back to a bare Error, that the statuses mean what
-// lib/errors.js says they mean, and that nothing a caller already relied on
-// (message, code, cause, instanceof Error) changed.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');
