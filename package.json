@@ -13,6 +13,11 @@
     "index.d.ts",
     "cli.js",
     "lib/**/*.js",
+    "lib/signal/core/index.cjs",
+    "lib/signal/core/wasm/*.wasm",
+    "lib/signal/core/LICENSE",
+    "lib/signal/core/THIRD_PARTY_LICENSES.md",
+    "lib/signal/libsignal/LICENSE",
     "tools/**/*.js",
     "examples/**/*.js",
     "README.md",
@@ -29,7 +34,7 @@
   },
   "license": "MIT",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   },
   "keywords": [
     "whatsapp",

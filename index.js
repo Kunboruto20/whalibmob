@@ -196,26 +196,28 @@ const Argo               = require('./lib/argo/ArgoDecoder');
 const WAUSync            = require('./lib/WAUSync');
 
 // Signal — lib/signal/. SignalProtocol.js, SignalStore.js and SenderKey.js have
-// no name in common, so the three are one namespace. The two vendored libraries
-// keep theirs, being libraries.
+// no name in common, so the three are one namespace. The vendored libsignal
+// (lib/signal/libsignal, MIT, WebAssembly core) keeps its own names.
 const Signal = Object.assign({},
   require('./lib/signal/SignalProtocol'),
   require('./lib/signal/SignalStore'),
   require('./lib/signal/SenderKey'),
   {
-    WaSignalGroup: require('./lib/signal/WaSignalGroup'),
-    // libsignal's own barrel leaves six of its modules out. They are added to a
-    // copy of it here rather than written into it, so
-    // require('whalibmob/lib/signal/libsignal') stays exactly what it was.
+    // The barrel, plus the modules it builds on, under `internals`. Added to a
+    // copy so require('whalibmob/lib/signal/libsignal') stays what it is.
     libsignal: Object.assign({}, require('./lib/signal/libsignal'), {
-      BaseKeyType: require('./lib/signal/libsignal/base_key_type'),
-      ChainType:   require('./lib/signal/libsignal/chain_type'),
-      protobufs:   require('./lib/signal/libsignal/protobufs'),
-      queueJob:    require('./lib/signal/libsignal/queue_job'),
-      FingerprintGenerator:
-        require('./lib/signal/libsignal/numeric_fingerprint').FingerprintGenerator,
-      textsecure:
-        require('./lib/signal/libsignal/WhisperTextProtocol').textsecure
+      internals: {
+        bytes:              require('./lib/signal/libsignal/bytes'),
+        crypto:             require('./lib/signal/libsignal/crypto'),
+        curve:              require('./lib/signal/libsignal/curve'),
+        errors:             require('./lib/signal/libsignal/errors'),
+        legacySessionCodec: require('./lib/signal/libsignal/legacy-session-codec'),
+        legacySession:      require('./lib/signal/libsignal/legacy-session'),
+        lock:               require('./lib/signal/libsignal/lock'),
+        prekeyHeader:       require('./lib/signal/libsignal/prekey-header'),
+        sessionFormat:      require('./lib/signal/libsignal/session-format'),
+        store:              require('./lib/signal/libsignal/store')
+      }
     })
   });
 

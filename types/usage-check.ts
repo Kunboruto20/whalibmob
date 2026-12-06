@@ -95,8 +95,7 @@ function retryOutcome(r: MediaRetryResult): string {
 function internals(): void {
   // These are `any` by design — the declarations have never described the
   // internals. What matters is that reaching them is not an error.
-  void wa.Signal.libsignal.crypto;
-  void wa.Signal.WaSignalGroup.GroupCipher;
+  void wa.Signal.libsignal.encrypt;
   void wa.AppState.SyncdProto;
   void wa.AppState.COLLECTIONS.length;
   void wa.Image.Jpeg;

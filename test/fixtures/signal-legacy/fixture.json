@@ -1,0 +1,64 @@
+{
+ "group": "120363000000000001@g.us",
+ "accounts": [
+  {
+   "phone": "40700000001",
+   "registrationId": 5322,
+   "identityKeyPair": {
+    "public": "Bas21eLC2tyG+2ERW2MSaTTH1X0GgFVPIaxOAO5VYQI8",
+    "private": "KHfrcY6LOR/T2S25VO0O8Y/I/V2jySOh3fMuEpLxT34="
+   },
+   "signedPreKey": {
+    "id": 15901014,
+    "public": "BVfLIB/HXn5Elh1p92ZlFu2uQ0ALMGhF4CEerve5t4F1",
+    "private": "AGBvQBiV/oHPc2BDRmF/0+Otv6T8Txx+eMzxZGYUMVE=",
+    "signature": "pti+l3GkiSOfp6d/2vmCaMEfEJsU7hcKeEpUvUWAdly5beJxxfY7pnkmLnPpEWvdFdFTz+PQVAo0A9C10I4KDg=="
+   }
+  },
+  {
+   "phone": "40700000002",
+   "registrationId": 9495,
+   "identityKeyPair": {
+    "public": "BSiScsURh6OLh7hKT6HWxSoBKRRuKs5ho9yYSMbpqYwB",
+    "private": "kC4yKj1A6JrLygz3wtU/MVfKPv56maVSOlhrPE1Lz0I="
+   },
+   "signedPreKey": {
+    "id": 7535077,
+    "public": "Bb1mSi9jK5niiNpXD3vR3gAi8PCJVvaPPZHhU7vK1IRL",
+    "private": "YJ5xYDnI1XjYVD9NygUFleSJ25VsCfYTPtwNvOQXPF4=",
+    "signature": "3mTsIJpkAUNOvZqmPwl18LzjQIhEjwxIP09KvT71CzkZ1c4u27pixq2pZxZR9UF9glRU4EwPquNFMDwT2ynjig=="
+   }
+  }
+ ],
+ "pending": [
+  {
+   "type": "msg",
+   "ciphertext": "MwohBaluLl8BatKbELtv/U1Xy5/qYQLiuJi22uE4Y82fqPh8EAEYACIgZaH+ZpkxMejIFxe3lU5GNc0iv7Iqb7HjjOVGFRzR04u/wTbOxnY3UQ==",
+   "text": "pending 0"
+  },
+  {
+   "type": "msg",
+   "ciphertext": "MwohBaluLl8BatKbELtv/U1Xy5/qYQLiuJi22uE4Y82fqPh8EAIYACIg+RX5dVZpVZXrAfN74Dt1h9YP6wp9jQ4gd9CBYKqzRC9UjQrrMsIxmA==",
+   "text": "pending 1"
+  },
+  {
+   "type": "msg",
+   "ciphertext": "MwohBaluLl8BatKbELtv/U1Xy5/qYQLiuJi22uE4Y82fqPh8EAMYACIglM4ngCnEuzCMe8YlORa/8RISENLeYbxY41tKoCbdKysM94Aa6CKERA==",
+   "text": "pending 2"
+  }
+ ],
+ "groupPending": [
+  {
+   "ciphertext": "MwiXte/4BRAAGiBhcJ+L5pkirrsVx8WBfUU/1ybrBJ91y3UditouzCCA7Trc33Nx65x9yvcQQHNK+cgl0I21inZgHbmbhpjUOcUeToIsoq88odSiSP4pidq1gt3ddj7OGNQys8t4dnzmIwo=",
+   "text": "group 0"
+  },
+  {
+   "ciphertext": "MwiXte/4BRACGiCqtnUpO+SFx27TRRGf7At72j5+kjRTABth1QJE/bpLaNl3u/2Brckh6Bp/GYJIkUq3a82yXSzY0u/sEQeNhQ3Pugwdj8DczyIB/yWxgtonGh9joka2+QPCECZGnBydfAY=",
+   "text": "group 1"
+  },
+  {
+   "ciphertext": "MwiXte/4BRAEGiBIcPnwcs3g0wU3Oi3GJ1m/hfVOHfDqRmNKAwUE7ofMGPsi56vSlH/OtLxTVT0/elK+x6Et4V5ZQRh7uq6sVn/4p4jjtKHB4p9ogLdsvyT7olfjaimQYdXf4G3Q8o/rFAU=",
+   "text": "group 2"
+  }
+ ]
+}
