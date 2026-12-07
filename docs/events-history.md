@@ -368,7 +368,7 @@ The library automatically writes these files to `sessionDir` per account. You do
 | File | Contents |
 |---|---|
 | `<phone>.history.json` | Chats, contacts, push names, LID↔PN mappings, tcTokens |
-| `<phone>.messages.json` | Flat map of `msgId → message`: who, when, status, and `message`, the content (Buffers as base64) |
+| `<phone>.messages.json` | Flat map of `msgId → message`: who, when, status, and `message`, the content (Buffers as base64). Thumbnails and other byte strings over 1 KiB are left out — the `history_sync` event still has them — while a photo's `mediaKey`, digests and `directPath` are kept, so it can be downloaded |
 | `<phone>.msgsecret.json` | The secrets of messages received, sent and synced, keyed by chat, sender and id |
 | `<phone>.appStateKeys.json` | App-state sync keys, shared by your primary device |
 | `<phone>.appState.json` | Per-collection app-state version, hash and index map |

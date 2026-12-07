@@ -100,6 +100,49 @@ test('the content is written to disk, filling in messages that were saved withou
   assert.equal(hist.chats[GROUP].messageCount, 1);
 });
 
+const photo = (id) => Proto.encodeMessage('image', Proto.encodeImageMessage({
+  url: 'https://mmg.whatsapp.net/v/x', mimetype: 'image/jpeg', caption: 'cap ' + id,
+  mediaKey: Buffer.alloc(32, 1), fileSha256: Buffer.alloc(32, 2), fileEncSha256: Buffer.alloc(32, 3),
+  fileLength: 1000, directPath: '/v/' + id, width: 10, height: 10, jpegThumbnail: crypto.randomBytes(20000)
+}));
+
+test('a photo is written without its thumbnail, and with what a download needs', () => {
+  const dir = tmp();
+  const sync = H.decodeHistorySync(historySync([conversation(THEM, [histMsg(msgKey(THEM, false, 'P'), photo('P'))])]));
+  // The event still has the thumbnail.
+  assert.equal(sync.conversations[0].messages[0].message.jpegThumbnail.length, 20000);
+  H.mergeHistoryToStore(dir, '4071', sync);
+  const raw = fs.readFileSync(path.join(dir, '4071.messages.json'), 'utf8');
+  const m = JSON.parse(raw).P.message;
+  assert.equal(m.jpegThumbnail, undefined);
+  assert.equal(Buffer.from(m.mediaKey, 'base64').length, 32);
+  assert.equal(m.directPath, '/v/P');
+  assert.equal(m.caption, 'cap P');
+  assert.ok(raw.length < 2000, 'written compact and small: ' + raw.length);
+});
+
+test('a large messages.json from 5.41.3 loses its thumbnails, and nothing else, when next read', () => {
+  const dir = tmp();
+  const thumb = crypto.randomBytes(20000).toString('base64');
+  const longText = 'x'.repeat(10000);
+  const old = {};
+  for (let i = 0; i < 300; i++) {
+    old['P' + i] = { id: 'P' + i, chatId: THEM, message: { type: 'image', caption: 'c' + i, jpegThumbnail: thumb,
+      mediaKey: Buffer.alloc(32, 1).toString('base64') } };
+  }
+  old.T = { id: 'T', chatId: THEM, message: { type: 'text', text: longText } };
+  // Indented, as 5.41.3 wrote it, and well over the size read in pieces.
+  fs.writeFileSync(path.join(dir, '4071.messages.json'), JSON.stringify(old, null, 2));
+  assert.ok(fs.statSync(path.join(dir, '4071.messages.json')).size > 4 * 1048576);
+  H.mergeHistoryToStore(dir, '4071', { conversations: [], pushnames: [], lidPnMappings: [] });
+  const after = JSON.parse(fs.readFileSync(path.join(dir, '4071.messages.json'), 'utf8'));
+  assert.equal(Object.keys(after).length, 301);
+  assert.equal(after.P7.message.jpegThumbnail, undefined);
+  assert.equal(after.P7.message.caption, 'c7');
+  assert.equal(after.P7.message.mediaKey, Buffer.alloc(32, 1).toString('base64'));
+  assert.equal(after.T.message.text, longText);
+});
+
 // ─── the client ──────────────────────────────────────────────────────────────
 
 function client(dir) {
