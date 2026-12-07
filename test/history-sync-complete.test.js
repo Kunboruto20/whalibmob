@@ -292,3 +292,12 @@ test('a revoke in a group reaches the application instead of being dropped', asy
   assert.equal(m.decoded.key.id, 'OLD');
   assert.deepEqual(c.receipts(), []);
 });
+
+test('our own account is recognised by the JID the pairing named, too', () => {
+  const c = client();
+  c._store.phoneNumber = '40700000000';          // a number typed that was not the one paired
+  c._myLid = null;
+  c._store.me = { id: '40712345678:7@s.whatsapp.net' };
+  assert.equal(c._isOwnUser('40712345678:0@s.whatsapp.net'), true);
+  assert.equal(c._isOwnUser(THEM), false);
+});
