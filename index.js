@@ -151,6 +151,7 @@ const Messages = {
   MessageSender:  require('./lib/messages/MessageSender'),
   MediaRetry:     require('./lib/messages/MediaRetry'),
   MessageSecret:  require('./lib/messages/MessageSecret'),
+  MessageSecretStore: require('./lib/messages/MessageSecretStore'),
   ReportingToken: require('./lib/messages/ReportingToken'),
   TcTokenStore:   require('./lib/messages/TcTokenStore')
 };
