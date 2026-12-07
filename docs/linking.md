@@ -409,7 +409,7 @@ Every event from the SMS primary API fires here too — `message`, `receipt`, `p
 | `passkey_error` | `{ err, continuation }` | a passkey step failed. `continuation` is `false` for the request itself, `true` for the step after your response |
 | `restart_required` | `{ reason }` | the server is restarting the stream after pairing — the reconnect is automatic |
 | `pair_device` | `{ refs }` | the QR path produced reference strings |
-| `history_sync` | `{ syncTypeName, chats, contacts, pushNames, merged }` | a chunk of history arrived |
+| `history_sync` | `{ syncTypeName, chats, contacts, pushNames, conversations, merged }` | a chunk of history arrived; `conversations` holds every message with its content |
 | `history_sync_error` | `{ err, notification }` | a chunk could not be fetched or decrypted |
 | `media_retry` | `{ messageId, chatJid, fromMe, participant, ciphertext, iv, error }` | the sender's phone answered a `requestMediaRetry()`. Read it with `decryptMediaRetry()` and the original media key; an `error` instead of a payload means the phone no longer has the file either |
 | `client_rejected` | `{ reason, location, message }` | the server refused the client itself, not the session — `405` means the announced version is not accepted. Fires whether the refusal arrives during the handshake or once the stream is open, and the client stops retrying either way. Distinct from `auth_failure`, and there is nothing to re-pair. |

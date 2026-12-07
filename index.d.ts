@@ -236,8 +236,9 @@ export interface RawMessageOptions {
 }
 
 export interface SecretMessageOptions {
-  /** The target message's 32-byte secret (`decoded.messageSecret` on it). */
-  messageSecret: Buffer;
+  /** The target message's 32-byte secret (`decoded.messageSecret` on it). Looked up
+   *  among the secrets the client keeps when omitted. */
+  messageSecret?: Buffer;
   targetSender?: Jid;
   sender?: Jid;
 }
@@ -529,8 +530,9 @@ export interface LinkThumbnail {
 }
 
 export interface PollVoteOptions {
-  /** The poll's 32-byte message secret — what `sendPoll` returned. */
-  encKey: Buffer;
+  /** The poll's 32-byte message secret — what `sendPoll` returned. Looked up among
+   *  the secrets the client keeps when omitted. */
+  encKey?: Buffer;
   /** Who cast the vote. Defaults to the message's `participant`, then `from`. */
   voter?: Jid;
   /** Who sent the poll. Defaults to what the vote's message key names. */
@@ -1553,7 +1555,12 @@ export declare class WhalibmobClient extends EventEmitter {
    * else sent. Pass the poll's `options` to get the choices back as text —
    * without them only the SHA-256 of each choice is available.
    */
-  decryptPollVote(vote: DecodedMessage | IncomingMessage, opts: PollVoteOptions): PollVoteResult;
+  decryptPollVote(vote: DecodedMessage | IncomingMessage, opts?: PollVoteOptions): PollVoteResult;
+  /**
+   * The secret of a message, kept from messages received and sent and from
+   * history sync, or null.
+   */
+  getMessageSecret(chat: Jid, sender: Jid, id: string): Buffer | null;
   /** Vote on a poll. `selected` are option texts; an empty list clears the vote. */
   sendPollVote(chatJid: Jid, poll: PollVoteTarget, selected: string[], opts?: SendOptions & { sender?: Jid }): Promise<SendResult>;
   /** Send an encoded `Message` this library has no method for. */
@@ -1562,10 +1569,10 @@ export declare class WhalibmobClient extends EventEmitter {
   pinMessage(chatJid: Jid, target: MessageTarget, opts?: { pin?: boolean; durationSecs?: number; id?: string }): Promise<SendResult>;
   unpinMessage(chatJid: Jid, target: MessageTarget, opts?: { id?: string }): Promise<SendResult>;
   /** Open an add-on sealed under another message's secret. Throws when it will not open. */
-  decryptSecretMessage(msg: DecodedMessage | IncomingMessage, opts: SecretMessageOptions): SecretMessageResult;
-  decryptReaction(msg: DecodedMessage | IncomingMessage, opts: SecretMessageOptions): SecretMessageResult;
-  decryptComment(msg: DecodedMessage | IncomingMessage, opts: SecretMessageOptions): SecretMessageResult;
-  decryptEventResponse(msg: DecodedMessage | IncomingMessage, opts: SecretMessageOptions): SecretMessageResult;
+  decryptSecretMessage(msg: DecodedMessage | IncomingMessage, opts?: SecretMessageOptions): SecretMessageResult;
+  decryptReaction(msg: DecodedMessage | IncomingMessage, opts?: SecretMessageOptions): SecretMessageResult;
+  decryptComment(msg: DecodedMessage | IncomingMessage, opts?: SecretMessageOptions): SecretMessageResult;
+  decryptEventResponse(msg: DecodedMessage | IncomingMessage, opts?: SecretMessageOptions): SecretMessageResult;
   /** Ask the sender's phone to re-upload a file the CDN no longer has. */
   requestMediaRetry(info: { id: string; chatJid: Jid; fromMe: boolean; participant?: Jid }, mediaKey: Buffer): Promise<void>;
   decryptMediaRetry(notification: MediaRetryNotification, mediaKey: Buffer): MediaRetryResult;
@@ -2403,6 +2410,7 @@ export declare const Messages: {
   };
   ReportingToken: LibModule;
   MessageSecret: LibModule;
+  MessageSecretStore: LibModule;
   TcTokenStore: LibModule;
 };
 

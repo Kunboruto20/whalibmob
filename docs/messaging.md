@@ -309,6 +309,12 @@ The key is derived from the poll id, the poll's sender and the voter, so a vote
 on someone else's poll needs their `encKey`, which only arrives if they sent the
 poll to you: read it off `msg.decoded.encKey` on the poll message itself.
 
+`encKey` can be left out. The client keeps the secret of every poll it sends,
+receives or gets in a history sync, and looks it up by the vote's poll key, so
+`client.decryptPollVote(msg, { options })` is enough. `decryptSecretMessage()`,
+`decryptReaction()` and the rest do the same, and `client.getMessageSecret(chat,
+sender, id)` returns a stored secret.
+
 ### Vote on a Poll
 
 ```js

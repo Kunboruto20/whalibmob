@@ -258,9 +258,12 @@ The full internal flow:
 3. `HistorySyncHandler` downloads the encrypted blob from WhatsApp's CDN (`mmg.whatsapp.net`), or reads the inline payload if the server embedded it directly.
 4. The blob is decrypted with **AES-256-CBC** using an HKDF key derived from `"WhatsApp History Keys"`.
 5. The result is decompressed with **zlib** and decoded from **protobuf** (WAProto v2.3000.x — field numbers verified against the official proto definition).
-6. Chats, contacts, push names, LID↔PN mappings, and **tcTokens** are merged into the disk store.
-7. tcTokens from history are seeded into `TcTokenStore` in memory so the first outbound DM after reconnect already carries a valid `<tctoken>` node (prevents error 463 on cold start).
-8. The `history_sync` event fires with a summary of what was received.
+6. Chats, contacts, push names, LID↔PN mappings, **tcTokens** and every message **with its content** are merged into the disk store.
+7. tcTokens from history are seeded into `TcTokenStore` so the first outbound DM after reconnect already carries a valid `<tctoken>` node (prevents error 463 on cold start). The newer of two tokens wins, as in whatsmeow.
+8. The secret each message carries (`messageSecret`) is kept, so votes, encrypted reactions and edits on messages from before the link can still be opened. The NCT salt, the companion meta nonce and the chat DB LID migration time are kept on the session.
+9. A `hist_sync` receipt is sent to your own account, and the `history_sync` event fires with what was received.
+
+A history sync, or an app state key share, is only acted on when it comes from your own account.
 
 History arrives in **multiple chunks**. Each chunk fires one `history_sync` event. The first chunk (sync type `INITIAL_BOOTSTRAP`) is usually the largest and carries the most recent conversations.
 
@@ -322,6 +325,15 @@ The `result` object shape emitted by `history_sync`:
   ],
   pushNames:     Array,    // push-name entries { id, pushname }
   lidPnMappings: Array,    // LID<->PN mapping entries { lidJid, pnJid }
+  // Every conversation as decoded. Each message has `key`, `messageTimestamp`,
+  // `participant`, `pushName`, `status`, and `message` — its content, decoded the
+  // same way as `decoded` on a live `message` event ({ type: 'text', text }, ...).
+  // A conversation also carries archived, pinned, muteEndTime (-1: no end),
+  // markedAsUnread, participants [{ jid, rank }] and more.
+  conversations: Array,
+  nctSalt:            Buffer|null,
+  companionMetaNonce: string|null,
+  globalSettings:     object|null,  // { disappearingModeDuration, autoUnarchiveChats, chatDbLidMigrationTimestamp, ... }
   merged:        object    // raw merged history store (see Reading the History Store below)
 }
 ```
@@ -356,7 +368,8 @@ The library automatically writes these files to `sessionDir` per account. You do
 | File | Contents |
 |---|---|
 | `<phone>.history.json` | Chats, contacts, push names, LID↔PN mappings, tcTokens |
-| `<phone>.messages.json` | Flat map of `msgId → message metadata` |
+| `<phone>.messages.json` | Flat map of `msgId → message`: who, when, status, and `message`, the content (Buffers as base64) |
+| `<phone>.msgsecret.json` | The secrets of messages received, sent and synced, keyed by chat, sender and id |
 | `<phone>.appStateKeys.json` | App-state sync keys, shared by your primary device |
 | `<phone>.appState.json` | Per-collection app-state version, hash and index map |
 | `<phone>.tctoken.json` | Trusted-contact token store (tcToken per contact JID) |
