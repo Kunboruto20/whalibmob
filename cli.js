@@ -855,6 +855,12 @@ function attachEvents(client) {
 
   // Changes made on the phone or another linked device. `remote` marks them as
   // somebody else's doing — our own calls emit the same events without it.
+  // A time the server sent, printed as ISO, or as the raw number when it is not
+  // a date JavaScript can hold.
+  const isoTime = (ms) => {
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? String(ms) : d.toISOString();
+  };
   const chatChange = (label) => (u) => {
     if (!u || !u.remote) return;
     _rl && _rl.pause();
@@ -865,7 +871,7 @@ function attachEvents(client) {
   client.on('chat_archived',  chatChange(u => (u.archived ? 'archived' : 'unarchived') + '  ' + u.jid));
   client.on('chat_read',      chatChange(u => 'marked ' + (u.read ? 'read' : 'unread') + '  ' + u.jid));
   client.on('chat_muted',     chatChange(u => (u.muted ? 'muted' : 'unmuted') + '  ' + u.jid +
-    (u.muted && u.until > 0 ? '  until ' + new Date(u.until).toISOString() : '')));
+    (u.muted ? (u.until > 0 ? '  until ' + isoTime(u.until) : '  with no end') : '')));
   client.on('message_starred', chatChange(u =>
     (u.starred ? 'starred' : 'unstarred') + '  ' + u.msgId + '  in ' + u.chatJid));
   client.on('contact_update',  chatChange(u => 'contact  ' + u.jid + (u.name ? '  → ' + u.name : '')));
