@@ -13,6 +13,10 @@ code, and bring the account into being. Both transports, one API.
 [![license](https://img.shields.io/npm/l/whalibmob?style=for-the-badge&color=555555)](LICENSE)
 [![types](https://img.shields.io/badge/types-included-3178C6?style=for-the-badge)](index.d.ts)
 
+[![GitHub stars](https://img.shields.io/github/stars/Kunboruto20/whalibmob?style=for-the-badge&logo=github&color=FFD700&label=%E2%AD%90%20Stars)](https://github.com/Kunboruto20/whalibmob/stargazers)
+
+**⭐ If you like this project, leave it a star on [GitHub](https://github.com/Kunboruto20/whalibmob) — it helps others find it.**
+
 [![NEW: interactive buttons](https://img.shields.io/badge/%F0%9F%86%95_NEW-Interactive_buttons:_link,_call,_copy,_reply-FF6F00?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md)
 
 [![Leia em Português do Brasil](https://img.shields.io/badge/%F0%9F%87%A7%F0%9F%87%B7_Leia_em_Português-Brasil-009C3B?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/Brasil.md)
