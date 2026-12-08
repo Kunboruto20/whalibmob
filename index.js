@@ -149,6 +149,7 @@ const GroupParticipant = require('./lib/GroupParticipant');
 
 const Messages = {
   MessageSender:  require('./lib/messages/MessageSender'),
+  AdditionalNodes: require('./lib/messages/AdditionalNodes'),
   MediaRetry:     require('./lib/messages/MediaRetry'),
   MessageSecret:  require('./lib/messages/MessageSecret'),
   MessageSecretStore: require('./lib/messages/MessageSecretStore'),

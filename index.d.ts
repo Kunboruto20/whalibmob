@@ -233,6 +233,8 @@ export interface RawMessageOptions {
   edit?: string;
   /** Tell recipients to show nothing if it cannot be decrypted. */
   hide?: boolean;
+  /** Extra children for the <message> stanza; see SendOptions.additionalNodes. */
+  additionalNodes?: AdditionalNodeInput | AdditionalNodeInput[];
 }
 
 export interface SecretMessageOptions {
@@ -376,9 +378,26 @@ export interface ContextInfo {
   [key: string]: any;
 }
 
+/**
+ * An extra child for the <message> stanza: a BinaryNode, or a plain object in
+ * the { tag, attrs, content } shape. Attribute values are strings.
+ */
+export interface AdditionalNode {
+  tag: string;
+  attrs?: { [key: string]: string | number | boolean };
+  content?: string | Buffer | Uint8Array | AdditionalNode | AdditionalNode[] | null;
+}
+export type AdditionalNodeInput = AdditionalNode | { description: string; attrs?: any; content?: any };
+
 export interface SendOptions {
   /** Use a message id you generated yourself instead of a fresh one. */
   id?: string;
+  /**
+   * Extra children put on the <message> stanza after the encrypted content,
+   * e.g. a <biz> or <meta> node. Checked before sending; a malformed node
+   * throws TypeError and nothing is sent.
+   */
+  additionalNodes?: AdditionalNodeInput | AdditionalNodeInput[];
   contextInfo?: ContextInfo;
   /** JIDs to mention; also written into `contextInfo.mentionedJid`. */
   mentions?: Jid[];
@@ -2411,6 +2430,7 @@ export declare const Messages: {
   ReportingToken: LibModule;
   MessageSecret: LibModule;
   MessageSecretStore: LibModule;
+  AdditionalNodes: LibModule;
   TcTokenStore: LibModule;
 };
 

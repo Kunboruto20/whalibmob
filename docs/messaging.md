@@ -397,6 +397,36 @@ await client.sendRawMessage(jid, messageBytes, { type: 'poll', pollType: 'creati
 
 The options describe what the stanza says in the clear, which the server reads without decrypting anything: `type` (`text`, `media`, `poll`, `reaction`), `mediaType` for media (`image`, `video`, `audio`, `ptt`, `document`, `sticker`, `gif`, `vcard`…), `pollType`, `edit` (`'1'` edit, `'2'` pin, `'7'` revoke, `'8'` admin revoke) and `hide` (show nothing if it cannot be decrypted). A message that says one thing in the stanza and another inside may be dropped by the recipient, so set them to match.
 
+### Extra Stanza Nodes (`additionalNodes`)
+
+Every send method takes `additionalNodes`: extra children put on the `<message>` stanza after the encrypted content. They travel in the clear, next to the ciphertext, so the server and the recipient's app read them without decrypting anything. Use them for a node WhatsApp needs that this library does not add itself.
+
+```js
+const { BinaryNode } = require('whalibmob')
+
+// A BinaryNode…
+await client.sendText(jid, 'salut', {
+  additionalNodes: [new BinaryNode('meta', { appdata: 'default' }, null)]
+})
+
+// …or a plain { tag, attrs, content } object, nested as deep as needed
+await client.sendRawMessage(jid, messageBytes, {
+  additionalNodes: [{
+    tag: 'biz', attrs: {},
+    content: [{ tag: 'interactive', attrs: { type: 'native_flow', v: '1' },
+      content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }] }]
+  }]
+})
+```
+
+- Works for direct chats, groups and status, and on every retry of the same message.
+- Attribute values are strings; numbers and booleans are turned into strings, and `null`/`undefined` attributes are left out.
+- `content` is a string, bytes, one node or a list of nodes.
+- A malformed node (no tag, an object as an attribute value, …) throws a `TypeError` before anything is sent.
+- `sendInteractive` already adds the `<biz>` node its buttons need; your nodes go after it.
+
+A node the server does not expect can get the message rejected, or delivered but not shown, with no error on your side. Add only nodes you know the official app sends.
+
 ### Quoted Reply
 
 Send a text message that quotes (replies to) a specific earlier message. The recipient sees the original message highlighted above your reply.
