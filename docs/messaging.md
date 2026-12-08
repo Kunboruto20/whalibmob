@@ -402,7 +402,8 @@ The options describe what the stanza says in the clear, which the server reads w
 Every send method takes `additionalNodes`: extra children put on the `<message>` stanza after the encrypted content. They travel in the clear, next to the ciphertext, so the server and the recipient's app read them without decrypting anything. Use them for a node WhatsApp needs that this library does not add itself.
 
 ```js
-const { BinaryNode } = require('whalibmob')
+// The package exports the BinaryNode module; the class is inside it.
+const { BinaryNode } = require('whalibmob').BinaryNode
 
 // A BinaryNode…
 await client.sendText(jid, 'salut', {
