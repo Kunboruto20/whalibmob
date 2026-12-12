@@ -36,13 +36,14 @@ function bundleOf(p) {
 }
 const text = s => P.encodeMessage('text', P.encodeText(s));
 
-test('the store moves sessions and identities by device, and only that number', async () => {
+test('the store moves sessions and identities by device, only that number, keeping the LID\'s', async () => {
   const s = new SignalStore();
   s._sessions = { [`${PEER_PN}.0`]: 'a', [`${PEER_PN}.5`]: 'b', [`${PEER_PN}9.0`]: 'other', [`${PEER_LID}.5`]: 'old' };
   s._identities = { [`${PEER_PN}.5`]: 'idb' };
   const moved = s.migratePnToLid(PEER_PN, PEER_LID);
   assert.deepEqual(moved, { sessions: 2, identities: 1 });
-  assert.deepEqual(s._sessions, { [`${PEER_LID}.0`]: 'a', [`${PEER_LID}.5`]: 'b', [`${PEER_PN}9.0`]: 'other' });
+  assert.deepEqual(s._sessions, { [`${PEER_LID}.0`]: 'a', [`${PEER_LID}.5`]: 'old', [`${PEER_PN}9.0`]: 'other' },
+    'a row the LID already holds is never replaced');
   assert.deepEqual(s._identities, { [`${PEER_LID}.5`]: 'idb' });
 });
 
@@ -211,4 +212,83 @@ test('a DM retry from one of our own devices gets the DeviceSentMessage copy', a
   const plain = await mine.signal.decrypt(`${ME_LID}:40@lid`, enc.attrs.type, enc.content);
   assert.ok(Buffer.from(plain).includes(Buffer.from(`${PEER_LID}@lid`)), 'a DeviceSentMessage naming the chat');
   assert.ok(Buffer.from(plain).includes(Buffer.from('copie')));
+});
+
+// ─── both addresses already hold a session ────────────────────────────────────
+
+test('when both hold a session, the LID one stays current and the phone-number one still decrypts', async () => {
+  const me = party(ME_PN), peer = party(PEER_PN);
+  // Old chain, on the phone number: peer → me.
+  await peer.signal.buildSessionFromBundle(`${ME_PN}@s.whatsapp.net`, bundleOf(me));
+  const oldPk = await peer.signal.encrypt(`${ME_PN}@s.whatsapp.net`, text('vechi 1'));
+  await me.signal.decrypt(`${PEER_PN}@s.whatsapp.net`, oldPk.type, oldPk.ciphertext);
+  // The peer's later message on that same old chain, still in flight.
+  const peerOld = { signal: peer.signal };
+  const lateOld = await peerOld.signal.encrypt(`${ME_PN}@s.whatsapp.net`, text('vechi 2'));
+
+  // A second peer device-state on the LID: a fresh chain the LID session holds.
+  const peer2 = party(PEER_PN);
+  await peer2.signal.buildSessionFromBundle(`${ME_LID}@lid`, bundleOf(me));
+  const lidPk = await peer2.signal.encrypt(`${ME_LID}@lid`, text('lid 1'));
+  await me.signal.decrypt(`${PEER_LID}@lid`, lidPk.type, lidPk.ciphertext);
+  const lidRowBefore = JSON.stringify(me.signal.store._sessions[`${PEER_LID}.0`]);
+
+  me.signal.setLidResolver(pn => (pn === PEER_PN ? PEER_LID : null), lid => (lid === PEER_LID ? PEER_PN : null));
+  assert.ok(await me.signal.hasSession(`${PEER_LID}@lid`));
+  assert.deepEqual(Object.keys(me.signal.store._sessions), [`${PEER_LID}.0`]);
+  const merged = me.signal.store._sessions[`${PEER_LID}.0`];
+  const states = Object.values(merged._sessions);
+  assert.equal(states.length, 2, 'both chains kept');
+  assert.equal(states.filter(e => e.indexInfo.closed === -1).length, 1, 'one open state');
+  assert.ok(lidRowBefore.includes(Object.keys(merged._sessions).find(k => merged._sessions[k].indexInfo.closed === -1)),
+    'the open state is the LID one');
+
+  // A message on the LID chain and one on the old phone-number chain both decrypt.
+  const lid2 = await peer2.signal.encrypt(`${ME_LID}@lid`, text('lid 2'));
+  const p1 = await me.signal.decrypt(`${PEER_LID}@lid`, lid2.type, lid2.ciphertext);
+  assert.ok(Buffer.from(p1).includes(Buffer.from('lid 2')));
+  const p2 = await me.signal.decrypt(`${PEER_LID}@lid`, lateOld.type, lateOld.ciphertext);
+  assert.ok(Buffer.from(p2).includes(Buffer.from('vechi 2')), 'the old chain still decrypts after the merge');
+});
+
+test('a repeated prekey message on the LID chain still decrypts after the merge (no "unknown prekey")', async () => {
+  const me = party(ME_PN), peer = party(PEER_PN), oldPeer = party(PEER_PN);
+  // An old phone-number session.
+  await oldPeer.signal.buildSessionFromBundle(`${ME_PN}@s.whatsapp.net`, bundleOf(me));
+  const o = await oldPeer.signal.encrypt(`${ME_PN}@s.whatsapp.net`, text('vechi'));
+  await me.signal.decrypt(`${PEER_PN}@s.whatsapp.net`, o.type, o.ciphertext);
+  // The peer opens a LID session and keeps sending prekey messages (we never replied).
+  await peer.signal.buildSessionFromBundle(`${ME_LID}@lid`, bundleOf(me));
+  const pk1 = await peer.signal.encrypt(`${ME_LID}@lid`, text('unu'));
+  await me.signal.decrypt(`${PEER_LID}@lid`, pk1.type, pk1.ciphertext);
+  const pk2 = await peer.signal.encrypt(`${ME_LID}@lid`, text('doi'));
+  assert.equal(pk2.type, 'pkmsg');
+
+  me.signal.setLidResolver(pn => (pn === PEER_PN ? PEER_LID : null), lid => (lid === PEER_LID ? PEER_PN : null));
+  await me.signal.hasSession(`${PEER_PN}@s.whatsapp.net`); // migration runs here
+  const plain = await me.signal.decrypt(`${PEER_LID}@lid`, pk2.type, pk2.ciphertext);
+  assert.ok(Buffer.from(plain).includes(Buffer.from('doi')), 'the prekey was used once; the kept LID state decrypts it');
+});
+
+test('an identity the LID already holds is kept', () => {
+  const s = new SignalStore();
+  s._identities = { [`${PEER_PN}.0`]: 'pn-id', [`${PEER_LID}.0`]: 'lid-id' };
+  s.migratePnToLid(PEER_PN, PEER_LID);
+  assert.deepEqual(s._identities, { [`${PEER_LID}.0`]: 'lid-id' });
+});
+
+test('sender keys: the LID record stays current and the phone number adds the states it lacks', async () => {
+  const me = party(ME_PN), oldDev = party(PEER_PN), newDev = party(PEER_PN);
+  const oldSkdm = await oldDev.signal.buildSKDM(GROUP, `${PEER_PN}:2@s.whatsapp.net`);
+  await me.signal.processSKDM(GROUP, `${PEER_PN}:2@s.whatsapp.net`, oldSkdm);
+  const oldCt = await oldDev.signal.senderKeyEncrypt(GROUP, `${PEER_PN}:2@s.whatsapp.net`, text('vechi'));
+  const newSkdm = await newDev.signal.buildSKDM(GROUP, `${PEER_LID}:2@lid`);
+  await me.signal.processSKDM(GROUP, `${PEER_LID}:2@lid`, newSkdm);
+  const newCt = await newDev.signal.senderKeyEncrypt(GROUP, `${PEER_LID}:2@lid`, text('nou'));
+
+  me.signal.setLidResolver(pn => (pn === PEER_PN ? PEER_LID : null), lid => (lid === PEER_LID ? PEER_PN : null));
+  const a = await me.signal.senderKeyDecrypt(GROUP, `${PEER_LID}:2@lid`, newCt);
+  const b = await me.signal.senderKeyDecrypt(GROUP, `${PEER_LID}:2@lid`, oldCt);
+  assert.ok(Buffer.from(a).includes(Buffer.from('nou')));
+  assert.ok(Buffer.from(b).includes(Buffer.from('vechi')), 'the old key still decrypts after the merge');
 });
