@@ -554,7 +554,7 @@ Every option is optional; `sessionDir` is the only one most senders ever set.
 | `pino` | off | Debug logging. `true` turns it on at `debug` level; an object is passed to `pino` as-is. |
 | `sentCacheSize` | `2000` | How many sent messages keep their plaintext so a retry receipt naming them can be answered. |
 | `maxRetryResends` | `5` | How many times one message may be re-sent in answer to retry receipts before the client gives up. |
-| `tcTokenPresendTimeoutMs` | `5000` | How long the first message to a new contact waits for its trusted-contact token before going out without one — see [tcToken — Error 463 Defense](events-history.md#tctoken--error-463-defense). `0` sends immediately and lets the token arrive for the next message. |
+| `tcTokenPresendTimeoutMs` | `5000` | How long `ensureTcTokenBeforeSend()` waits for the server to answer an issuance. Sends never wait on it — see [tcToken — Error 463 Defense](events-history.md#tctoken--error-463-defense). |
 
 ```js
 const client = new WhalibmobClient({
