@@ -86,6 +86,7 @@ saying whether the change reached app state — see
 [Modifying Chats](messaging.md#modifying-chats).
 | `stream_error` | `{ reason }` | Server sent a fatal stream error |
 | `decrypt_error` | `{ id, from, participant, err }` | Failed to decrypt an incoming message |
+| `identity_change` | `{ jid, ts }` | A contact's identity key changed; every session and identity kept for them was dropped and the next message builds a fresh session |
 | `session_refresh` | `{ node }` | Late re-authentication success; Signal session refreshed |
 | `close` | — | Underlying TCP socket closed |
 | `error` | Error | Unhandled transport error |
@@ -499,13 +500,13 @@ whalibmob implements the full lifecycle to prevent this:
 | Step | What the library does automatically |
 |---|---|
 | **History seed** | On every history sync chunk, `tcToken` bytes are extracted from each conversation in the protobuf and loaded into `TcTokenStore` in memory. The first send after reconnect already has a valid token ready — no 463 risk on cold start. |
-| **First contact** | The very first DM to a contact has no token on file yet. Before the stanza is built, the library issues one and waits for it, so that message carries a `<tctoken>` like every later one instead of counting as an anonymous reach-out. The wait is bounded by `tcTokenPresendTimeoutMs` (default 5 s) — past it the message goes out regardless and the token lands in time for the next one. |
-| **Attach on send** | Before dispatching any DM, `MessageSender` looks up the token for the recipient JID, checks it has not expired (28-day rolling window), and pushes a `<tctoken>` child node into the message stanza. |
-| **Renewal** | After a successful DM send, the library fires a `<iq type='set' xmlns='privacy'>` requesting a fresh token for that JID from the server — once per 7-day bucket, deduplicated in-flight. This one is fire-and-forget: the token being attached right now is still valid, so nothing waits for it. |
-| **Incoming notification** | When a contact starts a new conversation, WhatsApp pushes a `<notification type='privacy_token'>`. The library catches it in `_handlePrivacyTokenNotification` and stores the token immediately. |
-| **Identity change re-issue** | When decrypting a `pkmsg` (new Signal session from peer), the library calls `_reissueTcTokenAfterIdentityChange` to re-issue the token for the new session. |
+| **Two tokens** | The token a DM **carries** is the one the contact issued **us** (it arrives in a `privacy_token` notification). The token the library **issues** goes to the contact, so that they can message us; issuing never hands us a token to attach. |
+| **Attach on send** | Every direct message (protocol messages such as a revoke or an edit included) carries one `<tctoken>` for the whole stanza — every device of the recipient — when a live token from the contact is on file (28-day rolling window), keyed by the contact's LID. Without one it carries a `<cstoken>`. Nothing is fetched or waited for before sending. |
+| **Issuing ours** | After a DM has gone out, the library sends `<iq type='set' xmlns='privacy'>` issuing our token to the contact, on their LID — the first time, then once per 7-day bucket, deduplicated in-flight and fire-and-forget. Only the issuance time is recorded; the answer carries no token. |
+| **Incoming notification** | When a contact issues us a token, WhatsApp pushes a `<notification type='privacy_token'>`. The library stores it under the contact's LID (`sender_lid`, else the LID of `from`), never replacing a newer one. |
+| **Identity change re-issue** | When the server reports that a contact's identity key changed (an `encrypt` notification with `<identity>`), the library drops every session and identity kept for that contact, re-issues our token with the timestamp of the last issuance, and emits `identity_change`. |
 | **Error 463 recovery** | If a send fails with error 463, the library issues a fresh token, waits for the server response, and automatically retries the same message with the new token attached. |
-| **Expiry** | Tokens use a 4-bucket rolling window (4 × 7 days = 28-day TTL). Expired tokens are cleared before the send and a fresh one is requested proactively. |
+| **Expiry** | Tokens use a 4-bucket rolling window (4 × 7 days = 28-day TTL). An expired token is no longer attached and is removed by the daily prune. |
 
 Token storage uses the **LID JID** of the contact (e.g. `112345678901234@lid`) as the key — never the phone-number JID — matching WhatsApp's internal convention.
 

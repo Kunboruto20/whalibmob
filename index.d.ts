@@ -1094,6 +1094,8 @@ export interface WhalibmobEvents {
   call: (c: CallEvent) => void;
   notification: (node: any) => void;
   decrypt_error: (e: { id: string; from: Jid; participant?: Jid; err: Error }) => void;
+  /** A contact's identity key changed; their sessions were dropped and will be rebuilt. */
+  identity_change: (e: { jid: Jid; ts: number }) => void;
   session_refresh: (e: { node: any }) => void;
 
   group_update: (u: {

@@ -437,27 +437,11 @@ await client.syncContacts(phones, { mode: 'query' })   // a lookup, nothing clai
 This is **not** called automatically on connect. Uploading an address book is
 your decision, not a side effect of connecting.
 
-Where it earns its place is in front of a batch of first messages, together
-with the token path described under
-[tcToken](events-history.md#tctoken--error-463-defense):
-
-```js
-// 1. Which of these actually exist?
-const { registered } = await client.syncContacts(numbers)
-
-// 2. Warm a trusted-contact token for each, so the first message carries one.
-for (const n of registered) {
-  const jid = `${n.replace(/\D/g, '')}@s.whatsapp.net`
-  await client.ensureTcTokenBeforeSend(jid, jid)
-  await new Promise(r => setTimeout(r, 300))
-}
-
-// 3. Send. No wasted sends to dead numbers, and no anonymous reach-outs.
-for (const n of registered) {
-  await client.sendText(`${n.replace(/\D/g, '')}@s.whatsapp.net`, 'Hello')
-  await new Promise(r => setTimeout(r, 1000))
-}
-```
+A trusted-contact token cannot be fetched ahead of a first message: the token
+a message carries is the one the contact issued us, and it only arrives once
+they do (see [tcToken](events-history.md#tctoken--error-463-defense)).
+Issuing ours — which `ensureTcTokenBeforeSend()` and every send do — lets the
+contact reach us; it never gives us a token to attach.
 
 ### Terms-of-Service Notices
 
