@@ -48,17 +48,23 @@ test('an empty id list encodes to nothing', () => {
 
 // ─── requestAppStateKeys: sent once, then held down ──────────────────────────
 
-// The method reads _sender, _connected, _store and _genMsgId and nothing else,
-// so a bare object with the prototype exercises the real path without a socket.
+// The request goes out through the peer-message path, so a bare object with
+// the prototype, a socket that records nodes and a stub session with the
+// primary exercises the real path.
 function fakeClient() {
   const sent = [];
   return Object.assign(Object.create(WhalibmobClient.prototype), {
     _connected: true,
-    _store:     { me: { id: '40712345678@s.whatsapp.net' } },
+    _mode:      'web',
+    _store:     { phoneNumber: '40712345678', me: { id: '40712345678:5@s.whatsapp.net' } },
+    _myLid:     null,
     _genMsgId:  () => 'MSGID' + sent.length,
-    _sender:    {
-      _sendMessage(to, id, buf, kind, opts) { sent.push({ to, id, buf, opts }); }
+    _sender:    {},
+    _signal:    {
+      async hasSession() { return true; },
+      async encrypt() { return { type: 'msg', ciphertext: Buffer.from('ct') }; }
     },
+    _socket:    { sendNode(node) { sent.push(node); } },
     sent
   });
 }
@@ -80,10 +86,11 @@ test('the request is a peer message to yourself', async () => {
   const c = fakeClient();
   await c.requestAppStateKeys([Buffer.from('112233', 'hex').toString('base64')]);
 
-  const { to, opts } = c.sent[0];
-  assert.equal(to, '40712345678@s.whatsapp.net', 'addressed to this account');
-  assert.equal(opts.category, 'peer', 'routed to our own devices');
-  assert.equal(opts._protocol, true, 'kept off the tcToken gate');
+  const node = c.sent[0];
+  const to = node.attrs.to;
+  assert.equal(to.user + '@' + to.server, '40712345678@s.whatsapp.net', 'addressed to this account, no device');
+  assert.equal(node.attrs.category, 'peer', 'routed to our own devices');
+  assert.equal(node.attrs.push_priority, 'high', 'pushed high');
 });
 
 test('hex and base64 spellings of one id are the same id', async () => {
