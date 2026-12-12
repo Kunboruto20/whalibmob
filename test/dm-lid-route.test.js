@@ -119,13 +119,9 @@ test('a DM to ourselves goes to our own LID', async t => {
   assert.equal(r.options._peerRecipientPn, `${OWN_PN}@s.whatsapp.net`);
 });
 
-test('left as addressed: a primary session, a peer message, an unknown own LID', async t => {
-  const primary = companion(t, { mode: 'mobile' });
-  let r = await primary.sender._resolveDmTarget(`${PEER_PN}@s.whatsapp.net`, {});
-  assert.equal(r.toJid, `${PEER_PN}@s.whatsapp.net`);
-
+test('left as addressed: a peer message, an unknown own LID', async t => {
   const peer = companion(t);
-  r = await peer.sender._resolveDmTarget(`${OWN_PN}@s.whatsapp.net`, { category: 'peer' });
+  let r = await peer.sender._resolveDmTarget(`${OWN_PN}@s.whatsapp.net`, { category: 'peer' });
   assert.equal(r.toJid, `${OWN_PN}@s.whatsapp.net`);
 
   const noLid = companion(t);
@@ -135,11 +131,12 @@ test('left as addressed: a primary session, a peer message, an unknown own LID',
   assert.deepEqual(noLid.calls.usync, []);
 });
 
-test('a primary session still sends on the phone number with no peer_recipient_pn', async t => {
+test('a primary (SMS-registered) session sends on the LID too, with peer_recipient_pn', async t => {
   const { client, sent, calls } = companion(t, { mode: 'mobile' });
   await client.sendText(`${PEER_PN}@s.whatsapp.net`, 'salut');
   const msg = sent.find(n => n.description === 'message');
-  assert.equal(jidStr(msg.attrs.to), `${PEER_PN}@s.whatsapp.net`);
-  assert.equal(msg.attrs.peer_recipient_pn, undefined);
-  assert.deepEqual(calls.pnDevices, [PEER_PN]);
+  assert.equal(jidStr(msg.attrs.to), `${PEER_LID}@lid`);
+  assert.equal(jidStr(msg.attrs.peer_recipient_pn), `${PEER_PN}@s.whatsapp.net`);
+  assert.deepEqual(calls.lidDevices, [PEER_LID]);
+  assert.deepEqual(calls.pnDevices, []);
 });

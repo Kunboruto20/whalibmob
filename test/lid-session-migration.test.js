@@ -136,12 +136,12 @@ function client(t, mode) {
   return c;
 }
 
-test('a companion issues privacy tokens to the LID, a primary to the phone number', t => {
-  const web = client(t, 'web');
-  assert.equal(web._resolveTcTokenIssuanceJid(`${PEER_PN}@s.whatsapp.net`), `${PEER_LID}@lid`);
-  assert.equal(web._resolveTcTokenIssuanceJid(`${PEER_LID}@lid`), `${PEER_LID}@lid`);
-  const primary = client(t, 'mobile');
-  assert.equal(primary._resolveTcTokenIssuanceJid(`${PEER_LID}@lid`), `${PEER_PN}@s.whatsapp.net`);
+test('privacy tokens are issued to the LID, on a companion and on a primary', t => {
+  for (const mode of ['web', 'mobile']) {
+    const c = client(t, mode);
+    assert.equal(c._resolveTcTokenIssuanceJid(`${PEER_PN}@s.whatsapp.net`), `${PEER_LID}@lid`, mode);
+    assert.equal(c._resolveTcTokenIssuanceJid(`${PEER_LID}@lid`), `${PEER_LID}@lid`, mode);
+  }
 });
 
 test('a DM retry is answered only to the device that asked, and the others can still ask', async t => {
