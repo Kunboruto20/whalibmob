@@ -5,6 +5,8 @@
 // assert the stanza whalibmob builds, not the server's behaviour.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { WhalibmobClient } = require('../lib/Client');
 const { BinaryNode, encodeNode, decodeNode } = require('../lib/BinaryNode');
 
@@ -100,4 +102,20 @@ test('two-step methods are refused on a companion (web) session', async () => {
   await assert.rejects(() => c.getTwoStepStatus(), /primary-account feature/);
   await assert.rejects(() => c.setTwoStepPin('123456'), /primary-account feature/);
   await assert.rejects(() => c.removeTwoStepPin(), /primary-account feature/);
+});
+
+test('the /2fa command is listed in the CLI help and dispatched', () => {
+  const cli = fs.readFileSync(path.join(__dirname, '..', 'cli.js'), 'utf8');
+  assert.match(cli, /\/2fa status/, 'help lists /2fa status');
+  assert.match(cli, /\/2fa set <pin>/, 'help lists /2fa set');
+  assert.match(cli, /\/2fa remove/, 'help lists /2fa remove');
+  assert.ok(cli.includes("case '/2fa':"), '/2fa is dispatched');
+});
+
+test('the two-step verification doc exists and is linked from the README', () => {
+  const root = path.join(__dirname, '..');
+  assert.ok(fs.existsSync(path.join(root, 'docs', 'two-step-verification.md')),
+    'docs/two-step-verification.md exists');
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  assert.ok(readme.includes('docs/two-step-verification.md'), 'README links the doc');
 });

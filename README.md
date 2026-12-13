@@ -329,6 +329,12 @@ Where a session is kept, saving and restoring it, database backends, and the Sig
 - [Privacy](https://github.com/Kunboruto20/whalibmob/blob/main/docs/profile-privacy.md#privacy)
 - [Account State](https://github.com/Kunboruto20/whalibmob/blob/main/docs/profile-privacy.md#account-state)
 
+### [Two-Step Verification (2FA PIN)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/two-step-verification.md)
+
+- [From the `wa` CLI](https://github.com/Kunboruto20/whalibmob/blob/main/docs/two-step-verification.md#from-the-wa-cli)
+- [From Node.js](https://github.com/Kunboruto20/whalibmob/blob/main/docs/two-step-verification.md#from-nodejs)
+- [Example: secure a freshly registered number](https://github.com/Kunboruto20/whalibmob/blob/main/docs/two-step-verification.md#example-secure-a-freshly-registered-number)
+
 ### [Groups, Communities & Channels](https://github.com/Kunboruto20/whalibmob/blob/main/docs/groups-channels.md)
 
 - [Groups](https://github.com/Kunboruto20/whalibmob/blob/main/docs/groups-channels.md#groups)

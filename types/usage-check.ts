@@ -481,3 +481,16 @@ function linking(client: wa.WhalibmobClient): void {
   });
 }
 void linking;
+
+// ─── Two-step verification (2FA PIN) ─────────────────────────────────────────
+
+async function twoStep(client: wa.WhalibmobClient): Promise<void> {
+  const st: wa.TwoStepStatus = await client.getTwoStepStatus();
+  const enabled: boolean = st.enabled;
+  const email: string | null = st.email;
+  const set: wa.TwoStepStatus = await client.setTwoStepPin('123456');
+  const withEmail: wa.TwoStepStatus = await client.setTwoStepPin('123456', { email: 'name@example.com' });
+  const off: wa.TwoStepStatus = await client.removeTwoStepPin();
+  void enabled; void email; void set; void withEmail; void off;
+}
+void twoStep;
