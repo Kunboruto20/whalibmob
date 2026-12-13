@@ -898,6 +898,22 @@ export interface TwoStepStatus {
   email: string | null;
 }
 
+export interface TwoStepSetResult extends TwoStepStatus {
+  /** True when an email was given: it was bound and a code was emailed to it. */
+  emailCodeSent: boolean;
+}
+
+export interface TwoStepEmailVerifyResult {
+  /** Whether the emailed code matched. */
+  verified: boolean;
+  /** Whether ownership was confirmed after the code matched. */
+  confirmed: boolean;
+  /** The bound address, read back after confirming; null when not verified. */
+  email: string | null;
+  /** Seconds the server asks to wait before another try, when it says. */
+  waitTimeSeconds?: number;
+}
+
 export interface EmailVerifyResult {
   /** Whether the submitted code was accepted. */
   verified: boolean;
@@ -1715,7 +1731,9 @@ export declare class WhalibmobClient extends EventEmitter {
   /** Whether a two-step (2FA) PIN is set on the account. Primary sessions only. */
   getTwoStepStatus(): Promise<TwoStepStatus>;
   /** Enable or change the account's six-digit two-step PIN. Primary sessions only. */
-  setTwoStepPin(pin: string, opts?: { email?: string }): Promise<TwoStepStatus>;
+  setTwoStepPin(pin: string, opts?: { email?: string; lg?: string; lc?: string }): Promise<TwoStepSetResult>;
+  /** Submit the code emailed by setTwoStepPin(pin, { email }) and confirm the address. */
+  verifyTwoStepEmail(code: string): Promise<TwoStepEmailVerifyResult>;
   /** Disable the account's two-step PIN. Primary sessions only. */
   removeTwoStepPin(): Promise<TwoStepStatus>;
   /** Ask the server to email a verification code. lg/lc only pick the language. */

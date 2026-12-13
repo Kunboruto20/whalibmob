@@ -320,20 +320,35 @@ Primary accounts only, after registering and connecting.
 ```sh
 wa> /2fa status
   two-step   disabled
+  email      none
 
 wa> /2fa set 123456
   two-step PIN set (enabled)
 
 wa> /2fa set 123456 name@example.com
   two-step PIN set (enabled)
-  recovery email: name@example.com
+  recovery email bound: name@example.com
+  code sent — check the inbox, then:  /2fa verify <code>
+
+wa> /2fa verify 298409
+  recovery email verified: name@example.com
+  confirmed  yes
+
+wa> /2fa status
+  two-step   enabled
+  email      name@example.com
+  verified   yes
+  confirmed  yes
 
 wa> /2fa remove
   two-step PIN removed
 ```
 
-`/2fa status` asks the server again, so run it after a change to see what the
-account really has. Node.js API, a full script and error codes:
+With an email, `/2fa set` sets the PIN, binds the address and sends a code to
+it; `/2fa verify <code>` checks the code and confirms the email. If the code
+expired, ask for another with `/email request`. `/2fa status` asks the server
+again, so run it after a change to see what the account really has. Node.js
+API, a full script and error codes:
 [Two-Step Verification](two-step-verification.md).
 
 ---

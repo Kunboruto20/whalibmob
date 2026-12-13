@@ -647,7 +647,8 @@ const HELP = `
 
   Two-step verification  (6-digit PIN — the best defence against takeover)
     /2fa status                              show whether a two-step PIN is set
-    /2fa set <pin> [email]                   enable or change the PIN (optional recovery email)
+    /2fa set <pin> [email]                   enable or change the PIN; with an email, a code is sent to it
+    /2fa verify <code>                       submit the emailed code and confirm the recovery email
     /2fa remove                              disable the two-step PIN
 
   Contacts
@@ -2168,16 +2169,50 @@ async function handleLine(line) {
         if (action === 'status' || action === '') {
           const st = await _client.getTwoStepStatus();
           out('  two-step   ' + (st.enabled ? 'enabled' : 'disabled'));
-          if (st.email) out('  email      ' + st.email);
+          const em = await _client.getEmailStatus();
+          if (em.email) {
+            out('  email      ' + em.email);
+            out('  verified   ' + (em.verified ? 'yes' : 'no'));
+            out('  confirmed  ' + (em.confirmed ? 'yes' : 'no'));
+          } else {
+            out('  email      none');
+          }
           break;
         }
         if (action === 'set') {
           const pin = p[2];
           const email = p[3];
           if (!pin) { fail('usage: /2fa set <pin> [email]'); break; }
-          const st = await _client.setTwoStepPin(pin, email ? { email } : undefined);
+          let st;
+          try {
+            st = await _client.setTwoStepPin(pin, email ? { email } : undefined);
+          } catch (e) {
+            if (e && e.pinSet) {
+              out('  two-step PIN set (enabled)');
+              fail('the recovery email could not be bound: ' + (e.message || e) +
+                '  — retry it with /email set ' + email + ' then /email request');
+              break;
+            }
+            throw e;
+          }
           out('  two-step PIN set' + (st.enabled ? ' (enabled)' : ''));
-          if (st.email) out('  recovery email: ' + st.email);
+          if (st.emailCodeSent) {
+            out('  recovery email bound: ' + st.email);
+            out('  code sent — check the inbox, then:  /2fa verify <code>');
+          }
+          break;
+        }
+        if (action === 'verify') {
+          const code = p[2];
+          if (!code) { fail('usage: /2fa verify <code>'); break; }
+          const r = await _client.verifyTwoStepEmail(code);
+          if (r.verified) {
+            out('  recovery email verified' + (r.email ? ': ' + r.email : ''));
+            out('  confirmed  ' + (r.confirmed ? 'yes' : 'no'));
+          } else {
+            out('  code not accepted' +
+              (r.waitTimeSeconds ? ' — wait ' + r.waitTimeSeconds + 's before trying again' : ''));
+          }
           break;
         }
         if (action === 'remove') {
@@ -2185,7 +2220,7 @@ async function handleLine(line) {
           out('  two-step PIN removed');
           break;
         }
-        fail('usage: /2fa status|set <pin> [email]|remove');
+        fail('usage: /2fa status|set <pin> [email]|verify <code>|remove');
         break;
       }
 

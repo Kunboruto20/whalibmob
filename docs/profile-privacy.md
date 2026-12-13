@@ -229,11 +229,20 @@ Put a six-digit PIN on the account, so a forwarded registration code alone can n
 longer take the number. Primary sessions only, like the email above.
 
 ```js
-await client.setTwoStepPin('123456')                                  // set or change
-await client.setTwoStepPin('123456', { email: 'name@example.com' })   // with a recovery email
+await client.setTwoStepPin('123456')            // set or change the PIN
+
+// PIN plus a recovery email: the address is bound and a code is emailed to it
+await client.setTwoStepPin('123456', { email: 'name@example.com' })
+// → { enabled: true, email: 'name@example.com', emailCodeSent: true }
+await client.verifyTwoStepEmail('298409')       // the code from the inbox
+// → { verified: true, confirmed: true, email: 'name@example.com' }
+
 await client.getTwoStepStatus()   // → { enabled: true, email: null }
-await client.removeTwoStepPin()   // turn it off
+await client.removeTwoStepPin()   // turn the PIN off (the email stays)
 ```
+
+The recovery email goes through the same bind, code and confirm steps as the
+[Account Email](#account-email-recovery-address) above.
 
 Full guide, CLI commands and a ready-to-run script:
 [Two-Step Verification](two-step-verification.md).

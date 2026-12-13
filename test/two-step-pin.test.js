@@ -43,16 +43,85 @@ test('setTwoStepPin sends a six-digit code under 2fa in the account namespace', 
   assert.equal(n.content[0].description, '2fa');
   assert.equal(n.content[0].content[0].description, 'code');
   assert.equal(n.content[0].content[0].content.toString(), '012345', 'leading zero kept');
-  assert.deepEqual(st, { enabled: true, email: null });
+  assert.deepEqual(st, { enabled: true, email: null, emailCodeSent: false });
 });
 
-test('setTwoStepPin attaches a recovery email when given', async () => {
-  const c = fixture(n => result(n, []));
+// Answers the account IQs the way the live server does: the PIN set and the
+// code request come back empty, the bind echoes <email>, the code check
+// carries code_match, and status reads the bound address back.
+const childOf = n => n.content && n.content[0] && n.content[0].description;
+const accountServer = (opts = {}) => n => {
+  switch (childOf(n)) {
+    case '2fa':           return result(n, []);
+    case 'email':
+      return n.attrs.type === 'set'
+        ? result(n, [new BinaryNode('email', { do_verify: 'true' }, [])])
+        : result(n, [new BinaryNode('email', {}, [
+          text('email_address', 'recover@example.invalid'),
+          text('verified', 'true'), text('confirmed', 'true')
+        ])]);
+    case 'verify_email':
+      return n.attrs.type === 'set'
+        ? result(n, [])
+        : result(n, [new BinaryNode('verify_email', {}, [
+          text('code_match', opts.match || 'true'), text('wait_time', opts.wait || '0')
+        ])]);
+    case 'confirm_email': return result(n, []);
+    default:              return result(n, []);
+  }
+};
+
+test('setTwoStepPin with an email sets the PIN, binds the address and asks for a code', async () => {
+  const c = fixture(accountServer());
   const st = await c.setTwoStepPin('123456', { email: 'recover@example.invalid' });
-  const email = c.sent[0].content[0].content.find(x => x.description === 'email');
-  assert.ok(email, 'email child present');
-  assert.equal(email.content.toString(), 'recover@example.invalid');
-  assert.deepEqual(st, { enabled: true, email: 'recover@example.invalid' });
+  assert.deepEqual(c.sent.map(n => [n.attrs.type, childOf(n)]), [
+    ['set', '2fa'], ['set', 'email'], ['set', 'verify_email']
+  ], 'PIN first, then the existing email flow');
+  // The address no longer rides inside <2fa>: the live server ignores it there.
+  assert.deepEqual(c.sent[0].content[0].content.map(x => x.description), ['code']);
+  const bound = c.sent[1].content[0].content.find(x => x.description === 'email_address');
+  assert.equal(bound.content.toString(), 'recover@example.invalid');
+  assert.deepEqual(st, { enabled: true, email: 'recover@example.invalid', emailCodeSent: true });
+});
+
+test('setTwoStepPin without an email sends only the PIN', async () => {
+  const c = fixture(accountServer());
+  const st = await c.setTwoStepPin('123456');
+  assert.equal(c.sent.length, 1);
+  assert.deepEqual(st, { enabled: true, email: null, emailCodeSent: false });
+});
+
+test('a failed email step keeps the PIN and flags it on the error', async () => {
+  const c = fixture(n => childOf(n) === '2fa'
+    ? result(n, [])
+    : new BinaryNode('iq', { id: n.attrs.id, type: 'error', from: { user: null, server: 's.whatsapp.net' } },
+      [new BinaryNode('error', { code: '403' }, null)]));
+  await assert.rejects(() => c.setTwoStepPin('123456', { email: 'recover@example.invalid' }),
+    err => err.pinSet === true && /setEmail/.test(err.message));
+  assert.equal(childOf(c.sent[0]), '2fa', 'the PIN was sent first');
+});
+
+test('an over-long email is refused before the PIN is sent', async () => {
+  const c = fixture(accountServer());
+  await assert.rejects(() => c.setTwoStepPin('123456', { email: 'a'.repeat(321) }), /320 characters/);
+  assert.equal(c.sent.length, 0);
+});
+
+test('verifyTwoStepEmail checks the code, confirms and reads the address back', async () => {
+  const c = fixture(accountServer());
+  const r = await c.verifyTwoStepEmail('012 345');
+  assert.deepEqual(c.sent.map(n => [n.attrs.type, childOf(n)]), [
+    ['get', 'verify_email'], ['set', 'confirm_email'], ['get', 'email']
+  ]);
+  assert.equal(c.sent[0].content[0].content[0].content.toString(), '012345');
+  assert.deepEqual(r, { verified: true, confirmed: true, email: 'recover@example.invalid' });
+});
+
+test('verifyTwoStepEmail stops at a wrong code and passes the wait on', async () => {
+  const c = fixture(accountServer({ match: 'false', wait: '60' }));
+  const r = await c.verifyTwoStepEmail('000000');
+  assert.equal(c.sent.length, 1, 'no confirm after a wrong code');
+  assert.deepEqual(r, { verified: false, confirmed: false, email: null, waitTimeSeconds: 60 });
 });
 
 test('setTwoStepPin rejects a pin that is not six digits', async () => {
@@ -108,6 +177,7 @@ test('the /2fa command is listed in the CLI help and dispatched', () => {
   const cli = fs.readFileSync(path.join(__dirname, '..', 'cli.js'), 'utf8');
   assert.match(cli, /\/2fa status/, 'help lists /2fa status');
   assert.match(cli, /\/2fa set <pin>/, 'help lists /2fa set');
+  assert.match(cli, /\/2fa verify <code>/, 'help lists /2fa verify');
   assert.match(cli, /\/2fa remove/, 'help lists /2fa remove');
   assert.ok(cli.includes("case '/2fa':"), '/2fa is dispatched');
 });
