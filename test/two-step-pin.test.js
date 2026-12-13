@@ -31,7 +31,8 @@ function fixture(answer) {
 }
 
 test('setTwoStepPin sends a six-digit code under 2fa in the account namespace', async () => {
-  const c = fixture(n => result(n, [new BinaryNode('2fa', {}, [text('enabled', 'true')])]));
+  // The live server answers a successful set with an empty result.
+  const c = fixture(n => result(n, []));
   const st = await c.setTwoStepPin('012 345');
   assert.equal(c.sent.length, 1);
   const n = decodeNode(encodeNode(c.sent[0]));
@@ -44,9 +45,7 @@ test('setTwoStepPin sends a six-digit code under 2fa in the account namespace', 
 });
 
 test('setTwoStepPin attaches a recovery email when given', async () => {
-  const c = fixture(n => result(n, [new BinaryNode('2fa', {}, [
-    text('enabled', 'true'), text('email', 'recover@example.invalid')
-  ])]));
+  const c = fixture(n => result(n, []));
   const st = await c.setTwoStepPin('123456', { email: 'recover@example.invalid' });
   const email = c.sent[0].content[0].content.find(x => x.description === 'email');
   assert.ok(email, 'email child present');
@@ -62,7 +61,7 @@ test('setTwoStepPin rejects a pin that is not six digits', async () => {
 });
 
 test('removeTwoStepPin sends an empty code', async () => {
-  const c = fixture(n => result(n, [new BinaryNode('2fa', {}, [text('enabled', 'false')])]));
+  const c = fixture(n => result(n, []));
   const st = await c.removeTwoStepPin();
   const n = decodeNode(encodeNode(c.sent[0]));
   assert.equal(n.attrs.type, 'set');
@@ -72,15 +71,22 @@ test('removeTwoStepPin sends an empty code', async () => {
   assert.deepEqual(st, { enabled: false, email: null });
 });
 
-test('getTwoStepStatus is a GET and reports enabled plus email', async () => {
+test('getTwoStepStatus reads an enabled PIN from the echoed empty <code/>', async () => {
+  // Live shape: a set PIN comes back as <2fa><code/></2fa>, email alongside when bound.
   const c = fixture(n => result(n, [new BinaryNode('2fa', {}, [
-    text('enabled', 'true'), text('email', 'r@example.invalid')
+    new BinaryNode('code', {}, null), text('email', 'r@example.invalid')
   ])]));
   const st = await c.getTwoStepStatus();
   const n = decodeNode(encodeNode(c.sent[0]));
   assert.equal(n.attrs.type, 'get');
   assert.equal(n.content[0].description, '2fa');
   assert.deepEqual(st, { enabled: true, email: 'r@example.invalid' });
+});
+
+test('getTwoStepStatus reports disabled for an empty <2fa/>', async () => {
+  // Live shape when no PIN is set.
+  const c = fixture(n => result(n, [new BinaryNode('2fa', {}, [])]));
+  assert.deepEqual(await c.getTwoStepStatus(), { enabled: false, email: null });
 });
 
 test('getTwoStepStatus reports disabled when no 2fa node comes back', async () => {
