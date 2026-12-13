@@ -317,13 +317,16 @@ A six-digit PIN WhatsApp asks for whenever the number is registered again on a
 new device — the best protection against someone who got hold of the SMS code.
 Primary accounts only, after registering and connecting.
 
-```sh
-wa> /2fa status
-  two-step   disabled
-  email      none
+Lines that start with `wa>` are what you type; the indented lines under them are
+what whalibmob prints back. The `# ←` comments only explain the first lines.
 
-wa> /2fa set 123456
-  two-step PIN set (enabled)
+```sh
+wa> /2fa status                  # ← you type this
+  two-step   disabled            # ← no PIN set yet
+  email      none                # ← no recovery email bound
+
+wa> /2fa set 123456              # ← you type this: set the PIN
+  two-step PIN set (enabled)     # ← the PIN is now active
 
 wa> /2fa set 123456 name@example.com
   two-step PIN set (enabled)

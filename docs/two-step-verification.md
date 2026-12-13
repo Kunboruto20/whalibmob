@@ -36,15 +36,21 @@ a verified recovery email next to it — from Node.js or from the `wa` CLI.
 
 Register the number and connect. Then:
 
+> [!NOTE]
+> **How to read the examples below.** A line that starts with `wa>` is what you
+> type. The indented lines under it are what whalibmob prints back — you do not
+> type those. The `# ←` comments in the first example explain each line; they are
+> not part of the output.
+
 **PIN only**
 
 ```sh
-wa> /2fa set 123456
-  two-step PIN set (enabled)
+wa> /2fa set 123456              # ← you type this: set the PIN to 123456
+  two-step PIN set (enabled)     # ← whalibmob answers: the PIN is now active
 
-wa> /2fa status
-  two-step   enabled
-  email      none
+wa> /2fa status                  # ← you type this: check the account
+  two-step   enabled             # ← a PIN is set on the account
+  email      none                # ← no recovery email is bound yet
 ```
 
 **PIN and a recovery email** — the PIN is set, the address is bound and a
@@ -81,6 +87,28 @@ wa> /2fa status
 ```
 
 Removing the PIN leaves the recovery email in place.
+
+**What the answers mean**
+
+| whalibmob prints | Meaning |
+|---|---|
+| `two-step PIN set (enabled)` | The server accepted the PIN; two-step verification is on |
+| `two-step PIN removed` | The server accepted the removal; two-step verification is off |
+| `two-step   enabled` | A PIN is set on the account |
+| `two-step   disabled` | No PIN is set |
+| `email      none` | No recovery email is bound |
+| `email      name@example.com` | This address is bound as the recovery email |
+| `verified   yes` / `no` | Whether the emailed code was accepted for that address |
+| `confirmed  yes` / `no` | Whether ownership of the address was confirmed after the code |
+| `recovery email bound: …` | The address was bound and a code is on its way to its inbox |
+| `code sent — check the inbox, then: /2fa verify <code>` | Your next step: type `/2fa verify` and the code from the email |
+| `recovery email verified: …` | The code matched; the email is verified |
+| `code not accepted` | Wrong or expired code — check it, or ask for a new one with `/email request` |
+
+A fully protected account shows `two-step enabled`, an `email` address,
+`verified yes` and `confirmed yes`.
+
+**All commands**
 
 | Command | What it does |
 |---|---|
