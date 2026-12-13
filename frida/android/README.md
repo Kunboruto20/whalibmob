@@ -1,6 +1,14 @@
 # Android middleware
 
+[![This is NOT the registration engine → lib/Registration.js](https://img.shields.io/badge/This_is_NOT_the_registration_engine-open_lib%2FRegistration.js-C0392B?style=for-the-badge)](../../lib/Registration.js)
+
 > **IMPORTANT**: This code is not maintained. It's only here for reference if someone is curious how I go about reverse engineering.
+
+> [!NOTE]
+> Everything in this folder is **reverse-engineering reference material**, not the
+> library. whalibmob never loads or runs it, and it is not shipped in the npm
+> package. The real registration engine whalibmob uses is
+> **[`lib/Registration.js`](../../lib/Registration.js)**.
 
 ### Requirements
 
