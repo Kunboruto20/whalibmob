@@ -1,8 +1,18 @@
 # Registration parameter tracer (Android)
 
+[![This is NOT the registration engine → lib/Registration.js](https://img.shields.io/badge/This_is_NOT_the_registration_engine-open_lib%2FRegistration.js-C0392B?style=for-the-badge)](../../../lib/Registration.js)
+
 > **IMPORTANT**: Reference material, not maintained. It's here so people
 > curious about the registration flow can see the exact parameters the native
 > WhatsApp client sends — on their own device, with their own number.
+
+> [!NOTE]
+> **This file is not the library's registration code.** The `registration.js`
+> here is a stand-alone Frida reverse-engineering tracer that runs on a rooted
+> phone against the official WhatsApp app — whalibmob never loads or runs it, and
+> it is not even shipped in the npm package. The real registration engine that
+> whalibmob uses to register a number is
+> **[`lib/Registration.js`](../../../lib/Registration.js)**.
 
 WhatsApp seals the `/code` and `/register` request bodies in an AES-256-GCM
 `ENC` envelope before they leave the phone, so a network proxy only ever sees
