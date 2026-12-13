@@ -466,3 +466,18 @@ function checkBoomErrors(err: unknown) {
   void typed; void viaNamespace; void passed; void fallback;
 }
 void checkBoomErrors;
+
+// ─── Linking restriction ─────────────────────────────────────────────────────
+
+function linking(client: wa.WhalibmobClient): void {
+  const state: wa.LinkingRestrictionState = client.getLinkingRestriction();
+  const end: number | null = state.endsAt;
+  const code: number | null = state.code;
+  void end; void code;
+  client.on('linking_restriction', (s) => { const active: boolean = s.active; void active; });
+  client.approveCompanionQr('2@x').catch((err: { code?: string; serverError?: wa.PrimaryLinkServerError }) => {
+    const text: string | null | undefined = err.serverError?.text;
+    void text;
+  });
+}
+void linking;

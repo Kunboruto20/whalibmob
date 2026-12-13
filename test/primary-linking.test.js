@@ -12,6 +12,7 @@ const P = require('../lib/PairingCode');
 const C = require('../lib/PrimaryLinkCrypto');
 const { PrimaryLinkStore } = require('../lib/PrimaryLinkStore');
 const { configureSuccessfulPairing } = require('../lib/CompanionPairing');
+const { parseTimelockPayload } = require('../lib/ReachoutTimelock');
 test('mobile bare server JID keeps exact sender binding for IQ and notifications', () => {
     const server = { user: null, server: 's.whatsapp.net' };
     assert.equal(C.jid(server), 's.whatsapp.net');
@@ -108,7 +109,8 @@ async function fixture(t, options = {}) {
                         return;
                     }
                     if (options.pairError) {
-                        client._handleIq(new BinaryNode('iq', { id: node.attrs.id, type: 'error', from: 's.whatsapp.net' }, [new BinaryNode('error', { code: '403' }, null)]));
+                        const attrs = typeof options.pairError === 'object' ? options.pairError : { code: '403' };
+                        client._handleIq(new BinaryNode('iq', { id: node.attrs.id, type: 'error', from: 's.whatsapp.net' }, [new BinaryNode('error', attrs, null)]));
                         return;
                     }
                     if (options.challenge) {
@@ -558,6 +560,51 @@ for (const [settings, expected] of [
         await assert.rejects(f.client.approveCompanionQr(f.qr), { code: 'PRIMARY_LINK_RECONCILIATION_REQUIRED' });
     });
 }
+
+test('a pair-device refused with 463 keeps the server error and marks linking as restricted until a lift', async t => {
+    const f = await fixture(t, { qr: true, pairError: { code: '463', text: 'account_reachout_restricted' } });
+    const seen = [];
+    f.client.on('linking_restriction', s => seen.push(s));
+    assert.deepEqual(f.client.getLinkingRestriction(), { active: false, endsAt: null, code: null, text: null, observedAt: null });
+    await assert.rejects(f.client.approveCompanionQr(f.qr), err => {
+        assert.equal(err.code, 'PRIMARY_LINK_IQ_REJECTED');
+        assert.deepEqual(err.serverError, { code: 463, text: 'account_reachout_restricted' });
+        return true;
+    });
+    const state = f.client.getLinkingRestriction();
+    assert.equal(state.active, true);
+    assert.equal(state.endsAt, null, 'the refusal carries no end time');
+    assert.equal(state.code, 463);
+    assert.equal(state.text, 'account_reachout_restricted');
+    assert.ok(Number.isSafeInteger(state.observedAt));
+    assert.equal(seen.length, 1);
+
+    // A pushed restriction with an end gives the countdown the refusal lacked.
+    const ends = Math.floor(Date.now() / 1000) + 3600;
+    f.client._setReachoutTimelock(parseTimelockPayload({ is_active: true, time_enforcement_ends: String(ends) }), 'notification');
+    assert.equal(f.client.getLinkingRestriction().endsAt, ends * 1000);
+    assert.equal(seen.at(-1).endsAt, ends * 1000);
+
+    // A lift from the server ends it.
+    f.client._setReachoutTimelock(parseTimelockPayload({ is_active: false }), 'notification');
+    assert.equal(f.client.getLinkingRestriction().active, false);
+    assert.equal(seen.at(-1).active, false);
+});
+
+test('another refusal keeps its server error and does not mark linking as restricted', async t => {
+    const f = await fixture(t, { qr: true, pairError: true });
+    await assert.rejects(f.client.approveCompanionQr(f.qr), err => err.code === 'PRIMARY_LINK_IQ_REJECTED' && err.serverError.code === 403);
+    assert.equal(f.client.getLinkingRestriction().active, false);
+});
+
+test('an accepted pair-device clears a linking restriction', async t => {
+    const f = await fixture(t, { qr: true });
+    f.client._noteLinkingRestriction({ code: 463, text: 'account_reachout_restricted' });
+    assert.equal(f.client.getLinkingRestriction().active, true);
+    const result = await f.client.approveCompanionQr(f.qr, { getCompanionProof: async () => f.proof });
+    assert.equal(result.status, 'linked');
+    assert.equal(f.client.getLinkingRestriction().active, false);
+});
 
 test('QR pins, invalid input and an already-aborted operation cannot send or reserve anything', async t => {
     const f = await fixture(t, { qr: true }), before = f.client._primaryLinking.journal.snapshot();

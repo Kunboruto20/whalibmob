@@ -943,6 +943,29 @@ export interface SessionAliveProbe {
   error?: string;
 }
 
+/**
+ * Whether linking a companion is known to be refused — see `getLinkingRestriction`.
+ * Learned from a pair-device the server answered with 463 (account_reachout_restricted);
+ * that refusal carries no end time, so `endsAt` is set only when the server pushed the
+ * reach-out restriction with an end. In memory only.
+ */
+export interface LinkingRestrictionState {
+  active: boolean;
+  /** Milliseconds since the epoch; null when the server did not say. */
+  endsAt: number | null;
+  /** The refusal's error code (463) and text, from the last refusal. */
+  code: number | null;
+  text: string | null;
+  /** When the last refusal was seen (ms); null before any. */
+  observedAt: number | null;
+}
+
+/** The `<error code text>` a server refusal carried, on `PRIMARY_LINK_IQ_REJECTED` as `err.serverError`. */
+export interface PrimaryLinkServerError {
+  code: number | null;
+  text: string | null;
+}
+
 /** Account restriction state — see `fetchReachoutTimelock`. */
 export interface ReachoutTimelockState {
   active: boolean;
@@ -1131,6 +1154,8 @@ export interface WhalibmobEvents {
   app_state_keys: (m: { keys: any[] }) => void;
 
   account_restriction: (r: ReachoutTimelockState & { source: 'notification' | 'query' }) => void;
+  /** A pair-device was refused with 463, an end time became known, or the restriction ended. */
+  linking_restriction: (r: LinkingRestrictionState) => void;
 
   history_sync: (r: HistorySyncResult) => void;
   history_sync_error: (e: { err: Error; notification: any }) => void;
@@ -1753,8 +1778,13 @@ export declare class WhalibmobClient extends EventEmitter {
 
   // ─── Account restriction ─────────────────────────────────────────────────
   fetchReachoutTimelock(): Promise<ReachoutTimelockState>;
-  /** The last known state, recomputed; does not ask the server again. */
+  /**
+   * The last known state, recomputed; does not ask the server again. A query answering
+   * "not active" does not overwrite a restriction the server pushed with an end that has not passed.
+   */
   getReachoutTimelock(): ReachoutTimelockState;
+  /** Whether linking a companion is known to be refused (463 on pair-device); no server call. */
+  getLinkingRestriction(): LinkingRestrictionState;
 
   // ─── Groups ──────────────────────────────────────────────────────────────
   createGroup(subject: string, participants: Jid[], opts?: object): Promise<GroupMetadata>;

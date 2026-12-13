@@ -568,6 +568,24 @@ client.on('account_restriction', (r) => {
 
 `r.source` is `'notification'` when the server announced it and `'query'` when we asked.
 
+A query that answers "not active" does not overwrite a restriction the server pushed with an end that has not passed yet: right after a fresh registration the two were seen to disagree within 40 ms, notification first. A notification that lifts it, or the end itself, still clears it.
+
+### Linking a companion while restricted
+
+The same restriction also refuses linking a companion: the pair-device IQ comes back as `<error code="463" text="account_reachout_restricted"/>`, sometimes while `fetchReachoutTimelock()` says not active. The approval still rejects with `PRIMARY_LINK_IQ_REJECTED`, now with the server's error on `err.serverError` (`{ code: 463, text: 'account_reachout_restricted' }`), and the client remembers it:
+
+```js
+client.on('linking_restriction', (r) => {
+  if (r.active) console.log('linking refused (463)', r.endsAt ? 'until ' + new Date(r.endsAt).toISOString() : 'end unknown')
+  else          console.log('linking allowed again')
+})
+
+const r = client.getLinkingRestriction()
+// { active: true, endsAt: null, code: 463, text: 'account_reachout_restricted', observedAt: 1800000040000 }
+```
+
+The refusal carries no end time, so `endsAt` is set only when the server pushes the reach-out restriction with one. The state lives in memory and ends with an accepted pair-device or a notification that lifts the restriction.
+
 > [!NOTE]
 > A first restriction is usually around five hours. Repeats get longer. Nothing
 > client-side shortens it; the only thing that helps is not sending more
