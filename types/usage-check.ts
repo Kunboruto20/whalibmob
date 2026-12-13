@@ -488,9 +488,12 @@ async function twoStep(client: wa.WhalibmobClient): Promise<void> {
   const st: wa.TwoStepStatus = await client.getTwoStepStatus();
   const enabled: boolean = st.enabled;
   const email: string | null = st.email;
-  const set: wa.TwoStepStatus = await client.setTwoStepPin('123456');
-  const withEmail: wa.TwoStepStatus = await client.setTwoStepPin('123456', { email: 'name@example.com' });
+  const set: wa.TwoStepSetResult = await client.setTwoStepPin('123456');
+  const withEmail: wa.TwoStepSetResult = await client.setTwoStepPin('123456', { email: 'name@example.com', lg: 'ro', lc: 'RO' });
+  const sent: boolean = withEmail.emailCodeSent;
+  const verify: wa.TwoStepEmailVerifyResult = await client.verifyTwoStepEmail('123456');
+  const confirmed: boolean = verify.confirmed;
   const off: wa.TwoStepStatus = await client.removeTwoStepPin();
-  void enabled; void email; void set; void withEmail; void off;
+  void enabled; void email; void set; void sent; void confirmed; void off;
 }
 void twoStep;
