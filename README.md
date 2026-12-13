@@ -19,6 +19,8 @@ code, and bring the account into being. Both transports, one API.
 
 [![NEW: interactive buttons](https://img.shields.io/badge/%F0%9F%86%95_NEW-Interactive_buttons:_link,_call,_copy,_reply-FF6F00?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md)
 
+[![NEW: two-step verification](https://img.shields.io/badge/%F0%9F%86%95_NEW-Two--step_verification:_set_a_2FA_PIN-2E7D32?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/two-step-verification.md)
+
 [![Leia em Português do Brasil](https://img.shields.io/badge/%F0%9F%87%A7%F0%9F%87%B7_Leia_em_Português-Brasil-009C3B?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/Brasil.md)
 
 **🇧🇷 Fala português?** A documentação completa está traduzida em **[Brasil.md](https://github.com/Kunboruto20/whalibmob/blob/main/Brasil.md)** — tudo o que está aqui, na sua língua.
@@ -33,6 +35,7 @@ code, and bring the account into being. Both transports, one API.
 [![Send messages](https://img.shields.io/badge/Send_messages-text_media_polls-34B7F1?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#sending-messages)
 [![Handle events](https://img.shields.io/badge/Handle_events-incoming_%26_receipts-34B7F1?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/events-history.md#handling-events)
 [![Interactive buttons](https://img.shields.io/badge/Interactive_buttons-link_call_copy_reply-FF6F00?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md)
+[![Two-step PIN](https://img.shields.io/badge/Two--step_PIN-protect_the_account-2E7D32?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/two-step-verification.md)
 
 [![Device attestation](https://img.shields.io/badge/Device_attestation-Play_Integrity_%2B_App_Attest-8E44AD?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/attestation.md#device-attestation--play-integrity-and-app-attest)
 
