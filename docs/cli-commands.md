@@ -317,34 +317,29 @@ A six-digit PIN WhatsApp asks for whenever the number is registered again on a
 new device — the best protection against someone who got hold of the SMS code.
 Primary accounts only, after registering and connecting.
 
-Lines that start with `wa>` are what you type; the indented lines under them are
-what whalibmob prints back. The `# ←` comments only explain the first lines.
+```sh
+wa> /2fa status
+wa> /2fa set 123456
+```
+
+With a recovery email, a code is sent to the address:
 
 ```sh
-wa> /2fa status                  # ← you type this
-  two-step   disabled            # ← no PIN set yet
-  email      none                # ← no recovery email bound
-
-wa> /2fa set 123456              # ← you type this: set the PIN
-  two-step PIN set (enabled)     # ← the PIN is now active
-
 wa> /2fa set 123456 name@example.com
-  two-step PIN set (enabled)
-  recovery email bound: name@example.com
   code sent — check the inbox, then:  /2fa verify <code>
+```
 
+Submit the code from the inbox, then check:
+
+```sh
 wa> /2fa verify 298409
-  recovery email verified: name@example.com
-  confirmed  yes
-
 wa> /2fa status
-  two-step   enabled
-  email      name@example.com
-  verified   yes
-  confirmed  yes
+```
 
+Turn it off:
+
+```sh
 wa> /2fa remove
-  two-step PIN removed
 ```
 
 With an email, `/2fa set` sets the PIN, binds the address and sends a code to
