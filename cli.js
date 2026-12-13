@@ -645,6 +645,11 @@ const HELP = `
     /email verify  <code>                    submit the six-digit code from the email
     /email confirm                           confirm ownership after verifying
 
+  Two-step verification  (6-digit PIN — the best defence against takeover)
+    /2fa status                              show whether a two-step PIN is set
+    /2fa set <pin> [email]                   enable or change the PIN (optional recovery email)
+    /2fa remove                              disable the two-step PIN
+
   Contacts
     /whatsapp  <phone...>                    check which numbers have WhatsApp
     /picture   <jid> [file]                  profile picture URL; downloads it when a file is given
@@ -2154,6 +2159,33 @@ async function handleLine(line) {
           break;
         }
         fail('usage: /email status|set <address>|request [lg] [lc]|verify <code>|confirm');
+        break;
+      }
+
+      case '/2fa': {
+        requireConn();
+        const action = (p[1] || '').toLowerCase();
+        if (action === 'status' || action === '') {
+          const st = await _client.getTwoStepStatus();
+          out('  two-step   ' + (st.enabled ? 'enabled' : 'disabled'));
+          if (st.email) out('  email      ' + st.email);
+          break;
+        }
+        if (action === 'set') {
+          const pin = p[2];
+          const email = p[3];
+          if (!pin) { fail('usage: /2fa set <pin> [email]'); break; }
+          const st = await _client.setTwoStepPin(pin, email ? { email } : undefined);
+          out('  two-step PIN set' + (st.enabled ? ' (enabled)' : ''));
+          if (st.email) out('  recovery email: ' + st.email);
+          break;
+        }
+        if (action === 'remove') {
+          await _client.removeTwoStepPin();
+          out('  two-step PIN removed');
+          break;
+        }
+        fail('usage: /2fa status|set <pin> [email]|remove');
         break;
       }
 
