@@ -223,6 +223,21 @@ uses the account GET operation and its `code_match` reply; status reads the
 `EMAIL_IQ_DISCONNECTED` and `EMAIL_IQ_UNCERTAIN` mean the outcome is unknown:
 read status before repeating a change or asking for another code.
 
+### Two-Step Verification (2FA PIN)
+
+Put a six-digit PIN on the account, so a forwarded registration code alone can no
+longer take the number. Primary sessions only, like the email above.
+
+```js
+await client.setTwoStepPin('123456')                                  // set or change
+await client.setTwoStepPin('123456', { email: 'name@example.com' })   // with a recovery email
+await client.getTwoStepStatus()   // → { enabled: true, email: null }
+await client.removeTwoStepPin()   // turn it off
+```
+
+Full guide, CLI commands and a ready-to-run script:
+[Two-Step Verification](two-step-verification.md).
+
 ## Privacy
 
 ### Block / Unblock User

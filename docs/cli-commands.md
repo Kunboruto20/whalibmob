@@ -311,6 +311,31 @@ wa> /email status
 `/email request` takes an optional language and country (e.g. `/email request pt BR`)
 that only pick which language the email is written in — the code is the same.
 
+#### CLI Two-Step Verification (2FA PIN)
+
+A six-digit PIN WhatsApp asks for whenever the number is registered again on a
+new device — the best protection against someone who got hold of the SMS code.
+Primary accounts only, after registering and connecting.
+
+```sh
+wa> /2fa status
+  two-step   disabled
+
+wa> /2fa set 123456
+  two-step PIN set (enabled)
+
+wa> /2fa set 123456 name@example.com
+  two-step PIN set (enabled)
+  recovery email: name@example.com
+
+wa> /2fa remove
+  two-step PIN removed
+```
+
+`/2fa status` asks the server again, so run it after a change to see what the
+account really has. Node.js API, a full script and error codes:
+[Two-Step Verification](two-step-verification.md).
+
 ---
 
 ### Contact Commands

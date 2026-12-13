@@ -891,6 +891,13 @@ export interface EmailStatus {
   confirmed: boolean;
 }
 
+export interface TwoStepStatus {
+  /** Whether a two-step (2FA) PIN is currently set on the account. */
+  enabled: boolean;
+  /** The recovery email bound alongside the PIN, or null. */
+  email: string | null;
+}
+
 export interface EmailVerifyResult {
   /** Whether the submitted code was accepted. */
   verified: boolean;
@@ -1704,6 +1711,13 @@ export declare class WhalibmobClient extends EventEmitter {
   getEmailStatus(): Promise<EmailStatus>;
   /** Bind an email. Legacy context is accepted; only confirmEmail transmits it. */
   setEmail(email: string, opts?: { context?: 'settings' | 'onboarding' }): Promise<EmailStatus>;
+
+  /** Whether a two-step (2FA) PIN is set on the account. Primary sessions only. */
+  getTwoStepStatus(): Promise<TwoStepStatus>;
+  /** Enable or change the account's six-digit two-step PIN. Primary sessions only. */
+  setTwoStepPin(pin: string, opts?: { email?: string }): Promise<TwoStepStatus>;
+  /** Disable the account's two-step PIN. Primary sessions only. */
+  removeTwoStepPin(): Promise<TwoStepStatus>;
   /** Ask the server to email a verification code. lg/lc only pick the language. */
   requestEmailCode(opts?: { lg?: string; lc?: string; language?: string; locale?: string }): Promise<boolean>;
   /** Submit the six-digit code from the email. */
