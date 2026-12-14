@@ -1747,9 +1747,10 @@ export declare class WhalibmobClient extends EventEmitter {
   sendText(to: Jid, text: string, opts?: SendOptions): Promise<SendResult>;
   sendImage(to: Jid, data: MediaSource, opts?: MediaSendOptions): Promise<SendResult>;
   /**
-   * Send an interactive "card" message: body text, an optional header image and
-   * up to three tappable buttons (link / call / copy / quick-reply). Works the
-   * same on a mobile-registered number and a linked web/companion session.
+   * Send an interactive "card" message: body text, an optional header (title,
+   * subtitle and one image, video, document or location) and buttons: up to 10
+   * quick replies, or up to 3 link / call / copy / list / send-location buttons.
+   * Works the same on a mobile-registered number and a linked web/companion session.
    */
   sendInteractive(to: Jid, opts: InteractiveSendOptions): Promise<SendResult>;
   /** A list menu: one button that opens sections of rows. */
