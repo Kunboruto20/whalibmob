@@ -622,6 +622,26 @@ pass `recipients` in that case.
 await client.markChatRead('919634847671')
 ```
 
+### Read Receipts for Many Messages
+
+`readMessages()` sends blue ticks for many messages at once, across any number
+of chats. Messages from the same chat (and, in a group, the same sender) go out
+together in one receipt. Your own messages (`fromMe: true`) are skipped.
+
+```js
+const { receipts, messages } = client.readMessages([
+  { chatJid: '919634847671', id: '3EB0AAAA0001' },
+  { chatJid: '919634847671', id: '3EB0AAAA0002' },
+  { chatJid: '120363000000000000@g.us', id: '3EB0BBBB0001', participant: '447700900123' }
+])
+// receipts: 2 (one per chat and sender), messages: 3
+```
+
+Each key takes `chatJid` (or `remoteJid`), `id` and, in a group, the
+`participant` who sent it. Pass `{ type: 'played' }` as the second argument to
+mark voice notes as played instead. For one chat, `markRead(jid, ids)` still
+works as before.
+
 ### Mark Voice Message Played
 
 Send a `played` receipt for a received voice note (push-to-talk audio). This tells the sender that you have listened to the message.
