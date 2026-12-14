@@ -1648,6 +1648,11 @@ export declare class WhalibmobClient extends EventEmitter {
 
   // ─── Presence / receipts ─────────────────────────────────────────────────
   markRead(jid: Jid, messageIds: string | string[], opts?: object): void;
+  readMessages(
+    keys: Array<{ chatJid?: Jid; remoteJid?: Jid; id: string; participant?: Jid; fromMe?: boolean }>,
+    opts?: { type?: 'read' | 'played' }
+  ): { receipts: number; messages: number };
+  setGroupMemberLabel(groupJid: Jid, label: string, opts?: object): Promise<{ label: string } & Record<string, unknown>>;
   markMessagePlayed(msgId: string, from: Jid): void;
   setOnline(available: boolean): boolean;
   setPresence(available: boolean): boolean;

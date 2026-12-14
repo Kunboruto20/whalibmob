@@ -497,3 +497,13 @@ async function twoStep(client: wa.WhalibmobClient): Promise<void> {
   void enabled; void email; void set; void sent; void confirmed; void off;
 }
 void twoStep;
+
+// Bulk read receipts and the group member label.
+async function bulkReceipts(client: wa.WhalibmobClient) {
+  const r: { receipts: number; messages: number } = client.readMessages(
+    [{ chatJid: '15550000999', id: 'A1' }, { remoteJid: '120363000000000001@g.us', id: 'G1', participant: '15550000888' }],
+    { type: 'played' });
+  const l = await client.setGroupMemberLabel('120363000000000001@g.us', 'Organizer');
+  return [r.receipts, l.label];
+}
+void bulkReceipts;

@@ -359,6 +359,16 @@ await client.revokeGroupInviteForParticipant(groupJid, '919634847671')
 An expired or already-spent invitation throws rather than resolving to nothing,
 so the two cases are easy to tell apart.
 
+### Your Member Label
+
+The short tag shown beside your name in one group (up to 30 characters).
+Everyone in the group sees it. An empty label clears it.
+
+```js
+await client.setGroupMemberLabel('120363000000000000@g.us', 'Organizer')
+await client.setGroupMemberLabel('120363000000000000@g.us', '')   // clear
+```
+
 ### Toggle Ephemeral in Group
 
 ```js
