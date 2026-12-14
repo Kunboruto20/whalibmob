@@ -177,3 +177,17 @@ test('the commands are reachable from the package as Cli.InteractiveCommands', (
   assert.equal(require('../index').Cli.InteractiveCommands, I);
   assert.deepEqual([...I.COMMANDS].sort(), ['/button', '/card', '/carousel', '/flowreply', '/legacybuttons', '/list', '/template']);
 });
+
+test('the README links to the interactive guide and its CLI parts, and every anchor exists', () => {
+  const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+  // GitHub's heading anchors: lower case, punctuation dropped, spaces to dashes.
+  const slug = h => h.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s/g, '-');
+  const anchors = text => new Set(text.split('\n').filter(l => /^#{1,6}\s/.test(l)).map(l => slug(l.replace(/^#+\s*/, ''))));
+  const docs = { 'interactive-buttons.md': anchors(DOCS), 'cli-commands.md': anchors(CLI_DOCS) };
+  const links = [...readme.matchAll(/docs\/(interactive-buttons\.md|cli-commands\.md)#([a-z0-9-]+)/g)];
+  for (const want of ['interactive-buttons.md#cli-how-the-commands-are-written', 'cli-commands.md#send-interactive-messages-cli',
+    'interactive-buttons.md#list-menus-sendlist', 'interactive-buttons.md#reading-the-choice-getinteractiveresponse']) {
+    assert.ok(readme.includes('docs/' + want), 'README links to ' + want);
+  }
+  for (const [, file, anchor] of links) assert.ok(docs[file].has(anchor), file + '#' + anchor + ' is a real heading');
+});

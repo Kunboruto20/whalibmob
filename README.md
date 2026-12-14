@@ -211,6 +211,8 @@ The client reconnects by itself after a dropped connection — do not create a n
 > ```
 >
 > 👉 **Full guide: every button type, lists, carousels, reading replies and every CLI command: [docs/interactive-buttons.md](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md)**
+>
+> 💻 **From the `wa` CLI: [how the commands are written](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md#cli-how-the-commands-are-written) · [all of them in the CLI reference](https://github.com/Kunboruto20/whalibmob/blob/main/docs/cli-commands.md#send-interactive-messages-cli)**
 
 
 ## Approving a Companion Device
@@ -285,6 +287,7 @@ Install the CLI, register a number and connect, all from the terminal.
 Every command of the interactive shell: messages, presence, profile, chats, groups, channels.
 
 - [CLI — Interactive Shell Commands](https://github.com/Kunboruto20/whalibmob/blob/main/docs/cli-commands.md#cli--interactive-shell-commands)
+- [Send Interactive Messages (CLI)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/cli-commands.md#send-interactive-messages-cli): `/button`, `/list`, `/carousel`, `/legacybuttons`, `/template`, `/flowreply`
 
 ### [Registering & Connecting an Account](https://github.com/Kunboruto20/whalibmob/blob/main/docs/registration.md)
 
@@ -343,6 +346,13 @@ Where a session is kept, saving and restoring it, database backends, and the Sig
 - [Vote on a Poll](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#vote-on-a-poll) · [Pin a Message](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#pin-a-message) · [Send a Message You Encoded](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#send-a-message-you-encoded)
 - [Encrypted Reactions, Comments, Event Responses and Edits](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#encrypted-reactions-comments-event-responses-and-edits)
 - [Labels](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#labels) · [Delete a Message for Me](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#delete-a-message-for-me)
+
+### [Interactive Messages — Buttons, Lists & Carousels](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md)
+
+- [Buttons: `sendInteractive`](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md#buttons-sendinteractive) · [List menus: `sendList`](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md#list-menus-sendlist) · [Carousels: `sendCarousel`](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md#carousels-sendcarousel)
+- [Older buttons message](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md#older-buttons-message-sendbuttons) · [Templates](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md#templates-sendtemplate) · [Answering a flow](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md#answering-a-flow-sendinteractiveresponse)
+- [Reading the choice: `getInteractiveResponse`](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md#reading-the-choice-getinteractiveresponse)
+- [From the `wa` CLI](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md#cli-how-the-commands-are-written)
 
 ### [User Queries, Profile, Privacy & Account State](https://github.com/Kunboruto20/whalibmob/blob/main/docs/profile-privacy.md)
 
