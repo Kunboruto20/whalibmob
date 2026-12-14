@@ -174,10 +174,10 @@ Available values for `WA_DEVICE` when `WA_OS=android`:
 
 | Profile key | Device | Android version |
 |---|---|---|
-| `pixel_8_pro` | Pixel 8 Pro | 14 |
-| `pixel_8` | Pixel 8 | 14 |
-| `pixel_7` | Pixel 7 | 14 |
-| `pixel_7a` | Pixel 7a | 14 |
+| `pixel_8_pro` | Pixel 8 Pro | 17 |
+| `pixel_8` | Pixel 8 | 17 |
+| `pixel_7` | Pixel 7 | 17 |
+| `pixel_7a` | Pixel 7a | 17 |
 | `samsung_s24_ultra` | Samsung Galaxy S24 Ultra | 14 |
 | `samsung_s24` | Samsung Galaxy S24 | 14 |
 | `samsung_s23_ultra` | Samsung Galaxy S23 Ultra | 14 |
