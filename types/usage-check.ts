@@ -527,3 +527,8 @@ async function interactiveAll(client: wa.WhalibmobClient) {
   });
 }
 void interactiveAll;
+
+// The CLI's interactive commands, usable from another front end.
+const parsedCommand = wa.Cli.InteractiveCommands.parseInteractiveCommand('/list', 'Pick | a=A');
+const parsedMethod: string = parsedCommand.method;
+void parsedMethod;

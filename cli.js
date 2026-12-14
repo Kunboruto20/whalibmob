@@ -62,6 +62,7 @@ const { defaultBaseDir, sessionDirFor, storeFileFor, webStoreFileFor,
 // Everything the link commands do and say. This file only reads their
 // arguments, asks y/N, and prints what comes back.
 const LinkCli = require('./lib/cli/linkCommands');
+const InteractiveCli = require('./lib/cli/interactiveCommands');
 
 // ─── Wire trace implementation
 // ──────────────────────────────────────────────── Everything below is CLI-only
@@ -602,7 +603,13 @@ const HELP = `
     /reply    <jid> <msgId> <senderJid> <text>  reply quoting a message
                                                   (senderJid = same as jid for DMs; member JID for groups)
     /image    <jid> <file> [caption]          send image
-    /button   <jid> <body> | <Label>=<url> | ...  send a card with link/call/copy/reply buttons
+    /button   <jid> <text> | <Label>=<target> | ...  card with buttons: link, call, copy, location, up to 10 quick replies
+    /list     <jid> <text> | --button <label> | # <Section> | <id>=<Title> ~ <desc> | ...  list menu
+    /carousel <jid> <text> | --card <file> | --title <t> | <Label>=<target> | --card ...  cards side by side
+    /legacybuttons <jid> <text> | <Label>[=<id>] | ...  older buttons message (up to 3)
+    /template <jid> <text> | <Label>=<url> | <Label>=call:<num> | <Label>[=<id>]  template buttons (up to 3)
+    /flowreply <jid> <flow name> | <params JSON> | <text>  answer a native flow
+              (type any of them alone for its options and an example)
     /video    <jid> <file> [caption]          send video
     /audio    <jid> <file>                    send audio file
     /ptt      <jid> <file>                    send voice note
@@ -835,6 +842,9 @@ function attachEvents(client) {
           kv('type', 'group invitation  ' + (d.groupName || d.groupJid));
           kv('accept with', '/group accept-invite ' + d.groupJid + ' ' +
              (msg.participant || msg.from) + ' ' + d.inviteCode + ' ' + d.inviteExpiration);
+          break;
+        case 'interactiveResponse':
+          for (const [k, v] of InteractiveCli.formatInteractiveReply(d)) kv(k, v);
           break;
         default:
           kv('type', d.type);
@@ -1779,37 +1789,26 @@ async function handleLine(line) {
       }
 
       case '/button':
-      case '/card': {
-        requireConn();
-        const [, jR, ...restArr] = p;
-        const jid = normalizeJid(jR);
-        const rest = restArr.join(' ');
-        if (!jid || !rest) {
-          fail('usage: /button <jid> <body> | <Label>=<url> | <Label2> | <Label3>=call:<num>');
-          out('  Label=https://site.com  → link button');
-          out('  Label=call:15551234567 → call button');
-          out('  Label=copy:CODE123     → copy button');
-          out('  Label                  → quick reply');
+      case '/card':
+      case '/list':
+      case '/carousel':
+      case '/legacybuttons':
+      case '/template':
+      case '/flowreply': {
+        const jid = normalizeJid(p[1]);
+        const rest = InteractiveCli.restOfLine(line);
+        if (!jid || !rest.trim()) { InteractiveCli.usageOf(cmd).forEach((l, i) => (i ? out : fail)(l)); break; }
+        let spec;
+        try { spec = InteractiveCli.parseInteractiveCommand(cmd, rest); } catch (e) {
+          fail(e.message);
+          (e.usage || []).forEach(l => out(l));
           break;
         }
-        const segs = rest.split('|').map(s => s.trim()).filter(Boolean);
-        const body = segs.shift();
-        if (!segs.length) { fail('/button needs at least one button (separate with |)'); break; }
-        if (segs.length > 3) { fail('WhatsApp allows at most 3 buttons'); break; }
-        const buttons = segs.map(seg => {
-          const eq = seg.indexOf('=');
-          if (eq === -1) return { text: seg, id: seg };          // quick reply
-          const text = seg.slice(0, eq).trim();
-          const tgt  = seg.slice(eq + 1).trim();
-          if (/^call:/i.test(tgt)) return { text, phone: tgt.replace(/^call:/i, '') };
-          if (/^copy:/i.test(tgt)) return { text, copy:  tgt.replace(/^copy:/i, '') };
-          if (/^https?:\/\//i.test(tgt)) return { text, url: tgt };
-          return { text, id: tgt };
-        });
-        out('sending card...');
-        _client.sendInteractive(jid, { body, buttons })
+        requireConn();
+        out('sending...');
+        _client[spec.method](jid, spec.opts)
           .then(r => out('sent  ' + (r && r.id ? r.id : r)))
-          .catch(e => fail('button error: ' + e.message));
+          .catch(e => fail(cmd.slice(1) + ' error: ' + e.message));
         break;
       }
 
@@ -3732,6 +3731,9 @@ async function main() {
             kv('type', 'group invitation  ' + (d.groupName || d.groupJid));
             kv('accept with', '/group accept-invite ' + d.groupJid + ' ' +
                (msg.participant || msg.from) + ' ' + d.inviteCode + ' ' + d.inviteExpiration);
+            break;
+          case 'interactiveResponse':
+            for (const [k, v] of InteractiveCli.formatInteractiveReply(d)) kv(k, v);
             break;
           default:         kv('type',    d.type);
         }

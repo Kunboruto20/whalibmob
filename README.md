@@ -202,7 +202,15 @@ The client reconnects by itself after a dropped connection — do not create a n
 > });
 > ```
 >
-> 👉 **Full guide: every button type, lists, carousels, reading replies and the CLI command: [docs/interactive-buttons.md](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md)**
+> The same from the `wa` CLI:
+>
+> ```
+> wa> /button 14155552671 Check this out! | --footer whalibmob | Open site=https://example.com | Call us=call:14155552671 | Copy code=copy:PROMO2026
+> wa> /list 14155552671 What would you like? | --button See the menu | # Pizza | margherita=Margherita
+> wa> /carousel 14155552671 Our picks | --card ./shoes.jpg | --title Runner | Buy=https://example.com/runner
+> ```
+>
+> 👉 **Full guide: every button type, lists, carousels, reading replies and every CLI command: [docs/interactive-buttons.md](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md)**
 
 
 ## Approving a Companion Device

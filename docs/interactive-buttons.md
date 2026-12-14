@@ -13,15 +13,19 @@ Everything works the same on a **mobile-registered** number and a **linked
 web/companion** session. A WhatsApp message is encoded the same way on both, so
 the same call delivers the buttons either way.
 
-| What | Method |
-|------|--------|
-| A card with buttons (up to 10 quick replies, or up to 3 others) | [`sendInteractive`](#buttons-sendinteractive) |
-| A list menu | [`sendList`](#list-menus-sendlist) |
-| Cards side by side | [`sendCarousel`](#carousels-sendcarousel) |
-| The older reply-buttons message | [`sendButtons`](#older-buttons-message-sendbuttons) |
-| A template with reply, link and call buttons | [`sendTemplate`](#templates-sendtemplate) |
-| Answer a flow | [`sendInteractiveResponse`](#answering-a-flow-sendinteractiveresponse) |
-| What did they tap? | [`getInteractiveResponse`](#reading-the-choice-getinteractiveresponse) |
+| What | Node API | `wa` CLI |
+|------|----------|----------|
+| A card with buttons (up to 10 quick replies, or up to 3 others) | [`sendInteractive`](#buttons-sendinteractive) | `/button` |
+| A list menu | [`sendList`](#list-menus-sendlist) | `/list` |
+| Cards side by side | [`sendCarousel`](#carousels-sendcarousel) | `/carousel` |
+| The older reply-buttons message | [`sendButtons`](#older-buttons-message-sendbuttons) | `/legacybuttons` |
+| A template with reply, link and call buttons | [`sendTemplate`](#templates-sendtemplate) | `/template` |
+| Answer a flow | [`sendInteractiveResponse`](#answering-a-flow-sendinteractiveresponse) | `/flowreply` |
+| What did they tap? | [`getInteractiveResponse`](#reading-the-choice-getinteractiveresponse) | printed by the shell |
+
+Every section below shows the Node API first and then the same thing from the
+`wa` shell. How the shell commands are written is explained in
+[CLI: how the commands are written](#cli-how-the-commands-are-written).
 
 ## Works on both mobile API and web API
 
@@ -64,6 +68,12 @@ await client.sendInteractive('40712345678', {
 });
 ```
 
+From the CLI:
+
+```
+wa> /button 40712345678 Check this out! | --footer whalibmob | --title Offer | --image ./banner.jpg | Open site=https://example.com | Call us=call:15551234567 | Copy code=copy:PROMO2026
+```
+
 Up to **10 quick replies**:
 
 ```js
@@ -75,6 +85,12 @@ await client.sendInteractive('40712345678', {
     { type: 'quick_reply', id: 'bad',  text: '👎 Bad' }
   ]
 });
+```
+
+From the CLI:
+
+```
+wa> /button 40712345678 How was your order? | 👍 Good=good | 😐 OK=ok | 👎 Bad=bad
 ```
 
 ### Button types
@@ -121,6 +137,13 @@ await client.sendInteractive('40712345678', {
 });
 ```
 
+From the CLI (the type of the file is taken from its extension):
+
+```
+wa> /button 40712345678 Your invoice is ready | --doc ./invoice.pdf invoice.pdf | Pay online=https://example.com/pay
+wa> /button 40712345678 We are here | --location 44.4268 26.1025 Bucharest | Share yours=location:
+```
+
 The flat options from earlier versions still work: `image`, `title` and
 `subtitle` at the top level.
 
@@ -158,6 +181,15 @@ await client.sendList('40712345678', {
 });
 ```
 
+From the CLI: `# Section` starts a section, `id=Title ~ description` is a row,
+and `# Drinks ~ New` adds a highlight label to the section.
+
+```
+wa> /list 40712345678 What would you like? | --title Pizza Place | --footer Delivery in 30 min | --button See the menu | # Pizza | margherita=Margherita ~ Tomato, mozzarella | diavola=Diavola ~ Spicy salami | # Drinks ~ New | cola=Cola
+```
+
+Add `--legacy` to send the older `listMessage`.
+
 **How it is sent:**
 - **By default** it goes out as a modern list menu (a `single_select` button).
 - **With `legacy: true`** it goes out as the older `listMessage` instead. The
@@ -186,6 +218,14 @@ await client.sendCarousel('40712345678', {
 });
 ```
 
+From the CLI: `--card <file>` starts a card, and the `--title`, `--body`,
+`--footer` and buttons after it belong to that card. A `.mp4`, `.mov`, `.webm`,
+`.mkv`, `.3gp` or `.m4v` file is sent as a video, anything else as an image.
+
+```
+wa> /carousel 40712345678 Our picks this week | --card ./shoes.jpg | --title Runner | --body €79 | Buy=https://example.com/runner | --card ./boots.jpg | --title Hiker | --body €99 | Buy=https://example.com/hiker
+```
+
 | Option | Meaning |
 |--------|---------|
 | `body` / `footer` | text above / below the cards |
@@ -212,6 +252,12 @@ await client.sendButtons('40712345678', {
 });
 ```
 
+From the CLI (each button is `Label=id`, or just `Label`):
+
+```
+wa> /legacybuttons 40712345678 Confirm your booking for 18:00? | --title Booking | --footer Reply below | Confirm=yes | Cancel=no
+```
+
 ## Templates: `sendTemplate`
 
 Up to 3 buttons, under a title or media header. Each button can be a quick
@@ -230,6 +276,13 @@ await client.sendTemplate('40712345678', {
 });
 ```
 
+From the CLI (`Label=https://…` is a link, `Label=call:<number>` a call,
+anything else a quick reply; `--id` sets the template id):
+
+```
+wa> /template 40712345678 Your order has shipped | --title Order #1042 | --footer Thank you | Track=https://example.com/track/1042 | Support=call:15551234567 | Thanks!=thanks
+```
+
 ## Answering a flow: `sendInteractiveResponse`
 
 This is what the app sends when a user submits a flow, such as a form or a
@@ -241,6 +294,12 @@ await client.sendInteractiveResponse('40712345678', {
   params: { id: 'slot_18', date: '2026-12-20' },
   body:   'Booked for 18:00'         // text shown in the bubble
 });
+```
+
+From the CLI: the flow name, then the params as JSON, then the text.
+
+```
+wa> /flowreply 40712345678 galaxy_message | {"id": "slot_18", "date": "2026-12-20"} | Booked for 18:00
 ```
 
 `params` is sent as JSON. To pass the string yourself, use `paramsJson`
@@ -280,25 +339,77 @@ client.on('message', (msg) => {
 The same reply is also on the event itself as
 `msg.decoded.type === 'interactiveResponse'`, with the same fields.
 
-## CLI
+In the `wa` shell (and in `wa listen`) a reply is printed with what was tapped:
 
 ```
-/button <jid> <body> | <Label>=<target> | <Label2> | ...
+  from     40712345678@s.whatsapp.net
+  id       3EB0C1A2B3C4D5E6F7A8
+  type     flow reply  flow: single_select
+  choice   (id: margherita)
+  params   {"id":"margherita"}
+  answers  3EB0A1B2C3D4E5F6A7B8
 ```
 
-Each button is `Label=target`, separated by `|`:
+## CLI: how the commands are written
 
-| Target form | Button |
-|-------------|--------|
-| `https://site.com` | link button |
-| `call:15551234567` | call button |
-| `copy:CODE123` | copy button |
-| *(no `=target`)* | quick reply |
+Every interactive command in the `wa` shell is written the same way:
 
-Example:
+- the parts are separated by `|`;
+- the **first part is the text** of the message;
+- a part that starts with **`--` is an option**, for example `--footer whalibmob`;
+- **any other part is a button** (or, in `/list`, a section or a row).
+
+Type a command alone, with no arguments, to see its options and an example.
+
+| Command | Sends | Node API |
+|---------|-------|----------|
+| `/button <jid> <text> \| …` | a card with buttons (`/card` also works) | `sendInteractive` |
+| `/list <jid> <text> \| …` | a list menu | `sendList` |
+| `/carousel <jid> <text> \| …` | cards side by side | `sendCarousel` |
+| `/legacybuttons <jid> <text> \| …` | the older buttons message | `sendButtons` |
+| `/template <jid> <text> \| …` | a template | `sendTemplate` |
+| `/flowreply <jid> <flow name> \| <params JSON> \| <text>` | the answer to a flow | `sendInteractiveResponse` |
+
+### Buttons (`/button` and each `/carousel` card)
+
+| Part | Button |
+|------|--------|
+| `Label=https://site.com` | link |
+| `Label=call:15551234567` | call |
+| `Label=copy:CODE123` | copy |
+| `Label=location:` | send location |
+| `Label` or `Label=<id>` | quick reply (the id is the label when it is not given) |
+
+There can be up to **10 quick replies**, or up to **3** buttons of the other kinds.
+
+### Options
+
+| Option | Commands | Meaning |
+|--------|----------|---------|
+| `--footer <text>` | all but `/flowreply` | small grey text under the message (in `/carousel`, after a `--card` it is the card's footer) |
+| `--title <text>` | `/button`, `/list`, `/legacybuttons`, `/template`, a `/carousel` card | bold title |
+| `--subtitle <text>` | `/button` | subtitle under the title |
+| `--image <file>` / `--video <file>` | `/button`, `/legacybuttons`, `/template` | media header |
+| `--doc <file> [name]` | `/button`, `/legacybuttons`, `/template` | a document header; its type comes from the extension |
+| `--location <lat> <lon> [name]` | `/button`, `/legacybuttons`, `/template` | a location header |
+| `--button <label>` | `/list` | the label of the button that opens the menu (default `Select`) |
+| `--legacy` | `/list` | send the older `listMessage` |
+| `--card <file>` | `/carousel` | start a card with this image or video |
+| `--body <text>` | a `/carousel` card | the card's text |
+| `--id <templateId>` | `/template` | the template id |
+
+A header takes only one of `--image`, `--video`, `--doc` or `--location`.
+
+### Examples
 
 ```
-/button 40712345678 Check our offer! | Open=https://example.com | Call=call:15551234567 | Yes
+wa> /button 40712345678 Check our offer! | Open=https://example.com | Call=call:15551234567 | Yes
+wa> /button 40712345678 Pick a size | S | M | L | XL
+wa> /list 40712345678 Pick a size | --button Sizes | s=Small | m=Medium | l=Large ~ the big one
+wa> /carousel 40712345678 New in | --card ./a.jpg | --title Red | Buy=https://example.com/red | --card ./b.mp4 | --title Blue | Buy=https://example.com/blue
+wa> /legacybuttons 40712345678 Continue? | Yes=y | No=n
+wa> /template 40712345678 Hi! | Site=https://example.com | Call us=call:15551234567
+wa> /flowreply 40712345678 my_flow | {"ok": true} | Done
 ```
 
 ## How it works
