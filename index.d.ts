@@ -414,8 +414,33 @@ export interface MediaSendOptions extends SendOptions {
   thumbnail?: Buffer;
 }
 
-/** One tappable button on an interactive ("card") message. */
+/** One row of a list menu. */
+export interface InteractiveListRow {
+  /** Sent back when the row is picked. */
+  id: string;
+  title: string;
+  description?: string;
+  header?: string;
+}
+
+/** A titled group of rows in a list menu. */
+export interface InteractiveListSection {
+  title?: string;
+  /** A small highlighted tag next to the section title. */
+  highlightLabel?: string;
+  rows: InteractiveListRow[];
+}
+
+/**
+ * One tappable button on an interactive message. Typed form
+ * (`{ type: 'quick_reply', id, text }`, `{ type: 'cta_url', text, url }`, ...),
+ * short form (`{ text, url }`, `{ text, phone }`, `{ text, copy }`, `{ text, id }`),
+ * or a raw flow (`{ name, buttonParamsJson }` / `{ name, params }`).
+ */
 export interface InteractiveButton {
+  /** quick_reply, cta_url, cta_call, cta_copy, single_select or send_location. */
+  type?: 'quick_reply' | 'cta_url' | 'cta_call' | 'cta_copy' | 'single_select' | 'send_location'
+    | 'url' | 'call' | 'copy' | 'list' | 'location';
   /** Button label shown to the user. */
   text?: string;
   /** A link button (cta_url): opens this URL when tapped. */
@@ -424,14 +449,49 @@ export interface InteractiveButton {
   merchantUrl?: string;
   /** A call button (cta_call): dials this number. */
   phone?: string;
+  /** Same as `phone`. */
+  phoneNumber?: string;
   /** A copy button (cta_copy): copies this code to the clipboard. */
   copy?: string;
-  /** Quick-reply id sent back when the button (with no url/phone/copy) is tapped. */
+  /** Same as `copy`. */
+  code?: string;
+  /** Quick-reply id sent back when the button is tapped. */
   id?: string;
-  /** Raw native-flow button name, for hand-crafted flows (overrides the above). */
+  /** single_select: the label of the button that opens the menu. */
+  title?: string;
+  /** single_select: the menu. */
+  sections?: InteractiveListSection[];
+  /** Raw native-flow button name, for any other flow (overrides the above). */
   name?: string;
   /** Raw native-flow button params JSON, used together with `name`. */
   buttonParamsJson?: string;
+  /** Raw params object, serialised when `buttonParamsJson` is not set. */
+  params?: Record<string, unknown>;
+}
+
+/** A location shown in a header. */
+export interface InteractiveLocation {
+  latitude: number;
+  longitude: number;
+  name?: string;
+  address?: string;
+  url?: string;
+  thumbnail?: Buffer;
+}
+
+/** A header: a title, a subtitle and at most one image, video, document or location. */
+export interface InteractiveHeader {
+  title?: string;
+  subtitle?: string;
+  image?: MediaSource;
+  video?: MediaSource;
+  /** Needs `mimetype`; `fileName` names it. */
+  document?: MediaSource;
+  mimetype?: string;
+  fileName?: string;
+  location?: InteractiveLocation;
+  /** JPEG shown when the header has no media. */
+  thumbnail?: Buffer;
 }
 
 export interface InteractiveSendOptions extends SendOptions {
@@ -441,14 +501,122 @@ export interface InteractiveSendOptions extends SendOptions {
   text?: string;
   /** Small grey text under the buttons. */
   footer?: string;
-  /** Bold title shown above the body. */
+  /** Header: title, subtitle and one image, video, document or location. */
+  header?: InteractiveHeader;
+  /** Bold title shown above the body (same as `header.title`). */
   title?: string;
-  /** Subtitle shown under the title. */
+  /** Subtitle shown under the title (same as `header.subtitle`). */
   subtitle?: string;
-  /** Optional header image on top of the card (path, Buffer, or URL/base64). */
+  /** Header image (same as `header.image`). */
   image?: MediaSource;
-  /** 1 to 3 buttons. */
+  /** Up to 10 quick replies, or up to 3 link / call / copy / list / location buttons. */
   buttons: InteractiveButton[];
+  /** Raw messageParamsJson of the native flow. */
+  messageParamsJson?: string;
+}
+
+export interface ListSendOptions extends SendOptions {
+  /** Main text. */
+  body?: string;
+  text?: string;
+  /** Label of the button that opens the menu. */
+  buttonText: string;
+  sections: InteractiveListSection[];
+  /** Bold title above the text. */
+  title?: string;
+  footer?: string;
+  /** Send the older listMessage instead of a single_select flow. */
+  legacy?: boolean;
+}
+
+export interface CarouselCard {
+  /** Needs an image or a video. */
+  header?: InteractiveHeader;
+  /** Same as `header.image`. */
+  image?: MediaSource;
+  /** Same as `header.video`. */
+  video?: MediaSource;
+  /** Same as `header.title`. */
+  title?: string;
+  body?: string;
+  footer?: string;
+  buttons: InteractiveButton[];
+}
+
+export interface CarouselSendOptions extends SendOptions {
+  /** Text above the cards. */
+  body?: string;
+  text?: string;
+  footer?: string;
+  /** 1 to 10 cards. */
+  cards: CarouselCard[];
+  /** 1 = horizontal cards (HSCROLL_CARDS), 2 = album images (ALBUM_IMAGE). */
+  cardType?: 1 | 2;
+}
+
+export interface ButtonsSendOptions extends SendOptions {
+  body?: string;
+  text?: string;
+  footer?: string;
+  /** A title, or one image, video, document or location. */
+  header?: InteractiveHeader;
+  /** 1 to 3 reply buttons. */
+  buttons: Array<{ id: string; text: string }>;
+}
+
+export interface TemplateButton {
+  type?: 'quick_reply' | 'url' | 'call';
+  text: string;
+  id?: string;
+  url?: string;
+  phoneNumber?: string;
+  phone?: string;
+}
+
+export interface TemplateSendOptions extends SendOptions {
+  body?: string;
+  text?: string;
+  footer?: string;
+  header?: InteractiveHeader;
+  /** 1 to 3 buttons. */
+  buttons: TemplateButton[];
+  templateId?: string;
+}
+
+export interface InteractiveResponseSendOptions extends SendOptions {
+  /** The flow name, e.g. `galaxy_message`. */
+  name: string;
+  /** Serialised as JSON when `paramsJson` is not set. */
+  params?: Record<string, unknown>;
+  paramsJson?: string;
+  /** Defaults to 1. */
+  version?: number;
+  /** Text shown in the reply bubble. */
+  body?: string;
+}
+
+/** The choice someone made on buttons, a list, a template, a carousel or a flow. */
+export interface InteractiveResponse {
+  /** buttons, template (also carousel and quick replies), list or native_flow. */
+  kind: 'buttons' | 'template' | 'list' | 'native_flow';
+  /** The id of the button or row (params.id for a flow). */
+  id: string;
+  /** The label shown, or the row title. */
+  text: string;
+  /** template: position of the button. */
+  index?: number;
+  /** template: the carousel card it came from. */
+  carouselCardIndex?: number;
+  /** list: the row description. */
+  description?: string;
+  /** native_flow: the flow name. */
+  name?: string;
+  version?: number;
+  paramsJson?: string;
+  params?: unknown;
+  /** The message that was answered. */
+  quotedId?: string;
+  quotedParticipant?: string;
 }
 
 export interface DocumentSendOptions extends SendOptions {
@@ -1584,6 +1752,18 @@ export declare class WhalibmobClient extends EventEmitter {
    * same on a mobile-registered number and a linked web/companion session.
    */
   sendInteractive(to: Jid, opts: InteractiveSendOptions): Promise<SendResult>;
+  /** A list menu: one button that opens sections of rows. */
+  sendList(to: Jid, opts: ListSendOptions): Promise<SendResult>;
+  /** Cards side by side, each with an image or video, text and buttons. */
+  sendCarousel(to: Jid, opts: CarouselSendOptions): Promise<SendResult>;
+  /** The older buttons message: up to 3 reply buttons. */
+  sendButtons(to: Jid, opts: ButtonsSendOptions): Promise<SendResult>;
+  /** A template: quick-reply, link and call buttons. */
+  sendTemplate(to: Jid, opts: TemplateSendOptions): Promise<SendResult>;
+  /** Answer a native flow. */
+  sendInteractiveResponse(to: Jid, opts: InteractiveResponseSendOptions): Promise<SendResult>;
+  /** The choice inside a 'message' event, or null. */
+  getInteractiveResponse(msg: unknown): InteractiveResponse | null;
   sendVideo(to: Jid, data: MediaSource, opts?: VideoSendOptions): Promise<SendResult>;
   sendAudio(to: Jid, data: MediaSource, opts?: AudioSendOptions): Promise<SendResult>;
   sendDocument(to: Jid, data: MediaSource, opts?: DocumentSendOptions): Promise<SendResult>;
@@ -1978,6 +2158,8 @@ export interface NumberStatusResult {
   note: string;
 }
 export declare function checkNumberStatus(phoneNumber: string): Promise<NumberStatusResult>;
+/** The choice inside a 'message' event, its decoded content or a raw Message buffer; null otherwise. */
+export declare function getInteractiveResponse(msg: unknown): InteractiveResponse | null;
 
 /** Firebase push listener. Resolves `null` on timeout, or immediately on iOS. */
 export declare function receivePushCode(store: WhalibmobStore, device?: DeviceConfig, opts?: { timeoutMs?: number }): Promise<string | null>;

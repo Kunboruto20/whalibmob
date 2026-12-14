@@ -17,7 +17,7 @@ code, and bring the account into being. Both transports, one API.
 
 **⭐ If you like this project, leave it a star on [GitHub](https://github.com/Kunboruto20/whalibmob) — it helps others find it.**
 
-[![NEW: interactive buttons](https://img.shields.io/badge/%F0%9F%86%95_NEW-Interactive_buttons:_link,_call,_copy,_reply-FF6F00?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md)
+[![NEW: interactive buttons, lists and carousels](https://img.shields.io/badge/%F0%9F%86%95_NEW-Interactive:_buttons,_lists,_carousels-FF6F00?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md)
 
 [![NEW: two-step verification](https://img.shields.io/badge/%F0%9F%86%95_NEW-Two--step_verification:_set_a_2FA_PIN-2E7D32?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/two-step-verification.md)
 
@@ -34,7 +34,7 @@ code, and bring the account into being. Both transports, one API.
 [![Library API](https://img.shields.io/badge/Library_API-Node.js-34B7F1?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/registration.md#library-api)
 [![Send messages](https://img.shields.io/badge/Send_messages-text_media_polls-34B7F1?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#sending-messages)
 [![Handle events](https://img.shields.io/badge/Handle_events-incoming_%26_receipts-34B7F1?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/events-history.md#handling-events)
-[![Interactive buttons](https://img.shields.io/badge/Interactive_buttons-link_call_copy_reply-FF6F00?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md)
+[![Interactive buttons](https://img.shields.io/badge/Interactive_messages-buttons_lists_carousels-FF6F00?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md)
 [![Two-step PIN](https://img.shields.io/badge/Two--step_PIN-protect_the_account-2E7D32?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/two-step-verification.md)
 
 [![Device attestation](https://img.shields.io/badge/Device_attestation-Play_Integrity_%2B_App_Attest-8E44AD?style=for-the-badge)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/attestation.md#device-attestation--play-integrity-and-app-attest)
@@ -170,14 +170,15 @@ main().catch(err => { console.error(err.message || err); process.exit(1) })
 The client reconnects by itself after a dropped connection — do not create a new one on `disconnected`. Prefer no code at all? The [CLI](https://github.com/Kunboruto20/whalibmob/blob/main/docs/cli-getting-started.md#cli--getting-started) does the same in a few commands: request the code, register, connect, then `/send`. A brand-new account is watched closely by WhatsApp's anti-abuse checks, so send the first messages to people who have your number saved — see [Accounts](https://github.com/Kunboruto20/whalibmob/blob/main/docs/accounts.md#why-registration-can-be-blocked--the-anti-abuse-landscape).
 
 > [!NOTE]
-> **🆕 whalibmob now supports interactive button messages.**
+> **🆕 whalibmob supports interactive messages: buttons, list menus and carousels.**
 >
-> Send a "card" message with up to **three tappable buttons** — a **link** button
-> (opens a URL), a **call** button (dials a number), a **copy** button (copies a
-> code), or a **quick-reply** — with an optional header image. One call does it,
-> from both the Node API and the `wa` CLI, and it works the **same on a
-> mobile-registered number and a linked web/companion session** (a WhatsApp
-> message is encoded identically on both).
+> Send a card with **up to 10 quick replies**, or up to 3 **link**, **call**,
+> **copy**, **list menu** or **send location** buttons. The header can hold an
+> image, video, document or location. You can also send a **list menu**
+> (`sendList`), a **carousel** of cards (`sendCarousel`), the older **buttons**
+> and **template** messages, and read what someone tapped with
+> `getInteractiveResponse`. All of it works the **same on a mobile-registered
+> number and a linked web/companion session**.
 >
 > ```js
 > await client.sendInteractive('14155552671', {
@@ -189,9 +190,19 @@ The client reconnects by itself after a dropped connection — do not create a n
 >     { text: 'Copy code', copy: 'PROMO2026' }            // copy button
 >   ]
 > });
+>
+> await client.sendList('14155552671', {
+>   body: 'What would you like?', buttonText: 'See the menu',
+>   sections: [{ title: 'Pizza', rows: [{ id: 'margherita', title: 'Margherita' }] }]
+> });
+>
+> client.on('message', (msg) => {
+>   const choice = client.getInteractiveResponse(msg);   // { kind, id, text, ... } or null
+>   if (choice) console.log('tapped', choice.id);
+> });
 > ```
 >
-> 👉 **Full guide, all button types and the CLI command: [docs/interactive-buttons.md](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md)**
+> 👉 **Full guide: every button type, lists, carousels, reading replies and the CLI command: [docs/interactive-buttons.md](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md)**
 
 
 ## Approving a Companion Device

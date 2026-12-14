@@ -1,6 +1,6 @@
 'use strict';
 //
-const { WhalibmobClient, checkNumberStatus, fetchIosVersion, fetchWaVersion, assertRegistrationKeys } = require('./lib/Client');
+const { WhalibmobClient, checkNumberStatus, fetchIosVersion, fetchWaVersion, assertRegistrationKeys, getInteractiveResponse } = require('./lib/Client');
 const { getDeviceConfig } = require('./lib/DeviceConfig');
 const { fetchAndroidVersion, currentVersionFor, refreshSessionVersion } = require('./lib/Registration');
 const SessionPaths = require('./lib/SessionPaths');
@@ -233,6 +233,8 @@ module.exports = {
   PrimaryBootstrap,
   parseWhatsAppWebPublicProof,
   WhalibmobClient,
+  // The choice someone made on buttons, a list, a carousel or a flow.
+  getInteractiveResponse,
   checkNumberStatus,
   checkIfRegistered,
   requestSmsCode,

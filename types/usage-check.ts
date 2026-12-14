@@ -507,3 +507,23 @@ async function bulkReceipts(client: wa.WhalibmobClient) {
   return [r.receipts, l.label];
 }
 void bulkReceipts;
+
+// Interactive messages: list, carousel, buttons, template, flow answer, replies.
+async function interactiveAll(client: wa.WhalibmobClient) {
+  await client.sendInteractive('15550000999', {
+    body: 'Pick', header: { title: 'Menu', video: './a.mp4' },
+    buttons: [{ type: 'quick_reply', id: 'a', text: 'A' }, { type: 'quick_reply', id: 'b', text: 'B' }]
+  });
+  await client.sendList('15550000999', { body: 'Choose', buttonText: 'Open',
+    sections: [{ title: 'S', rows: [{ id: 'r1', title: 'Row 1', description: 'd' }] }] });
+  await client.sendCarousel('15550000999', { body: 'Cards',
+    cards: [{ image: './1.jpg', body: 'One', buttons: [{ type: 'cta_url', text: 'Open', url: 'https://example.com' }] }] });
+  await client.sendButtons('15550000999', { body: 'Yes?', buttons: [{ id: 'y', text: 'Yes' }] });
+  await client.sendTemplate('15550000999', { body: 'T', buttons: [{ type: 'call', text: 'Call', phoneNumber: '15550000999' }] });
+  await client.sendInteractiveResponse('15550000999', { name: 'galaxy_message', params: { ok: true } });
+  client.on('message', (m: unknown) => {
+    const r = client.getInteractiveResponse(m) ?? wa.getInteractiveResponse(m);
+    if (r) { const k: string = r.kind; void k; }
+  });
+}
+void interactiveAll;
