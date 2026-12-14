@@ -6986,16 +6986,16 @@ Valores disponíveis para `WA_DEVICE` quando `WA_OS=ios` (padrão):
 
 | Chave do perfil | Dispositivo | Versão do iOS |
 |---|---|---|
-| `iphone_15_pro` | iPhone 15 Pro | 17.4.1 |
-| `iphone_15` | iPhone 15 | 17.4.1 |
-| `iphone_14_pro` | iPhone 14 Pro | 16.7.5 |
-| `iphone_14` | iPhone 14 | 16.7.5 |
-| `iphone_13_pro` | iPhone 13 Pro | 16.7.5 |
-| `iphone_13` | iPhone 13 | 16.7.5 |
-| `iphone_12_pro` | iPhone 12 Pro | 15.8.2 |
-| `iphone_12` | iPhone 12 | 15.8.2 |
-| `iphone_11_pro` | iPhone 11 Pro | 15.8.2 |
-| `iphone_11` | iPhone 11 | 15.8.2 |
+| `iphone_15_pro` | iPhone 15 Pro | 27.2.1 |
+| `iphone_15` | iPhone 15 | 27.2.1 |
+| `iphone_14_pro` | iPhone 14 Pro | 27.2.1 |
+| `iphone_14` | iPhone 14 | 27.2.1 |
+| `iphone_13_pro` | iPhone 13 Pro | 27.2.1 |
+| `iphone_13` | iPhone 13 | 27.2.1 |
+| `iphone_12_pro` | iPhone 12 Pro | 27.2.1 |
+| `iphone_12` | iPhone 12 | 27.2.1 |
+| `iphone_11_pro` | iPhone 11 Pro | 27.2.1 |
+| `iphone_11` | iPhone 11 | 27.2.1 |
 | `iphone_se3` | iPhone SE (3ª geração) | 16.7.5 |
 | `iphone_xs` | iPhone Xs | 15.8.2 |
 
