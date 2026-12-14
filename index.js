@@ -213,7 +213,10 @@ const Primary = {
 // approve then bootstrap, a message and a next step for every error code),
 // with no terminal in it so a front end other than cli.js can use it too.
 const Cli = {
-  LinkCommands: require('./lib/cli/linkCommands')
+  LinkCommands: require('./lib/cli/linkCommands'),
+  // /button, /list, /carousel, /legacybuttons, /template, /flowreply: a command
+  // line to the client method and options it asks for.
+  InteractiveCommands: require('./lib/cli/interactiveCommands')
 };
 
 // App state — lib/appstate/. AppStateStore.js is spread because the flat

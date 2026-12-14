@@ -2999,6 +2999,29 @@ export interface LinkCommandsModule {
   formatHeldBack(held: number): string;
 }
 /** `whalibmob/lib/cli/` — the command line's logic, for a front end other than `cli.js` too. */
+/** The CLI's interactive-message commands, with no terminal in them. */
+export interface InteractiveCommandsModule {
+  /** /button, /card, /list, /carousel, /legacybuttons, /template, /flowreply. */
+  COMMANDS: readonly string[];
+  /** The usage lines of each command, its example last. */
+  USAGE: Readonly<Record<string, string[]>>;
+  /**
+   * The client method and options a command line asks for. `rest` is what
+   * follows `<cmd> <jid>`. Throws a 400 error whose `usage` holds the usage lines.
+   */
+  parseInteractiveCommand(cmd: string, rest: string): {
+    method: 'sendInteractive' | 'sendList' | 'sendCarousel' | 'sendButtons' | 'sendTemplate' | 'sendInteractiveResponse';
+    opts: Record<string, unknown>;
+  };
+  usageOf(cmd: string): string[];
+  /** What follows `<cmd> <jid>` on a line, as typed. */
+  restOfLine(line: string): string;
+  /** The [label, value] lines the shell prints for a reply. */
+  formatInteractiveReply(reply: unknown): Array<[string, string]>;
+  /** `Label=target` as one native-flow button. */
+  flowButton(part: string): InteractiveButton;
+}
 export declare const Cli: {
   LinkCommands: LinkCommandsModule;
+  InteractiveCommands: InteractiveCommandsModule;
 };

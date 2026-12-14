@@ -186,6 +186,45 @@ END:VCARD"
 wa> /vcard 919634847671 "Alice Smith" "$VCARD"
 ```
 
+#### Send Interactive Messages (CLI)
+
+Buttons, list menus, carousels, the older buttons and template messages, and
+answers to flows. The parts are separated by `|`: the first is the text, a part
+starting with `--` is an option, any other part is a button (or a list row).
+Type a command alone to see its options and an example. The full guide, with
+the Node API next to each command, is
+[docs/interactive-buttons.md](interactive-buttons.md).
+
+```sh
+# link, call and copy buttons (Label=https://… / Label=call:<num> / Label=copy:<code>)
+wa> /button 919634847671 Check our offer! | --footer whalibmob | Open=https://example.com | Call=call:15551234567 | Copy=copy:PROMO2026
+
+# up to 10 quick replies (Label, or Label=<id>), with an image on top
+wa> /button 919634847671 How was your order? | --image ./banner.jpg | Good=good | OK=ok | Bad=bad
+
+# a "send location" button, under a location header
+wa> /button 919634847671 We are here | --location 44.4268 26.1025 Bucharest | Share yours=location:
+
+# a list menu: # Section, then id=Title ~ description
+wa> /list 919634847671 What would you like? | --button See the menu | # Pizza | margherita=Margherita ~ Tomato, mozzarella | diavola=Diavola | # Drinks ~ New | cola=Cola
+
+# a carousel: --card <image or video>, then that card's --title, --body and buttons
+wa> /carousel 919634847671 Our picks | --card ./shoes.jpg | --title Runner | --body €79 | Buy=https://example.com/runner | --card ./boots.jpg | --title Hiker | Buy=https://example.com/hiker
+
+# the older buttons message (up to 3, Label=id)
+wa> /legacybuttons 919634847671 Confirm your booking? | --title Booking | Confirm=yes | Cancel=no
+
+# a template: link, call and quick-reply buttons (up to 3)
+wa> /template 919634847671 Your order has shipped | --title Order #1042 | Track=https://example.com/track/1042 | Support=call:15551234567 | Thanks!
+
+# answer a native flow: name | params JSON | text
+wa> /flowreply 919634847671 galaxy_message | {"id": "slot_18"} | Booked for 18:00
+```
+
+When someone taps a button or picks a row, the shell prints the reply with
+`type` (button reply / list reply / flow reply), `choice` (the label and its
+id), and `answers` (the message that was answered).
+
 ---
 
 ### Presence Commands
@@ -1124,6 +1163,12 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/reply <jid> <msgId> <senderJid> <text>` | Reply quoting a specific message |
 | `/location <jid> <lat> <lon> [name] [| address]` | Send a GPS location pin |
 | `/vcard <jid> <displayName> <vcard>` | Send a contact card (vCard v3) |
+| `/button <jid> <text> \| <Label>=<target> \| …` | Card with buttons: link, call, copy, location, up to 10 quick replies (`/card` too) |
+| `/list <jid> <text> \| --button <label> \| # <Section> \| <id>=<Title> ~ <desc> \| …` | List menu |
+| `/carousel <jid> <text> \| --card <file> \| --title <t> \| <Label>=<target> \| …` | Cards side by side |
+| `/legacybuttons <jid> <text> \| <Label>[=<id>] \| …` | Older buttons message (up to 3) |
+| `/template <jid> <text> \| <Label>=<url> \| <Label>=call:<num> \| <Label>[=<id>]` | Template buttons (up to 3) |
+| `/flowreply <jid> <flow name> \| <params JSON> \| <text>` | Answer a native flow |
 | **Presence** | |
 | `/online` | Set yourself as online |
 | `/offline` | Set yourself as offline |
