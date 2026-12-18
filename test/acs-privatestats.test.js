@@ -1,10 +1,12 @@
 'use strict';
 
-// Client-side behaviour of the post-login ACS privatestats (version 1) request.
-// A mobile client opens this exchange right after <success>; whalibmob sends it
-// when opted in. The blinded credential is a valid 32-byte Curve25519 point and
-// the signed result is not consumed — this covers that the request goes out in
-// the right shape, under the right gates.
+// Client-side behaviour of the post-login ACS privatestats requests. A mobile
+// client opens this exchange right after <success>: version 1 immediately
+// (native) and version 2 WA_StatusMusic a little later (Java). whalibmob sends
+// both by default. The blinded credentials are valid 32-byte Curve25519 points
+// and the signed results are not consumed — this covers that the requests go out
+// in the right shape, under the right gates (WA_REVERSE_2026,
+// 12-post-login/acs-privatestats.md).
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');
@@ -32,37 +34,52 @@ function withEnv(key, value, fn) {
     .finally(() => { if (had) process.env[key] = prev; else delete process.env[key]; });
 }
 
-test('sends sign_credential v1 with a 32-byte blinded point when opted in', async () => {
-  await withEnv('WA_ACS_PRIVATESTATS', '1', async () => {
+const signCred = (iq) => iq.content.find(n => n && n.description === 'sign_credential');
+const child    = (node, name) => node.content.find(n => n && n.description === name);
+
+test('sends sign_credential v1 and v2 by default', async () => {
+  await withEnv('WA_NO_ACS_PRIVATESTATS', undefined, async () => {
     const { c, sent } = makeClient('android', 'mobile');
     c._sendAcsPrivateStats();
     await new Promise(r => setImmediate(r));
-    assert.equal(sent.length, 1, 'one IQ sent');
-    const iq = sent[0];
-    assert.equal(iq.description, 'iq');
-    assert.equal(iq.attrs.xmlns, 'privatestats');
-    assert.equal(iq.attrs.type, 'get');
-    const sc = iq.content.find(n => n && n.description === 'sign_credential');
-    assert.ok(sc, 'has sign_credential');
-    assert.equal(sc.attrs.version, '1');
-    const bc = sc.content.find(n => n && n.description === 'blinded_credential');
-    assert.ok(bc, 'has blinded_credential');
-    assert.ok(Buffer.isBuffer(bc.content), 'blinded credential is raw bytes');
-    assert.equal(bc.content.length, 32, 'a Curve25519 point is 32 bytes');
+    assert.equal(sent.length, 2, 'two IQs sent (v1 and v2)');
+
+    for (const iq of sent) {
+      assert.equal(iq.description, 'iq');
+      assert.equal(iq.attrs.xmlns, 'privatestats');
+      assert.equal(iq.attrs.type, 'get');
+      const sc = signCred(iq);
+      assert.ok(sc, 'has sign_credential');
+      const bc = child(sc, 'blinded_credential');
+      assert.ok(bc && Buffer.isBuffer(bc.content), 'blinded credential is raw bytes');
+      assert.equal(bc.content.length, 32, 'a Curve25519 point is 32 bytes');
+    }
+
+    // v1: version '1', no project_name.
+    const v1 = signCred(sent[0]);
+    assert.equal(v1.attrs.version, '1');
+    assert.ok(!child(v1, 'project_name'), 'v1 carries no project_name');
+
+    // v2: version '2' with project_name WA_StatusMusic.
+    const v2 = signCred(sent[1]);
+    assert.equal(v2.attrs.version, '2');
+    const pn = child(v2, 'project_name');
+    assert.ok(pn, 'v2 carries a project_name');
+    assert.equal(pn.content.toString('utf8'), 'WA_StatusMusic');
   });
 });
 
-test('stays silent when not opted in', async () => {
-  await withEnv('WA_ACS_PRIVATESTATS', undefined, async () => {
+test('stays silent when disabled via WA_NO_ACS_PRIVATESTATS', async () => {
+  await withEnv('WA_NO_ACS_PRIVATESTATS', '1', async () => {
     const { c, sent } = makeClient('android', 'mobile');
     c._sendAcsPrivateStats();
     await new Promise(r => setImmediate(r));
-    assert.equal(sent.length, 0, 'opt-in only');
+    assert.equal(sent.length, 0, 'opt-out suppresses both exchanges');
   });
 });
 
 test('does not send off the mobile (primary) path', async () => {
-  await withEnv('WA_ACS_PRIVATESTATS', '1', async () => {
+  await withEnv('WA_NO_ACS_PRIVATESTATS', undefined, async () => {
     const { c, sent } = makeClient('android', 'web');
     c._sendAcsPrivateStats();
     await new Promise(r => setImmediate(r));
@@ -71,7 +88,7 @@ test('does not send off the mobile (primary) path', async () => {
 });
 
 test('does not send on non-Android platforms', async () => {
-  await withEnv('WA_ACS_PRIVATESTATS', '1', async () => {
+  await withEnv('WA_NO_ACS_PRIVATESTATS', undefined, async () => {
     const { c, sent } = makeClient('ios', 'mobile');
     c._sendAcsPrivateStats();
     await new Promise(r => setImmediate(r));
@@ -79,15 +96,14 @@ test('does not send on non-Android platforms', async () => {
   });
 });
 
-test('two requests carry different blinded points', async () => {
-  await withEnv('WA_ACS_PRIVATESTATS', '1', async () => {
+test('every blinded point is freshly randomised', async () => {
+  await withEnv('WA_NO_ACS_PRIVATESTATS', undefined, async () => {
     const { c, sent } = makeClient('android', 'mobile');
-    c._sendAcsPrivateStats();
     c._sendAcsPrivateStats();
     await new Promise(r => setImmediate(r));
     assert.equal(sent.length, 2);
-    const a = sent[0].content[0].content[0].content;
-    const b = sent[1].content[0].content[0].content;
-    assert.ok(!a.equals(b), 'each blind is freshly randomised');
+    const a = child(signCred(sent[0]), 'blinded_credential').content;
+    const b = child(signCred(sent[1]), 'blinded_credential').content;
+    assert.ok(!a.equals(b), 'v1 and v2 blinds differ');
   });
 });
