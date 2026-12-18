@@ -1025,7 +1025,7 @@ process, and nothing typed at it can change the environment that process was
 launched with:
 
 ```sh
-WA_OS=android WA_DEVICE=samsung-s24-ultra wa
+WA_OS=android WA_DEVICE=samsung-s25-ultra wa
 ```
 ```sh
 wa> /reg code 919634847671
