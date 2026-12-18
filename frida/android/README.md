@@ -24,3 +24,21 @@
 3. Run:
     - `frida -U "WhatsApp" -l server_with_dependencies.js` (WhatsApp)
     - `frida -U "WhatsApp Business" -l server_with_dependencies.js` (WhatsApp Business)
+
+### Endpoints
+
+The HTTP server (`server.js`, bundled into `server_with_dependencies.js`) exposes:
+
+| Endpoint | Purpose |
+|---|---|
+| `/info` | APK hashes, signature and the secret key |
+| `/integrity?authKey=…` | the **registration** Play Integrity token — Standard Integrity API, `setRequestHash`, cloud project `293955441834` |
+| `/cert?authKey=…&enc=…` | Keystore attestation over the `ENC` body (`&H=` + `Authorization`) |
+| `/jws?nonce=…` | the **post-login** Play Integrity token — Classic Integrity API, `setNonce`, cloud project `62949436` (see `classic-integrity.js`), for the `<ib><gpia><jws>` answer |
+
+`/jws` lives in **[`classic-integrity.js`](classic-integrity.js)**: after login the
+server sends `<ib><gpia><request nonce='…'/>`, and whalibmob calls `/jws` with that
+nonce to mint the classic token, then wraps it in the shared AES envelope and
+sends `<ib><gpia><jws>`. This is the exact counterpart of the registration
+`/integrity` token, but with the Classic API and `setNonce` instead of the
+Standard API and `setRequestHash`.

@@ -1,6 +1,7 @@
 import http from 'http';
 import url from "url";
 import {nextTick} from 'node:process';
+import {requestClassicIntegrityToken} from './classic-integrity.js';
 //start 
 let CountdownLatch = function (limit, onSuccess) {
     this.limit = limit
@@ -434,6 +435,24 @@ Java.perform(function () {
         })
     }
 
+    function onJws(req, res) {
+        try {
+            const nonce = req.nonce
+            if (!nonce) {
+                res.end(JSON.stringify({"error": "missing nonce"}))
+                return
+            }
+            requestClassicIntegrityToken(
+                {Java, Modifier, OnSuccessListenerType, OnFailureListenerType},
+                nonce,
+                (token) => res.end(JSON.stringify({"token": token, "code": 0})),
+                (error) => res.end(JSON.stringify({"error": error.toString()}))
+            )
+        } catch (error) {
+            res.end(JSON.stringify({"error": error.toString() + "\n" + error.stack}))
+        }
+    }
+
     function onCert(req, res) {
         let authKey = Base64.getDecoder().decode(req.authKey)
         let enc = Base64.getDecoder().decode(req.enc)
@@ -554,6 +573,10 @@ Java.perform(function () {
                 case "/cert":
                     res.writeHead(200, {"Content-Type": "application/json"});
                     onCert(parsedRequest.query, res)
+                    break;
+                case "/jws":
+                    res.writeHead(200, {"Content-Type": "application/json"});
+                    onJws(parsedRequest.query, res)
                     break;
                 case "/info":
                     res.writeHead(200, {"Content-Type": "application/json"});
