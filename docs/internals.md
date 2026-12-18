@@ -72,6 +72,14 @@ The device profile controls the User-Agent header, the Noise Protocol `platform`
 Configuration is done entirely through environment variables — no code changes required.
 Copy `.env.example` to `.env` in your project root and set the variables you need.
 
+When `WA_OS=android` and no `WA_DEVICE` is set, whalibmob registers as the
+**Samsung Galaxy A16 5G** — the best-selling Android handset worldwide and the
+phone most WhatsApp registrations actually run on — so the default blends into
+real traffic rather than announcing a flagship. The former default, the S25
+Ultra, and every other profile stay available by key, and `WA_DEVICE=auto` lets
+whalibmob pick a handset for the run from a curated pool of common mid-range
+phones and strong flagships. The full list of keys is in `.env.example`.
+
 ### Device Quick Start
 
 Emulate an Android Pixel 8 Pro. **The syntax for setting a variable differs per

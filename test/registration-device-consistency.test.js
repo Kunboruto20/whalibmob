@@ -46,7 +46,7 @@ test('an Android session loaded with no WA_OS stays Android at /code', () => {
   withEnv({ WA_OS: undefined }, () => {
     const chosen = deviceForRegistration(store, {});
     assert.equal(chosen.os, 'android', 'the frozen device wins over the env default');
-    assert.equal(chosen.modelId, 'SM-S938B');
+    assert.equal(chosen.modelId, 'SM-A166B');
   });
 });
 
@@ -63,7 +63,7 @@ test('the /exist device and the /code device are the same object of truth', () =
     assert.equal(existDevice.os, codeDevice.os);
     assert.equal(ua(existDevice), ua(codeDevice),
       'the two requests put the same User-Agent on the wire');
-    assert.match(ua(codeDevice), /Android\/15 Device\/Samsung-SM-S938B/);
+    assert.match(ua(codeDevice), /Android\/14 Device\/Samsung-SM-A166B/);
     assert.doesNotMatch(ua(codeDevice), /iPhone/);
   });
 });
