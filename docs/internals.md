@@ -140,11 +140,11 @@ Emulate a custom Samsung device:
 
 ```dotenv
 WA_OS=android
-WA_DEVICE_MODEL=SM-S928B
+WA_DEVICE_MODEL=SM-S938B
 WA_DEVICE_MANUFACTURER=samsung
-WA_DEVICE_OS_VERSION=14
-WA_DEVICE_BUILD=UP1A.231005.007
-WA_DEVICE_MODEL_ID=samsung-sm-s928b
+WA_DEVICE_OS_VERSION=15
+WA_DEVICE_BUILD=AP3A.240905.015
+WA_DEVICE_MODEL_ID=samsung-sm-s938b
 ```
 
 ### iOS Profiles
@@ -153,6 +153,8 @@ Available values for `WA_DEVICE` when `WA_OS=ios` (default):
 
 | Profile key | Device | iOS version |
 |---|---|---|
+| `iphone_16_pro_max` | iPhone 16 Pro Max | 27.2.1 |
+| `iphone_16_pro` | iPhone 16 Pro | 27.2.1 |
 | `iphone_15_pro` | iPhone 15 Pro | 27.2.1 |
 | `iphone_15` | iPhone 15 | 27.2.1 |
 | `iphone_14_pro` | iPhone 14 Pro | 27.2.1 |
@@ -178,7 +180,8 @@ Available values for `WA_DEVICE` when `WA_OS=android`:
 | `pixel_8` | Pixel 8 | 17 |
 | `pixel_7` | Pixel 7 | 17 |
 | `pixel_7a` | Pixel 7a | 17 |
-| `samsung_s24_ultra` | Samsung Galaxy S24 Ultra | 14 |
+| `samsung_s25_ultra` | Samsung Galaxy S25 Ultra | 15 |
+| `samsung_s25` | Samsung Galaxy S25 | 15 |
 | `samsung_s24` | Samsung Galaxy S24 | 14 |
 | `samsung_s23_ultra` | Samsung Galaxy S23 Ultra | 14 |
 | `samsung_s23` | Samsung Galaxy S23 | 14 |
@@ -200,11 +203,11 @@ These variables override individual fields on top of the selected profile:
 
 | Variable | Description |
 |---|---|
-| `WA_DEVICE_MODEL` | Device model string (e.g. `SM-S928B`) |
+| `WA_DEVICE_MODEL` | Device model string (e.g. `SM-S938B`) |
 | `WA_DEVICE_MANUFACTURER` | Manufacturer name (e.g. `samsung`) |
-| `WA_DEVICE_OS_VERSION` | OS version string (e.g. `14`) |
-| `WA_DEVICE_BUILD` | Build fingerprint (e.g. `UP1A.231005.007`) |
-| `WA_DEVICE_MODEL_ID` | Model ID slug (e.g. `samsung-sm-s928b`) |
+| `WA_DEVICE_OS_VERSION` | OS version string (e.g. `15`) |
+| `WA_DEVICE_BUILD` | Build fingerprint (e.g. `AP3A.240905.015`) |
+| `WA_DEVICE_MODEL_ID` | Model ID slug (e.g. `samsung-sm-s938b`) |
 | `WA_DEVICE_RAM` | Usable RAM in GiB, as Android reports it (e.g. `7.53`). Each named profile carries its own; set this only for a different memory variant of the same model. |
 | `WA_DEVICE_BOARD` | Android only: the board name, as the phone reports it in `Build.BOARD`, announced in the user agent. Unset by default, and then left out, as the app does when the board is empty. Set it only to the real board of the model you announce. |
 

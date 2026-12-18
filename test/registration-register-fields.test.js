@@ -11,7 +11,7 @@ const { getRequestVerificationCodeParameters, getRegisterDeviceParameters, getIn
 const { buildPayload } = Registration._token;
 const { createNewStore, storeToJson, storeFromJson } = require('../lib/Store');
 
-const ANDROID = { os: 'android', ram: '11.55', osBuildNumber: 'UP1A.231005.007' };
+const ANDROID = { os: 'android', ram: '11.55', osBuildNumber: 'AP3A.240905.015' };
 const META    = { mcc: '226', mnc: '010' };
 
 function asObject(pairs) {
@@ -47,12 +47,12 @@ test('an iOS /register gets no Android device fields', () => {
 
 test('the install identity is the Android shape and belongs to the session', () => {
   const store = createNewStore('40711111111');
-  const a = getInstallIdentity(store, { modelId: 'SM-S928B', osBuildNumber: 'UP1A.231005.007' }, 'com.whatsapp');
+  const a = getInstallIdentity(store, { modelId: 'SM-S938B', osBuildNumber: 'AP3A.240905.015' }, 'com.whatsapp');
   const b = getInstallIdentity(storeFromJson(JSON.parse(JSON.stringify(storeToJson(store)))),
-    { modelId: 'SM-S928B', osBuildNumber: 'UP1A.231005.007' }, 'com.whatsapp');
+    { modelId: 'SM-S938B', osBuildNumber: 'AP3A.240905.015' }, 'com.whatsapp');
 
   assert.match(a.sourceDir, /^\/data\/app\/~~[A-Za-z0-9_-]{22}==\/com\.whatsapp-[A-Za-z0-9_-]{22}==\/base\.apk$/);
-  assert.match(a.did, /^UP1A\.231005\.007\.S928BXXU[1-3][A-C]X[A-L][1-9]$/);
+  assert.match(a.did, /^AP3A\.240905\.015\.S938BXXU[1-3][A-C]X[A-L][1-9]$/);
   assert.deepEqual(b, a);
 
   const pixel = getInstallIdentity(store, { modelId: 'Pixel 8', osBuildNumber: 'UP1A.231005.007' }, 'com.whatsapp');
@@ -80,7 +80,7 @@ test('_gi carries the ten keys in order, with the fixed library hashes', async (
   process.env.WA_ANDROID_APK_MATERIAL = file;
   try {
     const store = createNewStore('40711111111');
-    store.device = { ...ANDROID, modelId: 'SM-S928B' };
+    store.device = { ...ANDROID, modelId: 'SM-S938B' };
     const body = await buildPayload(store, '2.26.35.75', false, null);
     const enc  = body.split('&').find(p => p.startsWith('_gi=')).slice(4);
 

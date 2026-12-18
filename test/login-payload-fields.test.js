@@ -9,11 +9,11 @@ const assert = require('node:assert/strict');
 const { encodeClientPayload } = require('../lib/proto');
 
 const UA = {
-  platform: 0, version: '2.26.35.75', mcc: '234', mnc: '15', osVersion: '14',
-  manufacturer: 'Samsung', device: 'SM-S928B', osBuildNumber: 'UP1A.231005.007',
+  platform: 0, version: '2.26.35.75', mcc: '234', mnc: '15', osVersion: '15',
+  manufacturer: 'Samsung', device: 'SM-S938B', osBuildNumber: 'AP3A.240905.015',
   phoneId: 'DA1E6667', releaseChannel: 0, localeLanguage: 'en', localeCountry: 'GB',
-  deviceBoard: 'exynos2400', deviceExpId: 'abcmayjhrowemjwinj2dha',
-  deviceType: 0, deviceModelType: 'SM-S928B'
+  deviceBoard: 'sun', deviceExpId: 'abcmayjhrowemjwinj2dha',
+  deviceType: 0, deviceModelType: 'SM-S938B'
 };
 
 // Minimal protobuf field walker: returns [fieldNumber, lenContentOrNull] pairs.

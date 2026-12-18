@@ -18,8 +18,8 @@ const { decodeBody, reorderRegistrationPairs } = Registration._http;
 const { createNewStore } = require('../lib/Store');
 
 const ANDROID = {
-  os: 'android', osVersion: '14', manufacturer: 'Samsung',
-  model: 'Samsung Galaxy S24 Ultra', modelId: 'SM-S928B', ram: '11.55'
+  os: 'android', osVersion: '15', manufacturer: 'Samsung',
+  model: 'Samsung Galaxy S25 Ultra', modelId: 'SM-S938B', ram: '11.55'
 };
 const META = { lg: 'en', lc: 'GB', mcc: '234', mnc: '15' };
 

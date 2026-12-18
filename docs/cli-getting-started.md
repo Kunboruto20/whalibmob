@@ -115,7 +115,7 @@ else to prepare — see [what it does behind that one command](registration.md#r
 Linux, macOS, Termux:
 
 ```sh
-WA_OS=android WA_DEVICE=samsung-s24-ultra wa registration --request-code 919634847671 --debug
+WA_OS=android WA_DEVICE=samsung-s25-ultra wa registration --request-code 919634847671 --debug
 ```
 
 Windows, Command Prompt — `set` on its own line, because `VAR=value` in front of
@@ -123,7 +123,7 @@ a command is Unix syntax and Windows refuses it:
 
 ```bat
 set WA_OS=android
-set WA_DEVICE=samsung-s24-ultra
+set WA_DEVICE=samsung-s25-ultra
 wa registration --request-code 919634847671 --debug
 ```
 
@@ -131,7 +131,7 @@ Windows, PowerShell:
 
 ```powershell
 $env:WA_OS = "android"
-$env:WA_DEVICE = "samsung-s24-ultra"
+$env:WA_DEVICE = "samsung-s25-ultra"
 wa registration --request-code 919634847671 --debug
 ```
 

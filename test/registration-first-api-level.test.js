@@ -52,8 +52,8 @@ test('first_api_level reflects the shipped SDK, not the current OS', () => {
   assert.equal(String(s23u.firstApiLevel), '33');
   assert.equal(codeFields(s23u).first_api_level, '33');
 
-  // The S24 Ultra ships on Android 14 (API 34).
-  assert.equal(codeFields(ANDROID_DEVICE_PROFILES['samsung-s24-ultra']).first_api_level, '34');
+  // The S25 Ultra ships on Android 15 (API 35).
+  assert.equal(codeFields(ANDROID_DEVICE_PROFILES['samsung-s25-ultra']).first_api_level, '35');
 });
 
 test('a custom device with no pin derives first_api_level from osVersion', () => {
@@ -77,7 +77,7 @@ test('WA_DEVICE_FIRST_API_LEVEL overrides the active profile', () => {
   const prevDevice = process.env.WA_DEVICE;
   const prevApi    = process.env.WA_DEVICE_FIRST_API_LEVEL;
   process.env.WA_OS = 'android';
-  process.env.WA_DEVICE = 'samsung-s24-ultra';
+  process.env.WA_DEVICE = 'samsung-s25-ultra';
   process.env.WA_DEVICE_FIRST_API_LEVEL = '31';
   try {
     const device = getDeviceConfig();

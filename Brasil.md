@@ -613,7 +613,7 @@ mais a preparar — veja [o que acontece por trás desse único comando](#regist
 Linux, macOS, Termux:
 
 ```sh
-WA_OS=android WA_DEVICE=samsung-s24-ultra wa registration --request-code 919634847671 --debug
+WA_OS=android WA_DEVICE=samsung-s25-ultra wa registration --request-code 919634847671 --debug
 ```
 
 Windows, Prompt de Comando — `set` em uma linha própria, porque `VAR=value` na frente de
@@ -621,7 +621,7 @@ um comando é sintaxe Unix e o Windows a recusa:
 
 ```bat
 set WA_OS=android
-set WA_DEVICE=samsung-s24-ultra
+set WA_DEVICE=samsung-s25-ultra
 wa registration --request-code 919634847671 --debug
 ```
 
@@ -629,7 +629,7 @@ Windows, PowerShell:
 
 ```powershell
 $env:WA_OS = "android"
-$env:WA_DEVICE = "samsung-s24-ultra"
+$env:WA_DEVICE = "samsung-s25-ultra"
 wa registration --request-code 919634847671 --debug
 ```
 
@@ -1834,7 +1834,7 @@ execução, e nada digitado nele consegue mudar o ambiente com o qual aquele pro
 foi iniciado:
 
 ```sh
-WA_OS=android WA_DEVICE=samsung-s24-ultra wa
+WA_OS=android WA_DEVICE=samsung-s25-ultra wa
 ```
 ```sh
 wa> /reg code 919634847671
@@ -2296,7 +2296,7 @@ Os dois são opcionais e os dois continuam funcionando quando omitidos — você
 **Não há nada a fazer antes.** Informe a plataforma e registre:
 
 ```sh
-WA_OS=android WA_DEVICE=samsung-s24-ultra wa registration --request-code 919634847671 --debug
+WA_OS=android WA_DEVICE=samsung-s25-ultra wa registration --request-code 919634847671 --debug
 ```
 
 O primeiro registro Android não encontra material de token, busca o APK do WhatsApp
@@ -4322,7 +4322,7 @@ O arquivo que ele grava tem exatamente estas 16 chaves:
   "codePending": false,
   "name": "Boss",
   "version": "2.26.9.75",
-  "device": { "os": "ios", "platform": 1, "model": "iPhone 15 Pro", "…": "…" },
+  "device": { "os": "ios", "platform": 1, "model": "iPhone 16 Pro Max", "…": "…" },
   "advIdentity": "…"
 }
 ```
@@ -6973,11 +6973,11 @@ Emule um dispositivo Samsung personalizado:
 
 ```dotenv
 WA_OS=android
-WA_DEVICE_MODEL=SM-S928B
+WA_DEVICE_MODEL=SM-S938B
 WA_DEVICE_MANUFACTURER=samsung
-WA_DEVICE_OS_VERSION=14
-WA_DEVICE_BUILD=UP1A.231005.007
-WA_DEVICE_MODEL_ID=samsung-sm-s928b
+WA_DEVICE_OS_VERSION=15
+WA_DEVICE_BUILD=AP3A.240905.015
+WA_DEVICE_MODEL_ID=samsung-sm-s938b
 ```
 
 ### Perfis iOS
@@ -6986,6 +6986,8 @@ Valores disponíveis para `WA_DEVICE` quando `WA_OS=ios` (padrão):
 
 | Chave do perfil | Dispositivo | Versão do iOS |
 |---|---|---|
+| `iphone_16_pro_max` | iPhone 16 Pro Max | 27.2.1 |
+| `iphone_16_pro` | iPhone 16 Pro | 27.2.1 |
 | `iphone_15_pro` | iPhone 15 Pro | 27.2.1 |
 | `iphone_15` | iPhone 15 | 27.2.1 |
 | `iphone_14_pro` | iPhone 14 Pro | 27.2.1 |
@@ -7011,7 +7013,8 @@ Valores disponíveis para `WA_DEVICE` quando `WA_OS=android`:
 | `pixel_8` | Pixel 8 | 17 |
 | `pixel_7` | Pixel 7 | 17 |
 | `pixel_7a` | Pixel 7a | 17 |
-| `samsung_s24_ultra` | Samsung Galaxy S24 Ultra | 14 |
+| `samsung_s25_ultra` | Samsung Galaxy S25 Ultra | 15 |
+| `samsung_s25` | Samsung Galaxy S25 | 15 |
 | `samsung_s24` | Samsung Galaxy S24 | 14 |
 | `samsung_s23_ultra` | Samsung Galaxy S23 Ultra | 14 |
 | `samsung_s23` | Samsung Galaxy S23 | 14 |
@@ -7033,11 +7036,11 @@ Estas variáveis sobrescrevem campos individuais por cima do perfil selecionado:
 
 | Variável | Descrição |
 |---|---|
-| `WA_DEVICE_MODEL` | String do modelo do dispositivo (ex.: `SM-S928B`) |
+| `WA_DEVICE_MODEL` | String do modelo do dispositivo (ex.: `SM-S938B`) |
 | `WA_DEVICE_MANUFACTURER` | Nome do fabricante (ex.: `samsung`) |
-| `WA_DEVICE_OS_VERSION` | String da versão do SO (ex.: `14`) |
-| `WA_DEVICE_BUILD` | Fingerprint da build (ex.: `UP1A.231005.007`) |
-| `WA_DEVICE_MODEL_ID` | Slug do ID do modelo (ex.: `samsung-sm-s928b`) |
+| `WA_DEVICE_OS_VERSION` | String da versão do SO (ex.: `15`) |
+| `WA_DEVICE_BUILD` | Fingerprint da build (ex.: `AP3A.240905.015`) |
+| `WA_DEVICE_MODEL_ID` | Slug do ID do modelo (ex.: `samsung-sm-s938b`) |
 | `WA_DEVICE_RAM` | RAM utilizável em GiB, como o Android reporta (ex.: `7.53`). Cada perfil nomeado carrega a sua; defina isto só para uma variante de memória diferente do mesmo modelo. |
 | `WA_DEVICE_BOARD` | Só Android: o nome da placa, como o celular o informa em `Build.BOARD`, anunciado no user agent. Sem valor por padrão, e então deixado de fora, como o app faz quando a placa está vazia. Defina-o só com a placa real do modelo que você anuncia. |
 

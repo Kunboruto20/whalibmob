@@ -226,7 +226,7 @@ Both are optional and both keep working when omitted — you get an error naming
 **There is nothing to do first.** Name the platform and register:
 
 ```sh
-WA_OS=android WA_DEVICE=samsung-s24-ultra wa registration --request-code 919634847671 --debug
+WA_OS=android WA_DEVICE=samsung-s25-ultra wa registration --request-code 919634847671 --debug
 ```
 
 The first Android registration finds no token material, fetches the WhatsApp APK

@@ -595,7 +595,7 @@ The file it writes has exactly these 16 keys:
   "codePending": false,
   "name": "Boss",
   "version": "2.26.9.75",
-  "device": { "os": "ios", "platform": 1, "model": "iPhone 15 Pro", "…": "…" },
+  "device": { "os": "ios", "platform": 1, "model": "iPhone 16 Pro Max", "…": "…" },
   "advIdentity": "…"
 }
 ```
