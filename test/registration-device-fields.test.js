@@ -65,8 +65,8 @@ test('every named Android profile carries its own memory', () => {
 
 test('a phone that ships with 12 GB does not report 3.57', () => {
   // The specific contradiction this fixes.
-  const ultra = ANDROID_DEVICE_PROFILES['samsung-s24-ultra'];
-  assert.equal(ultra.modelId, 'SM-S928B');
+  const ultra = ANDROID_DEVICE_PROFILES['samsung-s25-ultra'];
+  assert.equal(ultra.modelId, 'SM-S938B');
   assert.ok(Number(ultra.ram) > 10, 'a 12 GB handset reports somewhere above 10');
 });
 
