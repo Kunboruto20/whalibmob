@@ -8,6 +8,17 @@ Every other JavaScript library links to an account that already exists on someon
 whalibmob does that too — but it can also take a bare phone number, request the SMS or voice
 code, and bring the account into being. Both transports, one API.
 
+---
+
+**✅ Stable release — v5.41.23.** By default, whalibmob registers with an **iPhone profile**
+(iPhone 16 Pro Max, iOS) — the iOS `/exist`, `/code` and `/register` requests match a real
+device byte-for-byte.
+
+**Use the iPhone profile:** leave `WA_OS` unset (iOS is the default), or set `WA_OS=ios`
+explicitly. For a specific model use `WA_DEVICE` (e.g. `WA_DEVICE=iphone15pro`).
+
+---
+
 [![npm](https://img.shields.io/npm/v/whalibmob?style=for-the-badge&color=25D366&label=npm)](https://www.npmjs.com/package/whalibmob)
 [![node](https://img.shields.io/node/v/whalibmob?style=for-the-badge&color=339933&label=node)](https://nodejs.org)
 [![license](https://img.shields.io/npm/l/whalibmob?style=for-the-badge&color=555555)](LICENSE)
