@@ -190,3 +190,38 @@ test('iOS business UA uses the SMB platform name', () => {
   const h = registrationHeaders({ ...IOS, business: true }, WA_VERSION);
   assert.ok(h['User-Agent'].startsWith(`WhatsApp/${WA_VERSION} SMB iOS/27.2.1 Device/`));
 });
+
+// The iOS Signal key bundle is URL-safe base64 that KEEPS its `=`/`==`
+// padding (real-device capture, WA 2.26.48.76: authkey=…=, e_regid=atv0cw==,
+// e_keytype=BQ==, e_ident=…=, e_skey_val=…=, e_skey_sig=…==). Only expid is
+// sent unpadded. All stay URL-safe (never `+` or `/`).
+test('iOS Signal key fields keep base64 padding; expid stays unpadded', async () => {
+  await withPushOn(async () => {
+    const store = iosStore();
+    for (const path of ['/exist', '/code', '/register']) {
+      const extra = path === '/code' ? ['method', 'sms']
+                  : path === '/register' ? ['code', '839540'] : null;
+      const body = await buildPayload(store, WA_VERSION, path !== '/register', extra, path);
+
+      const padded = ['authkey', 'e_regid', 'e_keytype', 'e_ident',
+                      'e_skey_id', 'e_skey_val', 'e_skey_sig'];
+      for (const k of padded) {
+        const v = valueOf(body, k);
+        assert.ok(v !== undefined, `${k} present on ${path}`);
+        assert.ok(!/[+/]/.test(v), `${k} is URL-safe on ${path}`);
+        assert.equal(v.length % 4, 0, `${k} is padded to a multiple of 4 on ${path}`);
+        assert.match(v, /^[A-Za-z0-9_-]+={0,2}$/, `${k} is base64url on ${path}`);
+      }
+      // Single key-type byte 0x05 → always exactly "BQ==".
+      assert.equal(valueOf(body, 'e_keytype'), 'BQ==', `e_keytype on ${path}`);
+      // 4-byte regid and 64-byte signed-prekey signature both need "==".
+      assert.ok(valueOf(body, 'e_regid').endsWith('=='), `e_regid pad on ${path}`);
+      assert.ok(valueOf(body, 'e_skey_sig').endsWith('=='), `e_skey_sig pad on ${path}`);
+
+      // expid is the one bundle field the native client sends unpadded.
+      const expid = valueOf(body, 'expid');
+      assert.ok(!expid.includes('='), `expid unpadded on ${path}`);
+      assert.ok(!/[+/]/.test(expid), `expid URL-safe on ${path}`);
+    }
+  });
+});
