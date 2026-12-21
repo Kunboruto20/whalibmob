@@ -225,3 +225,39 @@ test('iOS Signal key fields keep base64 padding; expid stays unpadded', async ()
     }
   });
 });
+
+// On /exist the native iOS client percent-encodes the whole offline_ab JSON and
+// the push_token hex byte-for-byte (%7B%22%65%78%70… / %63%32…), not just the
+// reserved characters. Matches the real-device capture (WA 2.26.48.76).
+test('iOS /exist percent-encodes offline_ab and push_token byte-for-byte', async () => {
+  await withPushOn(async () => {
+    const body = await buildPayload(iosStore(), WA_VERSION, false, null, '/exist');
+    const offlineAb = valueOf(body, 'offline_ab');
+    const pushTok   = valueOf(body, 'push_token');
+    // Every character is a %XX group — even unreserved letters/digits (e -> %65),
+    // unlike encodeURIComponent which would leave `exposure` as raw text.
+    assert.match(offlineAb, /^(%[0-9A-F]{2})+$/, 'offline_ab is fully %XX-encoded');
+    assert.match(pushTok,   /^(%[0-9A-F]{2})+$/, 'push_token is fully %XX-encoded');
+    assert.ok(offlineAb.includes('%65%78%70%6F%73%75%72%65'), 'offline_ab encodes "exposure"');
+    assert.equal(decodeURIComponent(pushTok),
+      'c2cbddf56df6fee3986b5e9cdcff6997598f17e1f1c3eb7672c90510561f8947');
+    assert.ok(JSON.parse(decodeURIComponent(offlineAb)).exposure.length === 2);
+  });
+});
+
+// lg/lc default to the number's country but a real handset runs its own locale;
+// WA_LG / WA_LC override it (the capture was a US number on a zh/CN phone).
+test('WA_LG / WA_LC override the interface locale on the wire', async () => {
+  await withPushOn(async () => {
+    const pLg = process.env.WA_LG, pLc = process.env.WA_LC;
+    process.env.WA_LG = 'zh'; process.env.WA_LC = 'CN';
+    try {
+      const body = await buildPayload(iosStore(), WA_VERSION, true, ['method', 'sms'], '/code');
+      assert.equal(valueOf(body, 'lg'), 'zh');
+      assert.equal(valueOf(body, 'lc'), 'CN');
+    } finally {
+      if (pLg === undefined) delete process.env.WA_LG; else process.env.WA_LG = pLg;
+      if (pLc === undefined) delete process.env.WA_LC; else process.env.WA_LC = pLc;
+    }
+  });
+});

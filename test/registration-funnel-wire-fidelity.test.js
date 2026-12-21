@@ -102,3 +102,17 @@ test('ab_key is appended in the native slot once present', () => {
   // pre_pn: … action_taken, ab_key, access_funnel_type
   assert.deepEqual(pp.slice(-3), ['action_taken', 'ab_key', 'access_funnel_type']);
 });
+
+// The native client sends tos_version on the funnel events fired before
+// <success>, but drops it from the post-success completion events
+// (account_verification_complete / account_registration_complete).
+test('funnel drops tos_version on post-success completion events', () => {
+  const store = iosStore();
+  const pre  = buildFunnelBody(store, 'verify_sms', 'view', 'verify_sms_landing');
+  const post = buildFunnelBody(store, 'verify_sms', 'unknown', 'account_verification_complete');
+  assert.equal(valueOf(pre, 'tos_version'), '5');
+  assert.equal(valueOf(post, 'tos_version'), undefined);
+  // Everything else stays; only tos_version differs between the two.
+  assert.ok(keysOf(post).includes('access_session_id'));
+  assert.ok(keysOf(post).includes('trace_id_int'));
+});
