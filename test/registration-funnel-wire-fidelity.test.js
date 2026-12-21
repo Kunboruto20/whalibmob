@@ -116,3 +116,25 @@ test('funnel drops tos_version on post-success completion events', () => {
   assert.ok(keysOf(post).includes('access_session_id'));
   assert.ok(keysOf(post).includes('trace_id_int'));
 });
+
+// The enriched funnel is iOS-only. On Android both funnel logs stay the thin
+// legacy body — carrying `id`, no Signal bundle, no tos_version / trace_id_int /
+// access_funnel_type — exactly as before the iOS-capture enrichment.
+test('Android funnel keeps the thin legacy body (id, no iOS enrichment)', () => {
+  const store = createNewStore('15843009844');
+  store.device = { os: 'android', business: false, model: 'Galaxy A16', osVersion: '14' };
+
+  const cl = keysOf(buildFunnelBody(store, 'enter_number', 'exist_check', 'exist_attempt'));
+  assert.deepEqual(cl, ['cc', 'in', 'lg', 'lc', 'expid', 'fdid', 'id',
+    'current_screen', 'previous_screen', 'action_taken', 'event_name']);
+
+  const pp = keysOf(buildPrePnFunnelBody(store, 'session_start', 'registration_session_start'));
+  assert.deepEqual(pp, ['lg', 'lc', 'expid', 'fdid', 'id',
+    'current_screen', 'previous_screen', 'action_taken', 'event_name']);
+
+  // None of the iOS-only fields leak onto Android.
+  for (const k of ['authkey', 'e_ident', 'type', 'rc', 'tos_version', 'trace_id_int',
+                   'is_foldable_device', 'access_funnel_type', 't', 'access_session_id']) {
+    assert.ok(!cl.includes(k), `${k} absent on Android client_log`);
+  }
+});
