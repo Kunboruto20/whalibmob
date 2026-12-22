@@ -6992,14 +6992,8 @@ Valores disponíveis para `WA_DEVICE` quando `WA_OS=ios` (padrão):
 | `iphone_15` | iPhone 15 | 27.3 |
 | `iphone_14_pro` | iPhone 14 Pro | 27.3 |
 | `iphone_14` | iPhone 14 | 27.3 |
-| `iphone_13_pro` | iPhone 13 Pro | 27.3 |
 | `iphone_13` | iPhone 13 | 27.3 |
-| `iphone_12_pro` | iPhone 12 Pro | 27.3 |
 | `iphone_12` | iPhone 12 | 27.3 |
-| `iphone_11_pro` | iPhone 11 Pro | 27.2.1 |
-| `iphone_11` | iPhone 11 | 27.2.1 |
-| `iphone_se3` | iPhone SE (3ª geração) | 16.7.5 |
-| `iphone_xs` | iPhone Xs | 15.8.2 |
 
 Formato do User-Agent do iOS: `WhatsApp/<version> iOS/<osVersion> Device/<model>`
 
