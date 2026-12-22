@@ -2905,7 +2905,7 @@ async function handleLine(line) {
             out('  the code arrives over the push line of the platform being announced,');
             out('  and only android and ios have one (Firebase and APNs).');
             out('  either register this number on one of those profiles:');
-            out('    WA_OS=android  or  WA_OS=ios  (see /device) and re-run /reg push ' + ph);
+            out('    leave wa, start it again with WA_OS=android or WA_OS=ios, and re-run /reg push ' + ph);
             out('  or use the ordinary path:  /reg code ' + ph + '  then  /reg confirm ' + ph + ' <code>');
             break;
           }
@@ -3233,6 +3233,12 @@ options:  before or after the command; --session <dir> and --session=<dir> are t
   --business        register/connect as WhatsApp Business (same as WA_BUSINESS=1)
   --all             refresh-version: every session in the session directory
   --version <x>     refresh-version: write this version instead of looking one up
+
+device a new number registers as (set before starting wa, or in .env):
+  WA_OS             ios | android       (default: ios)
+  WA_DEVICE         a profile key       (default: iphone_18_pro_max on ios,
+                    samsung_a16_5g on android; auto picks one on android)
+                    every key: docs/internals.md, "iOS Profiles", "Android Profiles"
 
 debug:
   an interactive session asks once whether to trace the protocol.

@@ -495,6 +495,7 @@ O cliente se reconecta sozinho depois de uma queda de conexão: não crie um nov
   - [Início Rápido](#início-rápido-de-dispositivo)
   - [Perfis iOS](#perfis-ios)
   - [Perfis Android](#perfis-android)
+  - [Definindo o Dispositivo pelo Node.js](#definindo-o-dispositivo-pelo-nodejs)
   - [Campos Personalizados de Dispositivo](#campos-personalizados-de-dispositivo)
   - [Sobrescritas de Versão e Token](#sobrescritas-de-versão-e-token)
   - [Quando o servidor responde 405 na conexão](#quando-o-servidor-responde-405-na-conexão)
@@ -606,6 +607,18 @@ O nome é guardado junto com a sessão e anunciado em toda conexão a partir de
 então. O registro em si não carrega nome nenhum — o servidor o descobre quando a sessão
 se conecta — então um número registrado sem `--name` não tem nome até que um seja definido.
 Ele pode ser informado em qualquer um dos dois passos do registro, e alterado depois com `/name`.
+
+**Escolhendo o celular.** Um número novo se registra como um **iPhone 18 Pro Max**,
+a menos que você diga outra coisa. Defina `WA_OS` e `WA_DEVICE` antes de iniciar o `wa`:
+
+```sh
+export WA_OS=ios
+export WA_DEVICE=iphone_18_pro
+wa
+```
+
+`WA_DEVICE` aceita qualquer chave das tabelas [iOS](#perfis-ios) e
+[Android](#perfis-android). `unset WA_OS WA_DEVICE` volta ao padrão.
 
 **Registrar como Android** é o mesmo comando, com a plataforma indicada. Nada
 mais a preparar — veja [o que acontece por trás desse único comando](#registrando-como-android).
@@ -1828,6 +1841,18 @@ registered  session saved to /home/user/.waSession/919634847671/919634847671.jso
 now run: /connect 919634847671
 ```
 
+**Escolhendo o celular.** Um número novo se registra como um **iPhone 18 Pro Max**,
+a menos que você diga outra coisa. Defina `WA_OS` e `WA_DEVICE` antes de iniciar o `wa`:
+
+```sh
+export WA_OS=ios
+export WA_DEVICE=iphone_18_pro
+wa
+```
+
+`WA_DEVICE` aceita qualquer chave das tabelas [iOS](#perfis-ios) e
+[Android](#perfis-android). `unset WA_OS WA_DEVICE` volta ao padrão.
+
 **Registrar como Android a partir do shell** funciona da mesma forma, mas o `WA_OS` precisa
 estar definido quando o shell *inicia* — o prompt `wa>` já está dentro de um processo em
 execução, e nada digitado nele consegue mudar o ambiente com o qual aquele processo
@@ -2197,6 +2222,19 @@ async function main() {
 
 main().catch(err => { console.error(err.message || err); process.exit(1) })
 ```
+
+**O celular com que ele se registra** é um iPhone 18 Pro Max. Para outro, defina-o
+antes de `createNewStore()`:
+
+```js
+process.env.WA_OS     = 'android'              // 'ios' | 'android'
+process.env.WA_DEVICE = 'samsung_s26_ultra'
+
+const store = createNewStore(phone)
+```
+
+A sessão mantém esse celular dali em diante. Todas as chaves, e um celular por número:
+[Definindo o Dispositivo pelo Node.js](#definindo-o-dispositivo-pelo-nodejs).
 
 O nome é gravado na sessão, e não enviado ao endpoint de registro — o
 servidor o descobre na primeira conexão, e em todas as seguintes. Ele também pode
@@ -4322,7 +4360,7 @@ O arquivo que ele grava tem exatamente estas 16 chaves:
   "codePending": false,
   "name": "Boss",
   "version": "2.26.9.75",
-  "device": { "os": "ios", "platform": 1, "model": "iPhone 16 Pro Max", "…": "…" },
+  "device": { "os": "ios", "platform": 1, "model": "iPhone 18 Pro Max", "…": "…" },
   "advIdentity": "…"
 }
 ```
@@ -6902,10 +6940,26 @@ Veja a seção [Recebendo Mídia](#recebendo-mídia) para um exemplo de código 
 O whalibmob consegue emular qualquer dispositivo iOS ou Android ao se comunicar com os servidores do WhatsApp.
 O perfil de dispositivo controla o cabeçalho User-Agent, o campo `platform` do Protocolo Noise, e o token estático usado no cálculo do token de registro.
 
-A configuração é feita inteiramente por variáveis de ambiente — nenhuma mudança de código é necessária.
+A configuração é feita inteiramente por variáveis de ambiente: pelo shell, por um arquivo `.env` ou [pelo seu próprio script](#definindo-o-dispositivo-pelo-nodejs).
 Copie o `.env.example` para `.env` na raiz do seu projeto e defina as variáveis de que precisa.
 
+Sem definir nada, um número novo se registra como um **iPhone 18 Pro Max** com iOS 27.3.
+Sessões criadas antes mantêm o celular com que foram criadas.
+
+Com `WA_OS=android` e sem `WA_DEVICE`, ele se registra como o **Samsung Galaxy A16 5G**,
+e `WA_DEVICE=auto` deixa o whalibmob escolher um Android para a execução. Todas as chaves
+estão nas tabelas [iOS](#perfis-ios) e [Android](#perfis-android) abaixo. Maiúsculas,
+hífens e sublinhados não importam: `iphone_18_pro_max` e `iphone18promax` são a mesma chave.
+
 ### Início Rápido de Dispositivo
+
+Para um iPhone, defina `WA_OS=ios` e uma chave da tabela do iOS:
+
+```sh
+export WA_OS=ios
+export WA_DEVICE=iphone_18_pro_max
+wa                      # ou: node your-app.js
+```
 
 Emule um Android Pixel 8 Pro. **A sintaxe para definir uma variável muda de acordo com o
 shell**, e errar isso é o motivo mais comum de um perfil de dispositivo parecer
@@ -6954,7 +7008,7 @@ wa registration --request-code 919634847671
 A CLI lê o `.env` do **diretório atual**, e não de onde o whalibmob está
 instalado, então faça `cd` para o diretório que o contém antes de executar. Seja qual for o jeito
 que você escolher, a primeira linha da saída de `--debug` te diz se funcionou:
-`User-Agent: WhatsApp/… Android/14 Device/Google-Pixel 8 Pro`. Um `iOS/…` ali
+`User-Agent: WhatsApp/… Android/17 Device/Google-Pixel 8 Pro`. Um `iOS/…` ali
 significa que as variáveis nunca chegaram.
 
 Ou coloque as variáveis em um arquivo `.env`. Ao usar a **CLI** (comando `wa`) o arquivo é carregado automaticamente. Ao usar a **biblioteca diretamente**, carregue-o antes do `require('whalibmob')`:
@@ -6969,16 +7023,83 @@ WA_OS=android
 WA_DEVICE=pixel_8_pro
 ```
 
-Emule um dispositivo Samsung personalizado:
+Emule um Samsung que não está nas tabelas. O `WA_DEVICE=custom` é necessário: sem ele, o
+celular padrão é usado e os outros campos são ignorados.
 
 ```dotenv
 WA_OS=android
-WA_DEVICE_MODEL=SM-S938B
-WA_DEVICE_MANUFACTURER=samsung
+WA_DEVICE=custom
+WA_DEVICE_MODEL=Samsung Galaxy S25+
+WA_DEVICE_MANUFACTURER=Samsung
 WA_DEVICE_OS_VERSION=15
-WA_DEVICE_BUILD=AP3A.240905.015
-WA_DEVICE_MODEL_ID=samsung-sm-s938b
+WA_DEVICE_BUILD=AP3A.240905.015.A2
+WA_DEVICE_MODEL_ID=SM-S936B
+WA_DEVICE_RAM=11.55
 ```
+
+### Definindo o Dispositivo pelo Node.js
+
+Um script que importa o whalibmob pode escolher o celular sozinho. Defina as duas
+variáveis **antes de `createNewStore()`**, que é onde o celular é gravado na
+sessão:
+
+```js
+process.env.WA_OS     = 'ios'
+process.env.WA_DEVICE = 'iphone_18_pro_max'
+
+const { createNewStore, requestSmsCode } = require('whalibmob')
+
+async function main() {
+  const store = createNewStore('5511987654321')
+  console.log(store.device.model)            // iPhone 18 Pro Max
+  await requestSmsCode(store, 'sms')
+}
+
+main().catch(err => { console.error(err.message || err); process.exit(1) })
+```
+
+Em um módulo ES, os imports rodam primeiro, estejam na linha que estiverem. Não tem
+problema: as variáveis são lidas quando a sessão é criada, não quando o pacote é
+carregado.
+
+```js
+import { createNewStore } from 'whalibmob'
+
+process.env.WA_OS     = 'android'
+process.env.WA_DEVICE = 'samsung_s26_ultra'
+
+const store = createNewStore('5511987654321')   // Samsung Galaxy S26 Ultra
+```
+
+Vários números no mesmo script podem ter cada um o seu celular:
+
+```js
+function newStoreOn(phone, os, device) {
+  process.env.WA_OS     = os
+  process.env.WA_DEVICE = device
+  return createNewStore(phone)
+}
+
+const a = newStoreOn('5511987654321', 'ios',     'iphone_17_pro')
+const b = newStoreOn('5511987654322', 'android', 'pixel_11_pro')
+```
+
+Rodar o script com as variáveis exportadas também funciona, sem mudar o código:
+
+```sh
+export WA_OS=ios
+export WA_DEVICE=iphone_18_pro_max
+node your-app.js
+```
+
+**O celular é fixado quando a sessão é criada.** Mudar as variáveis depois não altera
+um número que já tem sessão: ele mantém o celular com que foi criado, na confirmação e
+em toda conexão seguinte. Para registrar o número como outro celular, recomece com uma
+sessão nova.
+
+**Uma chave desconhecida não dá erro.** Um `WA_DEVICE` escrito errado cai no celular
+padrão, então confira `store.device.model`, ou a linha `User-Agent` na saída de
+`--debug`, na primeira vez.
 
 ### Perfis iOS
 
@@ -7003,7 +7124,7 @@ Valores disponíveis para `WA_DEVICE` quando `WA_OS=ios` (padrão):
 | `iphone_13` | iPhone 13 | 27.3 |
 | `iphone_12` | iPhone 12 | 27.3 |
 
-Formato do User-Agent do iOS: `WhatsApp/<version> iOS/<osVersion> Device/<model>`
+Formato do User-Agent do iOS: `WhatsApp/<version> iOS/<osVersion> Device/<model>`, com os espaços do modelo como sublinhados (`iPhone_18_Pro_Max`)
 
 ### Perfis Android
 
@@ -7049,16 +7170,20 @@ A versão do Android é buscada automaticamente na Google Play Store no primeiro
 
 ### Campos Personalizados de Dispositivo
 
-Estas variáveis sobrescrevem campos individuais por cima do perfil selecionado:
+Estas variáveis descrevem um celular que não tem perfil. Elas valem quando o `WA_DEVICE`
+tem algo que não é uma chave acima, como `WA_DEVICE=custom`; um campo deixado de fora vem
+do celular padrão daquele `WA_OS`. Com um perfil Android nomeado, só `WA_DEVICE_RAM` e
+`WA_DEVICE_FIRST_API_LEVEL` são lidos:
 
 | Variável | Descrição |
 |---|---|
-| `WA_DEVICE_MODEL` | String do modelo do dispositivo (ex.: `SM-S938B`) |
-| `WA_DEVICE_MANUFACTURER` | Nome do fabricante (ex.: `samsung`) |
+| `WA_DEVICE_MODEL` | Nome do dispositivo (ex.: `Samsung Galaxy S25+`) |
+| `WA_DEVICE_MANUFACTURER` | Nome do fabricante (ex.: `Samsung`) |
 | `WA_DEVICE_OS_VERSION` | String da versão do SO (ex.: `15`) |
-| `WA_DEVICE_BUILD` | Fingerprint da build (ex.: `AP3A.240905.015`) |
-| `WA_DEVICE_MODEL_ID` | Slug do ID do modelo (ex.: `samsung-sm-s938b`) |
+| `WA_DEVICE_BUILD` | Número da build (ex.: `AP3A.240905.015.A2`) |
+| `WA_DEVICE_MODEL_ID` | Identificador do modelo (ex.: `SM-S936B`, ou `iPhone19,7` no iOS) |
 | `WA_DEVICE_RAM` | RAM utilizável em GiB, como o Android reporta (ex.: `7.53`). Cada perfil nomeado carrega a sua; defina isto só para uma variante de memória diferente do mesmo modelo. |
+| `WA_DEVICE_FIRST_API_LEVEL` | Só Android: o SDK com que o celular saiu de fábrica (ex.: `35`). Derivado da versão do SO quando não definido. |
 | `WA_DEVICE_BOARD` | Só Android: o nome da placa, como o celular o informa em `Build.BOARD`, anunciado no user agent. Sem valor por padrão, e então deixado de fora, como o app faz quando a placa está vazia. Defina-o só com a placa real do modelo que você anuncia. |
 
 ### Declarando o seu SIM

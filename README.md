@@ -11,11 +11,13 @@ code, and bring the account into being. Both transports, one API.
 ---
 
 **✅ Stable release — v5.41.29.** By default, whalibmob registers with an **iPhone profile**
-(iPhone 16 Pro Max, iOS) — the iOS `/exist`, `/code` and `/register` requests match a real
+(iPhone 18 Pro Max, iOS) — the iOS `/exist`, `/code` and `/register` requests match a real
 device byte-for-byte.
 
 **Use the iPhone profile:** leave `WA_OS` unset (iOS is the default), or set `WA_OS=ios`
-explicitly. For a specific model use `WA_DEVICE` (e.g. `WA_DEVICE=iphone16pro`).
+explicitly. For a specific model use `WA_DEVICE` (e.g. `WA_DEVICE=iphone_18_pro`), from the
+shell, a `.env` file or your own script:
+[how to choose the phone](https://github.com/Kunboruto20/whalibmob/blob/main/docs/internals.md#device-quick-start).
 
 ---
 
@@ -392,7 +394,7 @@ Where a session is kept, saving and restoring it, database backends, and the Sig
 
 - [Transport](https://github.com/Kunboruto20/whalibmob/blob/main/docs/internals.md#transport)
 - [Media Encryption](https://github.com/Kunboruto20/whalibmob/blob/main/docs/internals.md#media-encryption)
-- [Device Emulation](https://github.com/Kunboruto20/whalibmob/blob/main/docs/internals.md#device-emulation)
+- [Device Emulation](https://github.com/Kunboruto20/whalibmob/blob/main/docs/internals.md#device-emulation) · [Setting the Device from Node.js](https://github.com/Kunboruto20/whalibmob/blob/main/docs/internals.md#setting-the-device-from-nodejs)
 
 
 ---

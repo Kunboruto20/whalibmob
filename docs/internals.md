@@ -69,8 +69,11 @@ See the [Receiving Media](messaging.md#receiving-media) section for a complete w
 whalibmob can emulate any iOS or Android device when communicating with WhatsApp servers.
 The device profile controls the User-Agent header, the Noise Protocol `platform` field, and the static token used in registration token computation.
 
-Configuration is done entirely through environment variables — no code changes required.
+Configuration is done entirely through environment variables: from the shell, from a `.env` file, or [from your own script](#setting-the-device-from-nodejs).
 Copy `.env.example` to `.env` in your project root and set the variables you need.
+
+With nothing set, a new number registers as an **iPhone 18 Pro Max** on iOS 27.3.
+Sessions created earlier keep the phone they were created with.
 
 When `WA_OS=android` and no `WA_DEVICE` is set, whalibmob registers as the
 **Samsung Galaxy A16 5G** — the best-selling Android handset worldwide and the
@@ -78,9 +81,19 @@ phone most WhatsApp registrations actually run on — so the default blends into
 real traffic rather than announcing a flagship. The former default, the S25
 Ultra, and every other profile stay available by key, and `WA_DEVICE=auto` lets
 whalibmob pick a handset for the run from a curated pool of common mid-range
-phones and strong flagships. The full list of keys is in `.env.example`.
+phones and strong flagships. Every key is in the [iOS](#ios-profiles) and
+[Android](#android-profiles) tables below. Capitals, dashes and underscores do not
+matter: `iphone_18_pro_max` and `iphone18promax` are the same key.
 
 ### Device Quick Start
+
+For an iPhone, set `WA_OS=ios` and a key from the iOS table:
+
+```sh
+export WA_OS=ios
+export WA_DEVICE=iphone_18_pro_max
+wa                      # or: node your-app.js
+```
 
 Emulate an Android Pixel 8 Pro. **The syntax for setting a variable differs per
 shell**, and getting it wrong is the most common reason a device profile appears
@@ -129,7 +142,7 @@ wa registration --request-code 919634847671
 The CLI reads `.env` from the **current directory**, not from where whalibmob is
 installed, so `cd` to the directory holding it before running. Whichever way you
 choose, the first line of `--debug` output tells you whether it took:
-`User-Agent: WhatsApp/… Android/14 Device/Google-Pixel 8 Pro`. An `iOS/…` there
+`User-Agent: WhatsApp/… Android/17 Device/Google-Pixel 8 Pro`. An `iOS/…` there
 means the variables never arrived.
 
 Or put the variables in a `.env` file. When using the **CLI** (`wa` command) the file is loaded automatically. When using the **library directly**, load it before `require('whalibmob')`:
@@ -144,16 +157,83 @@ WA_OS=android
 WA_DEVICE=pixel_8_pro
 ```
 
-Emulate a custom Samsung device:
+Emulate a Samsung that is not in the tables. `WA_DEVICE=custom` is needed: without
+it the default phone is used and the other fields are ignored.
 
 ```dotenv
 WA_OS=android
-WA_DEVICE_MODEL=SM-S938B
-WA_DEVICE_MANUFACTURER=samsung
+WA_DEVICE=custom
+WA_DEVICE_MODEL=Samsung Galaxy S25+
+WA_DEVICE_MANUFACTURER=Samsung
 WA_DEVICE_OS_VERSION=15
-WA_DEVICE_BUILD=AP3A.240905.015
-WA_DEVICE_MODEL_ID=samsung-sm-s938b
+WA_DEVICE_BUILD=AP3A.240905.015.A2
+WA_DEVICE_MODEL_ID=SM-S936B
+WA_DEVICE_RAM=11.55
 ```
+
+### Setting the Device from Node.js
+
+A script that imports whalibmob can choose the phone itself. Set the two
+variables **before `createNewStore()`**, which is where the phone is written into
+the session:
+
+```js
+process.env.WA_OS     = 'ios'
+process.env.WA_DEVICE = 'iphone_18_pro_max'
+
+const { createNewStore, requestSmsCode } = require('whalibmob')
+
+async function main() {
+  const store = createNewStore('919634847671')
+  console.log(store.device.model)            // iPhone 18 Pro Max
+  await requestSmsCode(store, 'sms')
+}
+
+main().catch(err => { console.error(err.message || err); process.exit(1) })
+```
+
+In an ES module, imports run first whatever line they are on. That is fine: the
+variables are read when the session is created, not when the package loads.
+
+```js
+import { createNewStore } from 'whalibmob'
+
+process.env.WA_OS     = 'android'
+process.env.WA_DEVICE = 'samsung_s26_ultra'
+
+const store = createNewStore('919634847671')   // Samsung Galaxy S26 Ultra
+```
+
+Several numbers in one script can each have a phone of their own:
+
+```js
+function newStoreOn(phone, os, device) {
+  process.env.WA_OS     = os
+  process.env.WA_DEVICE = device
+  return createNewStore(phone)
+}
+
+const a = newStoreOn('919634847671', 'ios',     'iphone_17_pro')
+const b = newStoreOn('919634847672', 'android', 'pixel_11_pro')
+```
+
+Running the script with the variables exported works too, and needs no change in
+the code:
+
+```sh
+export WA_OS=ios
+export WA_DEVICE=iphone_18_pro_max
+node your-app.js
+```
+
+**The phone is fixed when the session is created.** Changing the variables later
+does nothing to a number that already has a session: it keeps the phone it was
+created with through the confirmation and every later connect. To register the
+number as another phone, start it over with a new session.
+
+**An unknown key is not an error.** A misspelt `WA_DEVICE` falls back to the
+default phone, so check `store.device.model`, or the `User-Agent` line in the
+`--debug` output, the first time.
 
 ### iOS Profiles
 
@@ -178,7 +258,7 @@ Available values for `WA_DEVICE` when `WA_OS=ios` (default):
 | `iphone_13` | iPhone 13 | 27.3 |
 | `iphone_12` | iPhone 12 | 27.3 |
 
-iOS User-Agent format: `WhatsApp/<version> iOS/<osVersion> Device/<model>`
+iOS User-Agent format: `WhatsApp/<version> iOS/<osVersion> Device/<model>`, with the spaces of the model as underscores (`iPhone_18_Pro_Max`)
 
 ### Android Profiles
 
@@ -224,16 +304,20 @@ The Android version is fetched automatically from the Google Play Store on first
 
 ### Custom Device Fields
 
-These variables override individual fields on top of the selected profile:
+These variables describe a phone that has no profile. They apply when `WA_DEVICE`
+is set to something that is not a key above, such as `WA_DEVICE=custom`; a field
+left out comes from the default phone of that `WA_OS`. With a named Android profile
+only `WA_DEVICE_RAM` and `WA_DEVICE_FIRST_API_LEVEL` are read:
 
 | Variable | Description |
 |---|---|
-| `WA_DEVICE_MODEL` | Device model string (e.g. `SM-S938B`) |
-| `WA_DEVICE_MANUFACTURER` | Manufacturer name (e.g. `samsung`) |
+| `WA_DEVICE_MODEL` | Device name (e.g. `Samsung Galaxy S25+`) |
+| `WA_DEVICE_MANUFACTURER` | Manufacturer name (e.g. `Samsung`) |
 | `WA_DEVICE_OS_VERSION` | OS version string (e.g. `15`) |
-| `WA_DEVICE_BUILD` | Build fingerprint (e.g. `AP3A.240905.015`) |
-| `WA_DEVICE_MODEL_ID` | Model ID slug (e.g. `samsung-sm-s938b`) |
+| `WA_DEVICE_BUILD` | Build number (e.g. `AP3A.240905.015.A2`) |
+| `WA_DEVICE_MODEL_ID` | Model identifier (e.g. `SM-S936B`, or `iPhone19,7` on iOS) |
 | `WA_DEVICE_RAM` | Usable RAM in GiB, as Android reports it (e.g. `7.53`). Each named profile carries its own; set this only for a different memory variant of the same model. |
+| `WA_DEVICE_FIRST_API_LEVEL` | Android only: the SDK the phone shipped with (e.g. `35`). Derived from the OS version when unset. |
 | `WA_DEVICE_BOARD` | Android only: the board name, as the phone reports it in `Build.BOARD`, announced in the user agent. Unset by default, and then left out, as the app does when the board is empty. Set it only to the real board of the model you announce. |
 
 ### Declaring your SIM

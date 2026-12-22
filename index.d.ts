@@ -2442,7 +2442,11 @@ export declare class MemoryBackend implements StorageBackend {
 // Device
 // ────────────────────────────────────────────────────────────────────────────
 
-/** Reads `WA_OS`, `WA_DEVICE` and the `WA_DEVICE_*` overrides from `process.env`. */
+/**
+ * The device a new session registers as, from `WA_OS`, `WA_DEVICE` and the
+ * `WA_DEVICE_*` fields in `process.env`. Read on every call, so setting them
+ * before `createNewStore()` is enough. With none set: iPhone 18 Pro Max.
+ */
 export declare function getDeviceConfig(): DeviceConfig;
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -2622,10 +2626,10 @@ export declare const MediaService: {
     url: string,
     mediaKey: Buffer,
     keyName: string,
-    opts?: { web?: boolean; fileEncSha256?: Buffer }
+    opts?: { web?: boolean; fileEncSha256?: Buffer; device?: DeviceConfig }
   ): Promise<Buffer>;
   /** Plain GET, no decryption — profile pictures are served in the clear. */
-  httpGetBuffer(url: string, opts?: { web?: boolean }): Promise<Buffer>;
+  httpGetBuffer(url: string, opts?: { web?: boolean; device?: DeviceConfig }): Promise<Buffer>;
   /** HKDF-SHA256 over the media key: 112 bytes of IV, cipher key and MAC key. */
   deriveMediaKeyData(mediaKey: Buffer, keyName: string): Buffer;
   /** `'image'` → `'WhatsApp Image Keys'`. `null` for a type it does not know. */

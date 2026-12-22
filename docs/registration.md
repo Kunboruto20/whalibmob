@@ -128,6 +128,19 @@ async function main() {
 main().catch(err => { console.error(err.message || err); process.exit(1) })
 ```
 
+**The phone it registers as** is an iPhone 18 Pro Max. For another one, set it
+before `createNewStore()`:
+
+```js
+process.env.WA_OS     = 'android'              // 'ios' | 'android'
+process.env.WA_DEVICE = 'samsung_s26_ultra'
+
+const store = createNewStore(phone)
+```
+
+The session keeps that phone from then on. Every key, and one phone per number:
+[Setting the Device from Node.js](internals.md#setting-the-device-from-nodejs).
+
 The name is written to the session, not sent to the registration endpoint — the
 server learns it from the first connection, and from every one after. It can
 also be passed as an option at either step, which is the way to name a session

@@ -1019,6 +1019,19 @@ registered  session saved to /home/user/.waSession/919634847671/919634847671.jso
 now run: /connect 919634847671
 ```
 
+**Choosing the phone.** A new number registers as an **iPhone 18 Pro Max**
+unless you say otherwise. Set `WA_OS` and `WA_DEVICE` before starting `wa`:
+
+```sh
+export WA_OS=ios
+export WA_DEVICE=iphone_18_pro
+wa
+```
+
+`WA_DEVICE` takes any key from the [iOS](internals.md#ios-profiles) and
+[Android](internals.md#android-profiles) tables. `unset WA_OS WA_DEVICE` goes back
+to the default.
+
 **Registering as Android from the shell** works the same way, but `WA_OS` has to
 be set when the shell *starts* — the `wa>` prompt is already inside a running
 process, and nothing typed at it can change the environment that process was

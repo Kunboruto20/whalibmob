@@ -109,6 +109,19 @@ on. Registration itself carries no name — the server learns it when the sessio
 connects — so a number registered without `--name` has none until one is set.
 It can be given at either registration step, and changed later with `/name`.
 
+**Choosing the phone.** A new number registers as an **iPhone 18 Pro Max**
+unless you say otherwise. Set `WA_OS` and `WA_DEVICE` before starting `wa`:
+
+```sh
+export WA_OS=ios
+export WA_DEVICE=iphone_18_pro
+wa
+```
+
+`WA_DEVICE` takes any key from the [iOS](internals.md#ios-profiles) and
+[Android](internals.md#android-profiles) tables. `unset WA_OS WA_DEVICE` goes back
+to the default.
+
 **Registering as Android** is the same command with the platform named. Nothing
 else to prepare — see [what it does behind that one command](registration.md#registering-as-android).
 
