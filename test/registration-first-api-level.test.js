@@ -95,3 +95,20 @@ test('first_api_level stays off the /register device fields', () => {
   const reg   = asObject(getRegisterDeviceParameters(store, META, { os: 'android', osVersion: '14', ram: '11.55' }));
   assert.ok(!('first_api_level' in reg), 'first_api_level must not appear on /register');
 });
+
+test('an unknown WA_DEVICE keeps the shipped SDK of the default handset', () => {
+  const keys = ['WA_OS', 'WA_DEVICE', 'WA_DEVICE_OS_VERSION', 'WA_DEVICE_FIRST_API_LEVEL'];
+  const saved = keys.map(k => process.env[k]);
+  try {
+    for (const k of keys) delete process.env[k];
+    process.env.WA_OS = 'android';
+    process.env.WA_DEVICE = 'no-such-handset';
+    assert.equal(codeFields(getDeviceConfig()).first_api_level, '34');
+
+    // An OS version of the caller's own is still what it is derived from.
+    process.env.WA_DEVICE_OS_VERSION = '13';
+    assert.equal(codeFields(getDeviceConfig()).first_api_level, '33');
+  } finally {
+    keys.forEach((k, i) => { if (saved[i] === undefined) delete process.env[k]; else process.env[k] = saved[i]; });
+  }
+});
