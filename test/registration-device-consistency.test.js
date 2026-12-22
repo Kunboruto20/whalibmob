@@ -63,7 +63,7 @@ test('the /exist device and the /code device are the same object of truth', () =
     assert.equal(existDevice.os, codeDevice.os);
     assert.equal(ua(existDevice), ua(codeDevice),
       'the two requests put the same User-Agent on the wire');
-    assert.match(ua(codeDevice), /Android\/14 Device\/Samsung-SM-A166B/);
+    assert.match(ua(codeDevice), /Android\/17 Device\/Samsung-SM-A166B/);
     assert.doesNotMatch(ua(codeDevice), /iPhone/);
   });
 });

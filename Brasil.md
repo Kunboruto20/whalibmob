@@ -6986,16 +6986,16 @@ Valores disponíveis para `WA_DEVICE` quando `WA_OS=ios` (padrão):
 
 | Chave do perfil | Dispositivo | Versão do iOS |
 |---|---|---|
-| `iphone_16_pro_max` | iPhone 16 Pro Max | 27.2.1 |
-| `iphone_16_pro` | iPhone 16 Pro | 27.2.1 |
-| `iphone_15_pro` | iPhone 15 Pro | 27.2.1 |
-| `iphone_15` | iPhone 15 | 27.2.1 |
-| `iphone_14_pro` | iPhone 14 Pro | 27.2.1 |
-| `iphone_14` | iPhone 14 | 27.2.1 |
-| `iphone_13_pro` | iPhone 13 Pro | 27.2.1 |
-| `iphone_13` | iPhone 13 | 27.2.1 |
-| `iphone_12_pro` | iPhone 12 Pro | 27.2.1 |
-| `iphone_12` | iPhone 12 | 27.2.1 |
+| `iphone_16_pro_max` | iPhone 16 Pro Max | 27.3 |
+| `iphone_16_pro` | iPhone 16 Pro | 27.3 |
+| `iphone_15_pro` | iPhone 15 Pro | 27.3 |
+| `iphone_15` | iPhone 15 | 27.3 |
+| `iphone_14_pro` | iPhone 14 Pro | 27.3 |
+| `iphone_14` | iPhone 14 | 27.3 |
+| `iphone_13_pro` | iPhone 13 Pro | 27.3 |
+| `iphone_13` | iPhone 13 | 27.3 |
+| `iphone_12_pro` | iPhone 12 Pro | 27.3 |
+| `iphone_12` | iPhone 12 | 27.3 |
 | `iphone_11_pro` | iPhone 11 Pro | 27.2.1 |
 | `iphone_11` | iPhone 11 | 27.2.1 |
 | `iphone_se3` | iPhone SE (3ª geração) | 16.7.5 |
@@ -7013,18 +7013,18 @@ Valores disponíveis para `WA_DEVICE` quando `WA_OS=android`:
 | `pixel_8` | Pixel 8 | 17 |
 | `pixel_7` | Pixel 7 | 17 |
 | `pixel_7a` | Pixel 7a | 17 |
-| `samsung_s25_ultra` | Samsung Galaxy S25 Ultra | 15 |
-| `samsung_s25` | Samsung Galaxy S25 | 15 |
-| `samsung_s24` | Samsung Galaxy S24 | 14 |
-| `samsung_s23_ultra` | Samsung Galaxy S23 Ultra | 14 |
-| `samsung_s23` | Samsung Galaxy S23 | 14 |
-| `samsung_a55` | Samsung Galaxy A55 | 14 |
-| `oneplus_12` | OnePlus 12 | 14 |
-| `oneplus_11` | OnePlus 11 | 13 |
-| `xiaomi_14` | Xiaomi 14 | 14 |
-| `xiaomi_13` | Xiaomi 13 | 13 |
-| `oppo_find_x7` | OPPO Find X7 | 14 |
-| `realme_gt5` | realme GT 5 Pro | 14 |
+| `samsung_s25_ultra` | Samsung Galaxy S25 Ultra | 17 |
+| `samsung_s25` | Samsung Galaxy S25 | 17 |
+| `samsung_s24` | Samsung Galaxy S24 | 17 |
+| `samsung_s23_ultra` | Samsung Galaxy S23 Ultra | 17 |
+| `samsung_s23` | Samsung Galaxy S23 | 17 |
+| `samsung_a55` | Samsung Galaxy A55 | 17 |
+| `oneplus_12` | OnePlus 12 | 17 |
+| `oneplus_11` | OnePlus 11 | 16 |
+| `xiaomi_14` | Xiaomi 14 | 16 |
+| `xiaomi_13` | Xiaomi 13 | 16 |
+| `oppo_find_x7` | OPPO Find X7 | 16 |
+| `realme_gt5` | realme GT 5 Pro | 16 |
 
 Formato do User-Agent do Android: `WhatsApp/<version> A`
 

@@ -2817,7 +2817,9 @@ async function handleLine(line) {
           } else if (!store.codePending && !store.registered) {
             // Only check /exist when keys were never used to request a code.
             out('checking device keys...');
-            const waVersion = await fetchWaVersion(getDeviceConfig());
+            // The stored handset, not the environment's: /exist must announce the same
+            // platform and version as the /code request that follows it.
+            const waVersion = await fetchWaVersion(store.device || getDeviceConfig());
             const fresh = await assertRegistrationKeys(store, waVersion);
             if (!fresh) {
               out('  device keys already registered — generating new keys...');
@@ -3580,7 +3582,9 @@ async function main() {
         // keys are already taken (e.g. leftover from a previous failed attempt).
         // FIX: only 1 /exist call now (was 2), and skipped entirely when codePending.
         out('checking device keys...');
-        const waVersion = await fetchWaVersion(getDeviceConfig());
+        // The stored handset, not the environment's: /exist must announce the same
+        // platform and version as the /code request that follows it.
+        const waVersion = await fetchWaVersion(store.device || getDeviceConfig());
         const fresh = await assertRegistrationKeys(store, waVersion);
         if (!fresh) {
           out('  device keys already registered — generating new keys...');

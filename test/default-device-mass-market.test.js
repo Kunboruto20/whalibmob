@@ -29,7 +29,7 @@ test('the new default Android handset is the Galaxy A16 5G', () => {
     assert.equal(d.model, 'Samsung Galaxy A16 5G');
     assert.equal(d.modelId, 'SM-A166B');
     assert.equal(d.manufacturer, 'Samsung');
-    assert.equal(d.osVersion, '14');
+    assert.equal(d.osVersion, '17');
     assert.equal(d.firstApiLevel, 34);
   });
 });

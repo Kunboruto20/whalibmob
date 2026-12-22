@@ -46,9 +46,9 @@ test('every Android profile pins a plausible first_api_level', () => {
 });
 
 test('first_api_level reflects the shipped SDK, not the current OS', () => {
-  // The S23 Ultra ships on Android 13 (API 33) yet the profile now runs 14.
+  // The S23 Ultra ships on Android 13 (API 33) yet the profile now runs 17.
   const s23u = ANDROID_DEVICE_PROFILES['samsung-s23-ultra'];
-  assert.equal(s23u.osVersion, '14');
+  assert.equal(s23u.osVersion, '17');
   assert.equal(String(s23u.firstApiLevel), '33');
   assert.equal(codeFields(s23u).first_api_level, '33');
 
