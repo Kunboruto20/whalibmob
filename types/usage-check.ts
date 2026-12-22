@@ -532,3 +532,11 @@ void interactiveAll;
 const parsedCommand = wa.Cli.InteractiveCommands.parseInteractiveCommand('/list', 'Pick | a=A');
 const parsedMethod: string = parsedCommand.method;
 void parsedMethod;
+
+// The phone a new session registers as: a key, or one written out in full.
+wa.createNewStore('15550000999', { device: 'iphone_18_pro' });
+wa.initAuthCreds('15550000999', { name: 'Bot', device: 'samsung_s26_ultra' });
+wa.createNewStore('15550000999', { device: { os: 'ios', model: 'iPhone 18 Pro', modelId: 'iPhone19,2',
+  osVersion: '27.3', osBuildNumber: '24C69' } });
+// @ts-expect-error an Android without its memory is refused at run time too
+wa.createNewStore('15550000999', { device: { os: 'android', model: 'X', manufacturer: 'X', modelId: 'X', osVersion: '17', osBuildNumber: 'X' } });

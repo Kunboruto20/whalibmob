@@ -69,7 +69,7 @@ See the [Receiving Media](messaging.md#receiving-media) section for a complete w
 whalibmob can emulate any iOS or Android device when communicating with WhatsApp servers.
 The device profile controls the User-Agent header, the Noise Protocol `platform` field, and the static token used in registration token computation.
 
-Configuration is done entirely through environment variables: from the shell, from a `.env` file, or [from your own script](#setting-the-device-from-nodejs).
+Choose it with environment variables, from the shell or a `.env` file, or [in your own script](#setting-the-device-from-nodejs) with the `device` option of `createNewStore()`.
 Copy `.env.example` to `.env` in your project root and set the variables you need.
 
 With nothing set, a new number registers as an **iPhone 18 Pro Max** on iOS 27.3.
@@ -173,52 +173,73 @@ WA_DEVICE_RAM=11.55
 
 ### Setting the Device from Node.js
 
-A script that imports whalibmob can choose the phone itself. Set the two
-variables **before `createNewStore()`**, which is where the phone is written into
-the session:
+A script that imports whalibmob names the phone when it creates the session, with
+the `device` option:
 
 ```js
-process.env.WA_OS     = 'ios'
-process.env.WA_DEVICE = 'iphone_18_pro_max'
-
 const { createNewStore, requestSmsCode } = require('whalibmob')
 
 async function main() {
-  const store = createNewStore('919634847671')
-  console.log(store.device.model)            // iPhone 18 Pro Max
+  const store = createNewStore('919634847671', { device: 'iphone_18_pro' })
+  console.log(store.device.model)            // iPhone 18 Pro
   await requestSmsCode(store, 'sms')
 }
 
 main().catch(err => { console.error(err.message || err); process.exit(1) })
 ```
 
-In an ES module, imports run first whatever line they are on. That is fine: the
-variables are read when the session is created, not when the package loads.
+`device` takes any key from the [iOS](#ios-profiles) and [Android](#android-profiles)
+tables below; the key says which platform it is, so `WA_OS` is not needed. `'auto'`
+picks an Android from the pool. Several numbers in one script can each have a phone
+of their own:
 
 ```js
 import { createNewStore } from 'whalibmob'
 
-process.env.WA_OS     = 'android'
-process.env.WA_DEVICE = 'samsung_s26_ultra'
-
-const store = createNewStore('919634847671')   // Samsung Galaxy S26 Ultra
+const a = createNewStore('919634847671', { device: 'iphone_17_pro' })
+const b = createNewStore('919634847672', { device: 'samsung_s26_ultra' })
 ```
 
-Several numbers in one script can each have a phone of their own:
+A key that does not exist **throws**, and the error lists the ones that do. The
+option wins over `WA_OS`, `WA_DEVICE` and the other `WA_DEVICE_*` variables. Without
+it those variables decide, and with nothing set it is the iPhone 18 Pro Max.
+`initAuthCreds()` takes the same option.
+
+**A phone that is not in the tables** is written out in full. A missing field throws
+too, rather than being borrowed from another phone:
 
 ```js
-function newStoreOn(phone, os, device) {
-  process.env.WA_OS     = os
-  process.env.WA_DEVICE = device
-  return createNewStore(phone)
-}
+const { createNewStore } = require('whalibmob')
 
-const a = newStoreOn('919634847671', 'ios',     'iphone_17_pro')
-const b = newStoreOn('919634847672', 'android', 'pixel_11_pro')
+const store = createNewStore('919634847671', {
+  device: {
+    os:            'android',
+    model:         'Samsung Galaxy S25+',
+    manufacturer:  'Samsung',
+    modelId:       'SM-S936B',
+    osVersion:     '15',
+    osBuildNumber: 'AP3A.240905.015.A2',
+    ram:           '11.55',            // usable GiB, as Android reports it
+    firstApiLevel: 35                  // optional: derived from osVersion
+  }
+})
 ```
 
-Running the script with the variables exported works too, and needs no change in
-the code:
+An iPhone needs `os`, `model`, `modelId`, `osVersion` and `osBuildNumber`. Add
+`business: true` to register as WhatsApp Business; left out, `WA_BUSINESS` decides.
+
+**With environment variables instead**, from the script itself, set them before
+`createNewStore()`, which is what reads them:
+
+```js
+process.env.WA_OS     = 'android'
+process.env.WA_DEVICE = 'pixel_11_pro'
+
+const { createNewStore } = require('whalibmob')
+const store = createNewStore('919634847671')   // Pixel 11 Pro
+```
+
+or from the shell, with no change in the code:
 
 ```sh
 export WA_OS=ios
@@ -226,14 +247,14 @@ export WA_DEVICE=iphone_18_pro_max
 node your-app.js
 ```
 
-**The phone is fixed when the session is created.** Changing the variables later
-does nothing to a number that already has a session: it keeps the phone it was
-created with through the confirmation and every later connect. To register the
-number as another phone, start it over with a new session.
+Unlike the option, a misspelt `WA_DEVICE` is not an error: it falls back to the
+default phone. Check `store.device.model`, or the `User-Agent` line in the `--debug`
+output, the first time.
 
-**An unknown key is not an error.** A misspelt `WA_DEVICE` falls back to the
-default phone, so check `store.device.model`, or the `User-Agent` line in the
-`--debug` output, the first time.
+**The phone is fixed when the session is created.** Neither the option nor the
+variables change a number that already has a session: `loadStore()` brings back the
+phone it was created with, for the confirmation and every later connect. To register
+the number as another phone, start it over with a new session.
 
 ### iOS Profiles
 
@@ -298,9 +319,9 @@ Available values for `WA_DEVICE` when `WA_OS=android`:
 | `oppo_find_x7` | OPPO Find X7 | 16 |
 | `realme_gt5` | realme GT 5 Pro | 16 |
 
-Android User-Agent format: `WhatsApp/<version> A`
+Android User-Agent format: `WhatsApp/<version> Android/<osVersion> Device/<manufacturer>-<modelId>`
 
-The Android version is fetched automatically from the Google Play Store on first use and cached in memory. If the fetch fails, `ANDROID_VERSION_FALLBACK` is used.
+The WhatsApp version for Android comes from the APK the token material was read from. Without that material it is looked up on the Google Play Store and cached in memory, and if the lookup fails `ANDROID_VERSION_FALLBACK` is used.
 
 ### Custom Device Fields
 

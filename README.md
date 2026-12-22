@@ -15,8 +15,8 @@ code, and bring the account into being. Both transports, one API.
 device byte-for-byte.
 
 **Use the iPhone profile:** leave `WA_OS` unset (iOS is the default), or set `WA_OS=ios`
-explicitly. For a specific model use `WA_DEVICE` (e.g. `WA_DEVICE=iphone_18_pro`), from the
-shell, a `.env` file or your own script:
+explicitly. For a specific model use `WA_DEVICE` (e.g. `WA_DEVICE=iphone_18_pro`), or in your
+own script `createNewStore(phone, { device: 'iphone_18_pro' })`:
 [how to choose the phone](https://github.com/Kunboruto20/whalibmob/blob/main/docs/internals.md#device-quick-start).
 
 ---

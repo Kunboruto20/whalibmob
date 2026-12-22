@@ -185,6 +185,6 @@ main().catch((err) => { console.error(err.message || err); process.exit(1); });
   `WA_BUSINESS`, `WA_FRIDA_HOST`, `WA_FRIDA_PORT`, `WA_SESSION_DIR`,
   `WA_REG_PACING`, `WA_FUNNEL_LOG`, `WA_VERSION` and others; see `.env.example`.
 - A new number registers as an iPhone 18 Pro Max unless `WA_OS` / `WA_DEVICE` say
-  otherwise. From Node.js set `process.env.WA_OS` and `process.env.WA_DEVICE`
-  before `createNewStore()`; for the CLI set them before starting `wa`. A session
+  otherwise. From Node.js pass `createNewStore(phone, { device: 'iphone_18_pro' })`;
+  for the CLI set the variables before starting `wa`. A session
   keeps the phone it was created with. Keys: `docs/internals.md`.

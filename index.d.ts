@@ -69,6 +69,28 @@ export interface DeviceConfig {
   [key: string]: any;
 }
 
+/** A phone written out in full, for the `device` option of `createNewStore()`. */
+export type DeviceProfile = {
+  model: string;
+  /** `iPhone19,2` on iOS, `SM-S936B` on Android. */
+  modelId: string;
+  osVersion: string;
+  osBuildNumber: string;
+  /** Defaults to `WA_BUSINESS`. */
+  business?: boolean;
+  [key: string]: any;
+} & (
+  | { os: 'ios'; manufacturer?: string }
+  | {
+      os: 'android';
+      manufacturer: string;
+      /** Usable memory in GiB, as Android reports it: `'11.36'`. */
+      ram: string | number;
+      /** The SDK the phone shipped with. Derived from `osVersion` when left out. */
+      firstApiLevel?: number | string;
+    }
+);
+
 /**
  * A registered (SMS / mobile) session, **in memory** — what `createNewStore`,
  * `initAuthCreds`, `loadStore` and `storeFromJson` hand back.
@@ -2192,9 +2214,15 @@ export declare function createNewStore(phoneNumber: string, opts?: {
   simMcc?: string;
   /** The matching MNC. Width matters: `10` and `010` are different networks. */
   simMnc?: string;
+  /**
+   * The phone to register as: a profile key such as `'iphone_18_pro'`, `'auto'`
+   * for an Android picked from a pool, or a complete profile. Without it `WA_OS`
+   * and `WA_DEVICE` decide. Throws on an unknown key or an incomplete profile.
+   */
+  device?: string | DeviceProfile;
 }): WhalibmobStore;
 /** What the CLI uses for every new SMS session; prefer it over `createNewStore`. */
-export declare function initAuthCreds(phoneNumber: string, opts?: { name?: string }): WhalibmobStore;
+export declare function initAuthCreds(phoneNumber: string, opts?: { name?: string; device?: string | DeviceProfile }): WhalibmobStore;
 export declare function saveStore(store: WhalibmobStore, filePath: string): void;
 export declare function loadStore(filePath: string): WhalibmobStore | null;
 export declare function storeToJson(store: WhalibmobStore): string;

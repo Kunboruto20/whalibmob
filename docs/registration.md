@@ -128,17 +128,15 @@ async function main() {
 main().catch(err => { console.error(err.message || err); process.exit(1) })
 ```
 
-**The phone it registers as** is an iPhone 18 Pro Max. For another one, set it
-before `createNewStore()`:
+**The phone it registers as** is an iPhone 18 Pro Max. For another one, use the
+`device` option:
 
 ```js
-process.env.WA_OS     = 'android'              // 'ios' | 'android'
-process.env.WA_DEVICE = 'samsung_s26_ultra'
-
-const store = createNewStore(phone)
+const store = createNewStore(phone, { device: 'samsung_s26_ultra' })
 ```
 
-The session keeps that phone from then on. Every key, and one phone per number:
+The session keeps that phone from then on, and a key that does not exist throws.
+Every key, one phone per number, and environment variables instead:
 [Setting the Device from Node.js](internals.md#setting-the-device-from-nodejs).
 
 The name is written to the session, not sent to the registration endpoint — the

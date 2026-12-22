@@ -123,20 +123,20 @@ test('the Node.js snippets of the docs pick the phones they say', () => {
     for (const file of ['docs/internals.md', 'Brasil.md']) {
       const text    = fs.readFileSync(path.join(ROOT, file), 'utf8');
       const section = text.split(/^### (?:Setting the Device from Node\.js|Definindo o Dispositivo pelo Node\.js)$/m)[1].split(/^### /m)[0];
-      const [cjs, esm, many] = [...section.matchAll(/```js\n([\s\S]*?)```/g)].map(m => m[1]);
+      const [cjs, esm, custom, viaEnv] = [...section.matchAll(/```js\n([\s\S]*?)```/g)].map(m => m[1]);
       const entry = JSON.stringify(path.join(ROOT, 'index.js'));
       const run = (name, code) => {
         const f = path.join(dir, name);
         fs.writeFileSync(f, code);
         return execFileSync(process.execPath, [f], { env, encoding: 'utf8' }).trim().split('\n').pop();
       };
+      const local = (code) => code.replace("require('whalibmob')", `require(${entry})`);
       // Everything but the network call.
-      assert.equal(run('a.cjs', cjs.replace("require('whalibmob')", `require(${entry})`)
-        .replace(/ {2}await requestSmsCode.*\n/, '') + '\n'), 'iPhone 18 Pro Max', file);
+      assert.equal(run('a.cjs', local(cjs).replace(/ {2}await requestSmsCode.*\n/, '')), 'iPhone 18 Pro', file);
       assert.equal(run('b.mjs', esm.replace("from 'whalibmob'", `from ${JSON.stringify(require('node:url').pathToFileURL(path.join(ROOT, 'index.js')).href)}`) +
-        '\nconsole.log(store.device.model)\n'), 'Samsung Galaxy S26 Ultra', file);
-      assert.equal(run('c.cjs', `const { createNewStore } = require(${entry});\n` + many +
-        "\nconsole.log(a.device.model + ', ' + b.device.model)\n"), 'iPhone 17 Pro, Pixel 11 Pro', file);
+        "\nconsole.log(a.device.model + ', ' + b.device.model)\n"), 'iPhone 17 Pro, Samsung Galaxy S26 Ultra', file);
+      assert.equal(run('c.cjs', local(custom) + "\nconsole.log(store.device.modelId + ' ' + store.device.platform)\n"), 'SM-S936B 0', file);
+      assert.equal(run('d.cjs', local(viaEnv) + '\nconsole.log(store.device.model)\n'), 'Pixel 11 Pro', file);
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

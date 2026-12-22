@@ -2223,17 +2223,15 @@ async function main() {
 main().catch(err => { console.error(err.message || err); process.exit(1) })
 ```
 
-**O celular com que ele se registra** é um iPhone 18 Pro Max. Para outro, defina-o
-antes de `createNewStore()`:
+**O celular com que ele se registra** é um iPhone 18 Pro Max. Para outro, use a
+opção `device`:
 
 ```js
-process.env.WA_OS     = 'android'              // 'ios' | 'android'
-process.env.WA_DEVICE = 'samsung_s26_ultra'
-
-const store = createNewStore(phone)
+const store = createNewStore(phone, { device: 'samsung_s26_ultra' })
 ```
 
-A sessão mantém esse celular dali em diante. Todas as chaves, e um celular por número:
+A sessão mantém esse celular dali em diante, e uma chave que não existe lança um erro.
+Todas as chaves, um celular por número e o uso de variáveis de ambiente:
 [Definindo o Dispositivo pelo Node.js](#definindo-o-dispositivo-pelo-nodejs).
 
 O nome é gravado na sessão, e não enviado ao endpoint de registro — o
@@ -6940,7 +6938,7 @@ Veja a seção [Recebendo Mídia](#recebendo-mídia) para um exemplo de código 
 O whalibmob consegue emular qualquer dispositivo iOS ou Android ao se comunicar com os servidores do WhatsApp.
 O perfil de dispositivo controla o cabeçalho User-Agent, o campo `platform` do Protocolo Noise, e o token estático usado no cálculo do token de registro.
 
-A configuração é feita inteiramente por variáveis de ambiente: pelo shell, por um arquivo `.env` ou [pelo seu próprio script](#definindo-o-dispositivo-pelo-nodejs).
+Escolha-o com variáveis de ambiente, pelo shell ou por um arquivo `.env`, ou [no seu próprio script](#definindo-o-dispositivo-pelo-nodejs) com a opção `device` de `createNewStore()`.
 Copie o `.env.example` para `.env` na raiz do seu projeto e defina as variáveis de que precisa.
 
 Sem definir nada, um número novo se registra como um **iPhone 18 Pro Max** com iOS 27.3.
@@ -7039,52 +7037,73 @@ WA_DEVICE_RAM=11.55
 
 ### Definindo o Dispositivo pelo Node.js
 
-Um script que importa o whalibmob pode escolher o celular sozinho. Defina as duas
-variáveis **antes de `createNewStore()`**, que é onde o celular é gravado na
-sessão:
+Um script que importa o whalibmob indica o celular ao criar a sessão, com a opção
+`device`:
 
 ```js
-process.env.WA_OS     = 'ios'
-process.env.WA_DEVICE = 'iphone_18_pro_max'
-
 const { createNewStore, requestSmsCode } = require('whalibmob')
 
 async function main() {
-  const store = createNewStore('5511987654321')
-  console.log(store.device.model)            // iPhone 18 Pro Max
+  const store = createNewStore('5511987654321', { device: 'iphone_18_pro' })
+  console.log(store.device.model)            // iPhone 18 Pro
   await requestSmsCode(store, 'sms')
 }
 
 main().catch(err => { console.error(err.message || err); process.exit(1) })
 ```
 
-Em um módulo ES, os imports rodam primeiro, estejam na linha que estiverem. Não tem
-problema: as variáveis são lidas quando a sessão é criada, não quando o pacote é
-carregado.
+`device` aceita qualquer chave das tabelas [iOS](#perfis-ios) e [Android](#perfis-android)
+desta seção; a chave já diz qual é a plataforma, então `WA_OS` não é necessário. `'auto'`
+escolhe um Android do conjunto. Vários números no mesmo script podem ter cada um o seu
+celular:
 
 ```js
 import { createNewStore } from 'whalibmob'
 
-process.env.WA_OS     = 'android'
-process.env.WA_DEVICE = 'samsung_s26_ultra'
-
-const store = createNewStore('5511987654321')   // Samsung Galaxy S26 Ultra
+const a = createNewStore('5511987654321', { device: 'iphone_17_pro' })
+const b = createNewStore('5511987654322', { device: 'samsung_s26_ultra' })
 ```
 
-Vários números no mesmo script podem ter cada um o seu celular:
+Uma chave que não existe **lança um erro**, que lista as que existem. A opção prevalece
+sobre `WA_OS`, `WA_DEVICE` e as outras variáveis `WA_DEVICE_*`. Sem ela, são essas
+variáveis que decidem, e sem nada definido é o iPhone 18 Pro Max. `initAuthCreds()`
+aceita a mesma opção.
+
+**Um celular que não está nas tabelas** é descrito por completo. Um campo que falta
+também lança um erro, em vez de ser emprestado de outro celular:
 
 ```js
-function newStoreOn(phone, os, device) {
-  process.env.WA_OS     = os
-  process.env.WA_DEVICE = device
-  return createNewStore(phone)
-}
+const { createNewStore } = require('whalibmob')
 
-const a = newStoreOn('5511987654321', 'ios',     'iphone_17_pro')
-const b = newStoreOn('5511987654322', 'android', 'pixel_11_pro')
+const store = createNewStore('5511987654321', {
+  device: {
+    os:            'android',
+    model:         'Samsung Galaxy S25+',
+    manufacturer:  'Samsung',
+    modelId:       'SM-S936B',
+    osVersion:     '15',
+    osBuildNumber: 'AP3A.240905.015.A2',
+    ram:           '11.55',            // GiB utilizáveis, como o Android informa
+    firstApiLevel: 35                  // opcional: derivado de osVersion
+  }
+})
 ```
 
-Rodar o script com as variáveis exportadas também funciona, sem mudar o código:
+Um iPhone precisa de `os`, `model`, `modelId`, `osVersion` e `osBuildNumber`. Acrescente
+`business: true` para registrar como WhatsApp Business; sem isso, `WA_BUSINESS` decide.
+
+**Com variáveis de ambiente**, a partir do próprio script, defina-as antes de
+`createNewStore()`, que é quem as lê:
+
+```js
+process.env.WA_OS     = 'android'
+process.env.WA_DEVICE = 'pixel_11_pro'
+
+const { createNewStore } = require('whalibmob')
+const store = createNewStore('5511987654321')   // Pixel 11 Pro
+```
+
+ou pelo shell, sem mudar o código:
 
 ```sh
 export WA_OS=ios
@@ -7092,14 +7111,14 @@ export WA_DEVICE=iphone_18_pro_max
 node your-app.js
 ```
 
-**O celular é fixado quando a sessão é criada.** Mudar as variáveis depois não altera
-um número que já tem sessão: ele mantém o celular com que foi criado, na confirmação e
-em toda conexão seguinte. Para registrar o número como outro celular, recomece com uma
-sessão nova.
+Ao contrário da opção, um `WA_DEVICE` escrito errado não dá erro: ele cai no celular
+padrão. Confira `store.device.model`, ou a linha `User-Agent` na saída de `--debug`, na
+primeira vez.
 
-**Uma chave desconhecida não dá erro.** Um `WA_DEVICE` escrito errado cai no celular
-padrão, então confira `store.device.model`, ou a linha `User-Agent` na saída de
-`--debug`, na primeira vez.
+**O celular é fixado quando a sessão é criada.** Nem a opção nem as variáveis alteram um
+número que já tem sessão: `loadStore()` traz de volta o celular com que ela foi criada, na
+confirmação e em toda conexão seguinte. Para registrar o número como outro celular,
+recomece com uma sessão nova.
 
 ### Perfis iOS
 
@@ -7164,9 +7183,9 @@ Valores disponíveis para `WA_DEVICE` quando `WA_OS=android`:
 | `oppo_find_x7` | OPPO Find X7 | 16 |
 | `realme_gt5` | realme GT 5 Pro | 16 |
 
-Formato do User-Agent do Android: `WhatsApp/<version> A`
+Formato do User-Agent do Android: `WhatsApp/<version> Android/<osVersion> Device/<manufacturer>-<modelId>`
 
-A versão do Android é buscada automaticamente na Google Play Store no primeiro uso e mantida em cache na memória. Se a busca falhar, o `ANDROID_VERSION_FALLBACK` é usado.
+A versão do WhatsApp para Android vem do APK de onde o material do token foi lido. Sem esse material, ela é buscada na Google Play Store e mantida em cache na memória, e se a busca falhar o `ANDROID_VERSION_FALLBACK` é usado.
 
 ### Campos Personalizados de Dispositivo
 
