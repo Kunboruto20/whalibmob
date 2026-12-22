@@ -36,8 +36,8 @@ test('/code carries first_api_level for an Android device', () => {
 test('every Android profile pins a plausible first_api_level', () => {
   for (const [name, profile] of Object.entries(ANDROID_DEVICE_PROFILES)) {
     assert.equal(typeof profile.firstApiLevel, 'number', `${name} has no firstApiLevel`);
-    // Android 11 (30) through 15 (35) covers every shipping handset here.
-    assert.ok(profile.firstApiLevel >= 30 && profile.firstApiLevel <= 35,
+    // Android 11 (30) through 17 (37) covers every shipping handset here.
+    assert.ok(profile.firstApiLevel >= 30 && profile.firstApiLevel <= 37,
       `${name} firstApiLevel ${profile.firstApiLevel} out of range`);
     // The value the wire sends is exactly the profile's pin.
     const fields = codeFields(profile);

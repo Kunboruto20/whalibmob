@@ -6986,6 +6986,14 @@ Valores disponíveis para `WA_DEVICE` quando `WA_OS=ios` (padrão):
 
 | Chave do perfil | Dispositivo | Versão do iOS |
 |---|---|---|
+| `iphone_duo` | iPhone Duo | 27.3 |
+| `iphone_18_pro_max` | iPhone 18 Pro Max | 27.3 |
+| `iphone_18_pro` | iPhone 18 Pro | 27.3 |
+| `iphone_17_pro_max` | iPhone 17 Pro Max | 27.3 |
+| `iphone_17_pro` | iPhone 17 Pro | 27.3 |
+| `iphone_17` | iPhone 17 | 27.3 |
+| `iphone_17e` | iPhone 17e | 27.3 |
+| `iphone_air` | iPhone Air | 27.3 |
 | `iphone_16_pro_max` | iPhone 16 Pro Max | 27.3 |
 | `iphone_16_pro` | iPhone 16 Pro | 27.3 |
 | `iphone_15_pro` | iPhone 15 Pro | 27.3 |
@@ -7003,6 +7011,15 @@ Valores disponíveis para `WA_DEVICE` quando `WA_OS=android`:
 
 | Chave do perfil | Dispositivo | Versão do Android |
 |---|---|---|
+| `samsung_s26_ultra` | Samsung Galaxy S26 Ultra | 17 |
+| `samsung_s26` | Samsung Galaxy S26 | 17 |
+| `samsung_a57` | Samsung Galaxy A57 5G | 17 |
+| `samsung_a56` | Samsung Galaxy A56 5G | 17 |
+| `samsung_a36` | Samsung Galaxy A36 5G | 17 |
+| `samsung_a17_5g` | Samsung Galaxy A17 5G | 17 |
+| `pixel_11_pro` | Pixel 11 Pro | 17 |
+| `pixel_10_pro` | Pixel 10 Pro | 17 |
+| `pixel_9_pro` | Pixel 9 Pro | 17 |
 | `pixel_8_pro` | Pixel 8 Pro | 17 |
 | `pixel_8` | Pixel 8 | 17 |
 | `pixel_7` | Pixel 7 | 17 |
@@ -7013,6 +7030,12 @@ Valores disponíveis para `WA_DEVICE` quando `WA_OS=android`:
 | `samsung_s23_ultra` | Samsung Galaxy S23 Ultra | 17 |
 | `samsung_s23` | Samsung Galaxy S23 | 17 |
 | `samsung_a55` | Samsung Galaxy A55 | 17 |
+| `samsung_a35_5g` | Samsung Galaxy A35 5G | 17 |
+| `samsung_a16_5g` | Samsung Galaxy A16 5G | 17 |
+| `samsung_a15_5g` | Samsung Galaxy A15 5G | 16 |
+| `samsung_a14` | Samsung Galaxy A14 | 15 |
+| `samsung_a05s` | Samsung Galaxy A05s | 15 |
+| `redmi_note_13` | Redmi Note 13 5G | 15 |
 | `oneplus_12` | OnePlus 12 | 17 |
 | `oneplus_11` | OnePlus 11 | 16 |
 | `xiaomi_14` | Xiaomi 14 | 16 |
