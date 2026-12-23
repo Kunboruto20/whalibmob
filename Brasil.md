@@ -4793,7 +4793,7 @@ O objeto de mensagem contém:
   decoded:     object,   // structured payload — shape depends on message type (see below); ausente numa mensagem sem parte criptografada, que traz `text` no lugar
   isGroup:     boolean,  // true em mensagem de grupo, ausente nas demais
   fromMe:      boolean,  // você enviou isto de outro dos seus próprios aparelhos
-  chat:        string,   // a conversa — igual a from, a menos que fromMe seja true
+  chat:        string,   // a conversa, sem número de dispositivo — responda aqui
 }
 ```
 
@@ -4826,7 +4826,7 @@ O formato do objeto `decoded` por tipo de mensagem:
 { type: 'image', caption: string, url: string, mimetype: string, mediaKey: Buffer, directPath: string }
 
 // Video
-{ type: 'video', caption: string, url: string, mimetype: string, mediaKey: Buffer, directPath: string }
+{ type: 'video', caption: string, url: string, mimetype: string, mediaKey: Buffer, directPath: string }   // ptv: true on a round video note
 
 // Audio (music file)
 { type: 'audio', url: string, mimetype: string, mediaKey: Buffer, directPath: string }
@@ -4835,7 +4835,7 @@ O formato do objeto `decoded` por tipo de mensagem:
 { type: 'voice', url: string, mimetype: string, mediaKey: Buffer, directPath: string }
 
 // Document
-{ type: 'document', fileName: string, url: string, mimetype: string, mediaKey: Buffer, directPath: string }
+{ type: 'document', fileName: string, caption: string, url: string, mimetype: string, mediaKey: Buffer, directPath: string }
 
 // Sticker
 { type: 'sticker', url: string, mimetype: string, mediaKey: Buffer, directPath: string }
@@ -4848,6 +4848,19 @@ O formato do objeto `decoded` por tipo de mensagem:
 
 // Contact (vCard)
 { type: 'contact', displayName: string, vcard: string }
+
+// Several contacts in one message
+{ type: 'contacts', displayName: string, contacts: [{ displayName, vcard }] }
+
+// Live location
+{ type: 'liveLocation', latitude: number, longitude: number, accuracyInMeters: number, caption: string, sequenceNumber: number }
+
+// Event
+{ type: 'event', name: string, description: string, location: { latitude, longitude, name, address } | null,
+  joinLink: string, startTime: number, endTime: number, isCanceled: boolean, extraGuestsAllowed: boolean }
+
+// Album: how many photos and videos follow, each as a message of its own
+{ type: 'album', expectedImageCount: number, expectedVideoCount: number }
 
 // Personal invitation into a group — see Personal Invitations
 { type: 'groupInvite', groupJid: string, inviteCode: string, inviteExpiration: number,
@@ -5644,6 +5657,10 @@ await client.editMessage(
   'Corrected text here'
 )
 ```
+
+Uma edição é uma mensagem própria que nomeia a original, então o `id` retornado é o da edição. Para editar de novo, ou apagar a mensagem, passe o id original. `opts.mentions` funciona como em `sendText`.
+
+A edição feita por outra pessoa chega como `{ type: 'protocol', subtype: 'message_edit' }`, com a original em `decoded.key.id` e o texto novo em `decoded.editedMessage.text`.
 
 ### Apagar Mensagem
 
@@ -7323,7 +7340,7 @@ As newsletters são canais de transmissão um-para-muitos.  Só o dono pode publ
 
 ```js
 const nl = await client.createNewsletter('Tech News', 'Daily updates on tech')
-// nl.jid — e.g. 120363000000000004@newsletter (nl is null when the server refuses)
+// nl.jid — e.g. 120363000000000004@newsletter (throws with the server's reason when it refuses)
 ```
 
 ### Entrar / Sair de uma Newsletter
@@ -7337,7 +7354,8 @@ await client.leaveNewsletter('120363000000000004@newsletter')
 
 ```js
 const meta = await client.queryNewsletterMetadata('120363000000000004@newsletter')
-// { jid, name, description, subscriberCount, creationTime }, or null when the server gives no data
+// { jid, name, description, subscriberCount, creationTime, inviteCode, verified, role, muted },
+// or null when the server gives no data
 ```
 
 ### Atualizar a Descrição da Newsletter
@@ -7415,9 +7433,10 @@ const bp = await client.queryBusinessProfile('919634847671')
 if (bp) {
   console.log(bp.category)     // e.g. "Software & IT Services"
   console.log(bp.email)        // business email (if set)
-  console.log(bp.website)      // business website (if set)
+  console.log(bp.website)      // business website (if set); bp.websites has them all
   console.log(bp.address)      // physical address (if set)
   console.log(bp.description)  // business description (if set)
+  console.log(bp.businessHours) // { timezone, config: [{ dayOfWeek, mode, openTime, closeTime }] }, or null
 }
 // Returns null if the number is not a WhatsApp Business account
 ```

@@ -119,7 +119,7 @@ The message object contains:
   decoded:     object,   // structured payload — shape depends on message type (see below); absent on a message with no encrypted part, which has `text` instead
   isGroup:     boolean,  // true on a group message, absent otherwise
   fromMe:      boolean,  // you sent this from another of your own devices
-  chat:        string,   // the conversation — equals from unless fromMe is true
+  chat:        string,   // the conversation, without a device number — answer here
 }
 ```
 
@@ -152,7 +152,7 @@ The `decoded` object shape per message type:
 { type: 'image', caption: string, url: string, mimetype: string, mediaKey: Buffer, directPath: string }
 
 // Video
-{ type: 'video', caption: string, url: string, mimetype: string, mediaKey: Buffer, directPath: string }
+{ type: 'video', caption: string, url: string, mimetype: string, mediaKey: Buffer, directPath: string }   // ptv: true on a round video note
 
 // Audio (music file)
 { type: 'audio', url: string, mimetype: string, mediaKey: Buffer, directPath: string }
@@ -161,7 +161,7 @@ The `decoded` object shape per message type:
 { type: 'voice', url: string, mimetype: string, mediaKey: Buffer, directPath: string }
 
 // Document
-{ type: 'document', fileName: string, url: string, mimetype: string, mediaKey: Buffer, directPath: string }
+{ type: 'document', fileName: string, caption: string, url: string, mimetype: string, mediaKey: Buffer, directPath: string }
 
 // Sticker
 { type: 'sticker', url: string, mimetype: string, mediaKey: Buffer, directPath: string }
@@ -174,6 +174,19 @@ The `decoded` object shape per message type:
 
 // Contact (vCard)
 { type: 'contact', displayName: string, vcard: string }
+
+// Several contacts in one message
+{ type: 'contacts', displayName: string, contacts: [{ displayName, vcard }] }
+
+// Live location
+{ type: 'liveLocation', latitude: number, longitude: number, accuracyInMeters: number, caption: string, sequenceNumber: number }
+
+// Event
+{ type: 'event', name: string, description: string, location: { latitude, longitude, name, address } | null,
+  joinLink: string, startTime: number, endTime: number, isCanceled: boolean, extraGuestsAllowed: boolean }
+
+// Album: how many photos and videos follow, each as a message of its own
+{ type: 'album', expectedImageCount: number, expectedVideoCount: number }
 
 // Personal invitation into a group — see Personal Invitations
 { type: 'groupInvite', groupJid: string, inviteCode: string, inviteExpiration: number,

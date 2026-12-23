@@ -1986,7 +1986,7 @@ async function handleLine(line) {
         const jid = normalizeJid(jR);
         if (!jid || !msgId || !rest.length) { fail('usage: /edit <jid> <msgId> <text>'); break; }
         _client.editMessage(msgId, jid, rest.join(' '))
-          .then(r => out('edited  ' + (r && r.id ? r.id : r)))
+          .then(() => out('edited  ' + msgId))
           .catch(e => fail('edit error: ' + e.message));
         break;
       }

@@ -436,7 +436,7 @@ test('editMessage replaces the stored content; deleteMessage forEveryone tombsto
     await sender.editMessage(id, PEER, 'son hali');
     let byId = Object.fromEntries(records(f, PEER).map(r => [r.id, r]));
     assert.deepEqual(Object.keys(byId).sort(), [id, other].sort());
-    assert.equal(decode(byId[id].raw).extendedTextMessage.text, 'son hali');
+    assert.equal(decode(byId[id].raw).conversation, 'son hali');
     assert.equal(typeof byId[id].edited, 'number');
     await sender.deleteMessage(id, PEER, true, true);
     await sender.deleteMessage(other, PEER, true, false);

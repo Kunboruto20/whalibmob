@@ -258,6 +258,10 @@ await client.editMessage(
 )
 ```
 
+An edit is a message of its own that names the original, so the `id` it returns is the edit's. To edit again, or to delete the message, pass the original id. `opts.mentions` works as in `sendText`.
+
+An edit somebody else makes arrives as `{ type: 'protocol', subtype: 'message_edit' }`, with the original in `decoded.key.id` and the new text in `decoded.editedMessage.text`.
+
 ### Delete Message
 
 ```js

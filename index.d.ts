@@ -701,6 +701,9 @@ export interface DecodedContextInfo {
   participant?: Jid;
   remoteJid?: Jid;
   mentionedJid?: Jid[];
+  /** The message was forwarded, and how many times over. */
+  isForwarded?: boolean;
+  forwardingScore?: number;
   /** The quoted message, decoded the same way as any other. */
   quotedMessage?: DecodedMessage;
   /** The quoted message's raw protobuf bytes, for re-encoding it verbatim. */
@@ -725,6 +728,12 @@ export interface DecodedBase {
   ephemeral?: boolean;
   /** The message is the new text of an edit. */
   edited?: boolean;
+  /** Posted as a group's status. */
+  groupStatus?: boolean;
+  /** Sent covered, to be tapped open. */
+  spoiler?: boolean;
+  /** Addressed to a bot in the chat. */
+  botInvoke?: boolean;
   /**
    * On a text message that quoted a link, the downloadable preview image.
    * Fetch it with `downloadThumbnail()`.
@@ -795,6 +804,8 @@ export interface DecodedMedia extends DecodedBase {
   directPath: string;
   caption?: string;
   fileName?: string;
+  /** On a video recorded as a round video note. */
+  ptv?: boolean;
 }
 
 /** What the server said beside the number when it refused a login. Only what it sent is there. */
@@ -828,6 +839,43 @@ export interface DecodedContact extends DecodedBase {
   type: 'contact';
   displayName: string;
   vcard: string;
+}
+
+/** Several contacts sent as one message. */
+export interface DecodedContacts extends DecodedBase {
+  type: 'contacts';
+  displayName: string;
+  contacts: Array<{ displayName: string; vcard: string }>;
+}
+
+export interface DecodedLiveLocation extends DecodedBase {
+  type: 'liveLocation';
+  latitude: number;
+  longitude: number;
+  accuracyInMeters?: number;
+  caption?: string;
+  sequenceNumber?: number;
+  jpegThumbnail?: Buffer | null;
+}
+
+export interface DecodedEvent extends DecodedBase {
+  type: 'event';
+  name: string;
+  description?: string;
+  location?: { latitude: number; longitude: number; name: string; address: string } | null;
+  joinLink?: string;
+  /** Unix timestamps, seconds; `0` when not set. */
+  startTime?: number;
+  endTime?: number;
+  isCanceled?: boolean;
+  extraGuestsAllowed?: boolean;
+}
+
+/** Announces how many photos and videos follow, each as a message of its own. */
+export interface DecodedAlbum extends DecodedBase {
+  type: 'album';
+  expectedImageCount: number;
+  expectedVideoCount: number;
 }
 
 export interface DecodedGroupInvite extends DecodedBase {
@@ -866,6 +914,10 @@ export type DecodedMessage =
   | DecodedReaction
   | DecodedLocation
   | DecodedContact
+  | DecodedContacts
+  | DecodedLiveLocation
+  | DecodedEvent
+  | DecodedAlbum
   | DecodedGroupInvite
   | DecodedProtocol
   | DecodedBase;
@@ -935,9 +987,9 @@ export interface IncomingMessage {
    */
   fromMe?: boolean;
   /**
-   * The conversation the message belongs to, whichever direction it went. Same
-   * as `from` for anything we received; for one of our own messages it is who
-   * we sent it to, which `from` cannot say.
+   * The conversation the message belongs to, whichever direction it went, and
+   * without a device number, which `from` keeps. For one of our own messages it
+   * is who we sent it to, which `from` cannot say.
    */
   chat?: Jid;
   /** `true` on a channel post; the four fields below come only with it. */
@@ -1172,9 +1224,32 @@ export interface BusinessProfile {
   jid: Jid;
   description: string | null;
   email: string | null;
+  /** The first of `websites`. */
   website: string | null;
+  websites: string[];
   address: string | null;
+  /** The name of the first of `categories`. */
   category: string | null;
+  categories: Array<{ id: string; name: string }>;
+  businessHours: {
+    timezone: string | null;
+    config: Array<{ dayOfWeek: string | null; mode: string | null; openTime: string | null; closeTime: string | null }>;
+  } | null;
+}
+
+/** A channel, as `createNewsletter` and `queryNewsletterMetadata` give it. */
+export interface NewsletterInfo {
+  jid: Jid | null;
+  name: string | null;
+  description: string | null;
+  subscriberCount: number;
+  /** Unix timestamp, seconds. */
+  creationTime: number;
+  inviteCode: string | null;
+  verified: boolean;
+  /** Ours in the channel: 'owner', 'admin', 'subscriber' or 'guest'. */
+  role: string | null;
+  muted: boolean | null;
 }
 
 export interface SessionAliveProbe {
@@ -1880,6 +1955,7 @@ export declare class WhalibmobClient extends EventEmitter {
     /** What was quoted: the message received, its text, or an encoded Message. Found by id for a message of ours. */
     opts?: SendOptions & { quoted?: { decoded?: any } | DecodedMessage | string | Buffer }): Promise<SendResult>;
   forwardMessage(to: Jid, msg: IncomingMessage | string, contextInfo?: ContextInfo): Promise<SendResult>;
+  /** The result's id is the edit's own; the message keeps its original one. */
   editMessage(origMsgId: string, chatJid: Jid, newText: string, opts?: SendOptions): Promise<SendResult>;
   /** `participant`: who sent it, when a group admin deletes somebody else's message. */
   deleteMessage(origMsgId: string, chatJid: Jid, fromMe: boolean, forEveryone: boolean, opts?: SendOptions & { participant?: Jid }): Promise<SendResult>;
@@ -2179,10 +2255,11 @@ export declare class WhalibmobClient extends EventEmitter {
   unlinkGroupFromCommunity(communityJid: Jid, groupJid: Jid): Promise<boolean>;
 
   // ─── Newsletters ─────────────────────────────────────────────────────────
-  createNewsletter(name: string, description?: string): Promise<{ jid: Jid | null; name: string | null; description: string | null; subscriberCount: number; creationTime: number } | null>;
+  /** The channel calls throw with the server's reason when it refuses. */
+  createNewsletter(name: string, description?: string): Promise<NewsletterInfo | null>;
   joinNewsletter(newsletterJid: Jid): Promise<any>;
   leaveNewsletter(newsletterJid: Jid): Promise<any>;
-  queryNewsletterMetadata(newsletterJid: Jid): Promise<{ jid: Jid | null; name: string | null; description: string | null; subscriberCount: number; creationTime: number } | null>;
+  queryNewsletterMetadata(newsletterJid: Jid): Promise<NewsletterInfo | null>;
   changeNewsletterDescription(newsletterJid: Jid, description: string): Promise<any>;
   sendNewsletterText(newsletterJid: Jid, text: string): Promise<any>;
   /** Post an encoded `Message` to a channel you administer. */

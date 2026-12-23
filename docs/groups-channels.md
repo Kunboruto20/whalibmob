@@ -451,7 +451,7 @@ Newsletters are one-to-many broadcast channels.  Only the owner can post; anyone
 
 ```js
 const nl = await client.createNewsletter('Tech News', 'Daily updates on tech')
-// nl.jid — e.g. 120363000000000004@newsletter (nl is null when the server refuses)
+// nl.jid — e.g. 120363000000000004@newsletter (throws with the server's reason when it refuses)
 ```
 
 ### Join / Leave a Newsletter
@@ -465,7 +465,8 @@ await client.leaveNewsletter('120363000000000004@newsletter')
 
 ```js
 const meta = await client.queryNewsletterMetadata('120363000000000004@newsletter')
-// { jid, name, description, subscriberCount, creationTime }, or null when the server gives no data
+// { jid, name, description, subscriberCount, creationTime, inviteCode, verified, role, muted },
+// or null when the server gives no data
 ```
 
 ### Update Newsletter Description
@@ -543,9 +544,10 @@ const bp = await client.queryBusinessProfile('919634847671')
 if (bp) {
   console.log(bp.category)     // e.g. "Software & IT Services"
   console.log(bp.email)        // business email (if set)
-  console.log(bp.website)      // business website (if set)
+  console.log(bp.website)      // business website (if set); bp.websites has them all
   console.log(bp.address)      // physical address (if set)
   console.log(bp.description)  // business description (if set)
+  console.log(bp.businessHours) // { timezone, config: [{ dayOfWeek, mode, openTime, closeTime }] }, or null
 }
 // Returns null if the number is not a WhatsApp Business account
 ```
