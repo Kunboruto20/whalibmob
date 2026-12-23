@@ -5862,7 +5862,7 @@ await client.sendReply(
 Você pode obter o `id` de uma mensagem recebida em `msg.id` dentro do evento `message`.
 `quoted` aceita o evento, o `decoded` dele, um texto ou uma `Message` codificada. Uma
 mensagem sua recente é encontrada pelo id; para as demais, sem o `quoted` a citação
-vai sem conteúdo.
+vai sem conteúdo. Uma visualização única é sempre citada sem o conteúdo dela.
 
 ### Mensagem de Localização
 
@@ -7597,7 +7597,7 @@ significa que as variáveis nunca chegaram, ou que o número já tem uma sessão
 Ou coloque as variáveis em um arquivo `.env`. Ao usar a **CLI** (comando `wa`) o arquivo é carregado automaticamente. Ao usar a **biblioteca diretamente**, carregue-o antes do `require('whalibmob')`:
 
 ```js
-require('dotenv').config()          // must be first
+require('dotenv').config()          // must be first; npm install dotenv
 const { WhalibmobClient } = require('whalibmob')
 ```
 

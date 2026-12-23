@@ -230,6 +230,20 @@ test('a reply carries what it quotes', async () => {
   assert.equal(await quoted('X'), null, 'nothing known about it: only the id');
 });
 
+test('a quote leaves out what it quoted itself, and the content of a view-once', async () => {
+  const cache = new Map(), s = sender(cache), send = s._sendMessage;
+  s._sendMessage = async (to, id, buf, ...rest) => { cache.set(id, { plaintext: buf }); return send(to, id, buf, ...rest); };
+  let { id } = await s.sendText(A, 'first');
+  const sizes = [];
+  for (let i = 0; i < 6; i++) { ({ id } = await s.sendReply(A, id, A, 'answer ' + i)); sizes.push(last(s).length); }
+  assert.ok(sizes[5] - sizes[1] < 5, 'a run of replies does not grow: ' + sizes);
+  const quoted = () => decodeFields(decodeFields(decodeFields(last(s))[6])[17])[3];
+  assert.equal(decodeMessageContainer(quoted()).text, 'answer 4');
+  await s.sendReply(A, 'V', A, 'hm', { quoted: { decoded: { type: 'image', viewOnce: true, mediaKey: Buffer.alloc(32, 7), url: 'u' } } });
+  assert.equal(quoted(), undefined);
+  assert.ok(!last(s).includes(Buffer.alloc(32, 7)));
+});
+
 test('documents and audio take their type from the file name', async () => {
   const s = sender();
   const mime = async (fn) => { await fn(); return decodeMessageContainer(last(s)).mimetype; };
@@ -325,6 +339,30 @@ test('a companion keeps its app-state keys apart from the registered number\'s',
 test('the APK is judged even when the session\'s version is current', t => {
   const src = WhalibmobClient.prototype._refreshAnnouncedVersion.toString();
   assert.ok(src.indexOf('_warnIfApkMaterialStale') < src.indexOf('VERSION already current'));
+});
+
+test('a login refused only because the number is filed differently is not reported as a spent session', async t => {
+  const TYPED = '5511987654321', FILED = '551187654321';
+  const run = async canonical => {
+    const dir = tmp(t);
+    fs.mkdirSync(path.join(dir, TYPED));
+    saveStore(createNewStore(TYPED), path.join(dir, TYPED, TYPED + '.json'));
+    const c = new WhalibmobClient({ sessionDir: dir, refreshVersion: false, messageStore: false });
+    const seen = [];
+    for (const e of ['auth_failure', 'error', 'number_corrected']) c.on(e, () => seen.push(e));
+    c._connectSocket = async function () {
+      if (this._store.phoneNumber === FILED) return;
+      const err = Object.assign(new Error('WhatsApp auth failure 401'), { code: '401', loggedOut: true });
+      this._onSocketError(err);      // the socket reports it before the promise rejects
+      throw err;
+    };
+    c.checkSessionAlive = async () => ({ mismatch: canonical !== TYPED, canonical, current: TYPED });
+    const result = await c.init(TYPED).then(() => 'connected', e => e.code);
+    c._releaseSessionFiles();
+    return { seen, result, fatal: c._fatal };
+  };
+  assert.deepEqual(await run(FILED), { seen: ['number_corrected'], result: 'connected', fatal: false });
+  assert.deepEqual(await run(TYPED), { seen: ['auth_failure', 'error'], result: '401', fatal: true });
 });
 
 // ─── registration ────────────────────────────────────────────────────────────

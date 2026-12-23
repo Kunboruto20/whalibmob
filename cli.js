@@ -322,7 +322,9 @@ function printLoginRefused(f, web) {
     out('  the session is still good — reconnecting');
     return;
   }
-  fail('session refused (' + f.reason + ')' + (f.message ? ': ' + f.message : ''));
+  // A refusal at the handshake is spelled out by the error that comes with it.
+  const said = f.message && !/^WhatsApp auth failure/.test(f.message) ? ': ' + f.message : '';
+  fail('session refused (' + f.reason + ')' + said);
   if (f.violationReason) out('  reason given: ' + f.violationReason);
   if (f.url)             out('  ' + f.url);
   if (web)                                      out('  link again with /pair');

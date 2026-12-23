@@ -477,7 +477,7 @@ await client.sendReply(
 You can get the `id` of a received message from `msg.id` inside the `message` event.
 `quoted` takes the event, its `decoded`, a plain text or an encoded `Message`. A
 recent message of yours is found by its id; for anything else, leaving `quoted` out
-sends the quote with no content.
+sends the quote with no content. A view-once is always quoted without its content.
 
 ### Location Message
 
