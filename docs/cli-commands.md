@@ -1139,6 +1139,9 @@ wa> /pair 919634847671 MYCODE12
 # disconnect
 wa> /disconnect
 
+# unlink this device from the account, as Linked devices on the phone does
+wa> /logout
+
 # force a reconnection
 wa> /reconnect
 
@@ -1357,6 +1360,7 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/qrcode <phone>` | Link to an existing account by scanning a QR drawn in the terminal (`/qr` is the same) |
 | `/fixnumber` | Re-file the session under the number WhatsApp uses, after `/connect` reported a mismatch |
 | `/disconnect` | Disconnect current session |
+| `/logout` | Unlink this device from the account, after a `y`. Only for a linked session; a number registered here has nothing to unlink from |
 | `/reconnect` | Force reconnection |
 | `/session` | Show session info |
 | `/help` | Show all commands |

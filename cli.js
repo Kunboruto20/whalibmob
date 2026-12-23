@@ -822,6 +822,7 @@ const HELP = `
     /qrcode     <phone>                       link to an existing account by scanning a QR  (or /qr)
     /fixnumber                               re-file a session under the number WhatsApp uses
     /disconnect                              disconnect
+    /logout                                  unlink this device from the account (asks first)
     /reconnect                              force reconnection
     /session                                show session info
 
@@ -1810,6 +1811,27 @@ async function handleLine(line) {
       case '/link-unlock':
         await linkCommand(cmd, p, line);
         break;
+
+      case '/logout': {
+        requireConn();
+        if (_client._mode !== 'web') {
+          fail('+' + _phone + ' is registered here: this is the account\'s own phone, with nothing to unlink from');
+          out('  /disconnect closes the connection and keeps the account');
+          break;
+        }
+        if (!(await askYesNo('unlink this device from +' + _phone + '?  [y/N] '))) { out('still linked'); break; }
+        out('unlinking...');
+        const phone = _phone, removed = await _client.logout();
+        notConnected();
+        if (!removed) {
+          fail('WhatsApp did not confirm the removal');
+          out('  check Linked devices on the phone, and remove this one there if it is still listed');
+          break;
+        }
+        out('unlinked  history and messages stay in the session folder');
+        out('link again with:  /pair ' + phone + '   or  /qrcode ' + phone);
+        break;
+      }
 
       case '/disconnect':
         if (_client) { _client.disconnect(); _client = null; _phone = null; }

@@ -1833,8 +1833,8 @@ export declare class WhalibmobClient extends EventEmitter {
    * Unlink this device from the account, the way the Linked Devices screen on
    * the phone does, then close the connection.
    *
-   * Web only. Nothing on disk is deleted or changed: the saved session still
-   * says it is linked, so delete `<phone>.web.json` before pairing again.
+   * Web only. Once accepted, the keys and sessions of the link are deleted and
+   * the next `connectWeb()` pairs as a new device; history and messages stay.
    * Resolves to whether the server accepted the removal; the connection drops
    * either way.
    */

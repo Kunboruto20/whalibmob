@@ -389,6 +389,7 @@ test('logout asks the server to remove this companion, then drops the connection
     _mode: 'web', _connected: true, _socket: { sendNode() {} },
     _store: { phoneNumber: '40711111111', registered: true, me: { id: 'x' }, deviceIndex: 3 },
     _saveWebStore() { saved++; },
+    _sessionDir: require('node:os').tmpdir(),
     _genMsgId: () => 'ID1',
     _ownDeviceJid: () => '40711111111:3@s.whatsapp.net',
     _sendIq: async (node) => { asked = node; return new BinaryNode('iq', { type: 'result' }, null); },

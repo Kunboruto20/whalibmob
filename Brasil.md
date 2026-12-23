@@ -2073,6 +2073,9 @@ wa> /pair 919634847671 MYCODE12
 # disconnect
 wa> /disconnect
 
+# unlink this device from the account, as Linked devices on the phone does
+wa> /logout
+
 # force a reconnection
 wa> /reconnect
 
@@ -2291,6 +2294,7 @@ Cada passo, com a saída completa, está em [Vinculando o WhatsApp Web pela CLI]
 | `/qrcode <phone>` | Vincula a uma conta existente escaneando um QR desenhado no terminal (`/qr` é o mesmo) |
 | `/fixnumber` | Rearquiva a sessão sob o número que o WhatsApp usa, depois que o `/connect` informou uma divergência |
 | `/disconnect` | Desconecta a sessão atual |
+| `/logout` | Desvincula este aparelho da conta, depois de um `y`. Só para uma sessão vinculada; um número registrado aqui não tem de onde se desvincular |
 | `/reconnect` | Força uma reconexão |
 | `/session` | Mostra as informações da sessão |
 | `/help` | Mostra todos os comandos |
@@ -3259,7 +3263,7 @@ Rode uma vez, digite o código no celular, e ele estará vinculado. Rode de novo
 | `client.sendPasskeyResponse(assertion)` | Responde a um `passkey_request` com a asserção que um autenticador produziu. Resolve quando o servidor a recebe. |
 | `client.sendPasskeyConfirmation()` | Conclui um vínculo por passkey depois que o dono confirmou o código. Desnecessário quando o `passkey_confirmation` diz `autoConfirmed`. |
 | `client.disconnect()` | Fecha a conexão. O vínculo sobrevive — reconecte com `connectWeb()`. |
-| `client.logout()` | Desvincula este aparelho da conta, do jeito que a tela de Aparelhos Conectados faz, e então desconecta. O vínculo **não** sobrevive, e quando o servidor aceita a remoção a sessão salva passa a dizer isso: o próximo `connectWeb()` pareia de novo. Nenhum arquivo é apagado. Resolve dizendo se o servidor aceitou a remoção. Uma sessão primária lança `405`. |
+| `client.logout()` | Desvincula este aparelho da conta, do jeito que a tela de Aparelhos Conectados faz, e então desconecta. O vínculo **não** sobrevive, e quando o servidor aceita a remoção as chaves e sessões dele são apagadas: o próximo `connectWeb()` pareia como um aparelho novo. O histórico e as mensagens ficam. Na CLI é o `/logout`. Resolve dizendo se o servidor aceitou a remoção. Uma sessão primária lança `405`. |
 
 Opções do `connectWeb(phone, opts)`:
 

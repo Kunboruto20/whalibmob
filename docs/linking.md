@@ -354,7 +354,7 @@ Run it once, type the code into the phone, and it is linked. Run it again and it
 | `client.sendPasskeyResponse(assertion)` | Answer a `passkey_request` with the assertion an authenticator produced. Resolves once the server has taken it. |
 | `client.sendPasskeyConfirmation()` | Finish a passkey link once the owner has confirmed the code. Not needed when `passkey_confirmation` says `autoConfirmed`. |
 | `client.disconnect()` | Close the connection. The link survives — reconnect with `connectWeb()`. |
-| `client.logout()` | Unlink this device from the account, the way the Linked Devices screen does, then disconnect. The link does **not** survive, and once the server has accepted the removal the saved session says so: the next `connectWeb()` pairs again. No file is deleted. Resolves to whether the server accepted the removal. A primary session throws `405`. |
+| `client.logout()` | Unlink this device from the account, the way the Linked Devices screen does, then disconnect. The link does **not** survive, and once the server has accepted the removal its keys and sessions are deleted: the next `connectWeb()` pairs as a new device. History and messages stay. In the CLI it is `/logout`. Resolves to whether the server accepted the removal. A primary session throws `405`. |
 
 `connectWeb(phone, opts)` options:
 

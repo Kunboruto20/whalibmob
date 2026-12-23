@@ -59,6 +59,7 @@ function install(file) {
     async connectWeb(phone) { log('connectWeb', [phone]); this._open('web', phone); }
     disconnect() { log('disconnect', []); this.connected = false; }
 
+    async logout() { const r = answer(this, 'logout', []); this.connected = false; this.emit('disconnected'); return r; }
     async sendReaction(...args) { return answer(this, 'sendReaction', args); }
     async deleteMessage(...args) { return answer(this, 'deleteMessage', args); }
     async sendContact(...args) { return answer(this, 'sendContact', args); }
