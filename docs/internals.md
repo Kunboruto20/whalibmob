@@ -318,6 +318,7 @@ Available values for `WA_DEVICE` when `WA_OS=android`:
 | `xiaomi_13` | Xiaomi 13 | 16 |
 | `oppo_find_x7` | OPPO Find X7 | 16 |
 | `realme_gt5` | realme GT 5 Pro | 16 |
+| `huawei_mate80_pro` | HUAWEI Mate 80 Pro | 12 |
 
 Android User-Agent format: `WhatsApp/<version> Android/<osVersion> Device/<manufacturer>-<modelId>`
 

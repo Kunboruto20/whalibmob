@@ -87,7 +87,7 @@ test('no two profiles share a model identifier', () => {
 test('the docs tables list exactly the profiles the code has', () => {
   for (const file of ['docs/internals.md', 'Brasil.md']) {
     const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-    const rows = [...text.matchAll(/^\| `((?:iphone|pixel|samsung|oneplus|xiaomi|redmi|oppo|realme)_[a-z0-9_]+)` \| ([^|]+) \| ([\d.]+) \|$/gm)];
+    const rows = [...text.matchAll(/^\| `((?:iphone|pixel|samsung|oneplus|xiaomi|redmi|oppo|realme|huawei)_[a-z0-9_]+)` \| ([^|]+) \| ([\d.]+) \|$/gm)];
     const listed = {};
     for (const [, key, model, version] of rows) listed[norm(key)] = [model.trim(), version];
     const expected = {};
