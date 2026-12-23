@@ -29,8 +29,10 @@ test('every profile key works, in any style, and wins over the environment', () 
     for (const set of [IOS_DEVICE_PROFILES, ANDROID_DEVICE_PROFILES]) {
       for (const [key, profile] of Object.entries(set)) {
         for (const name of [key, key.toUpperCase(), key.replace(/-/g, '_'), ' ' + key.replace(/-/g, ' ') + ' ']) {
-          assert.deepEqual(createNewStore(PHONE, { device: name }).device,
-            Object.assign({}, profile, { business: false }), name);
+          // A Samsung is given the firmware it runs; the profile is the rest.
+          const { osBuildIncremental, ...device } = createNewStore(PHONE, { device: name }).device;
+          assert.deepEqual(device, Object.assign({}, profile, { business: false }), name);
+          assert.equal(osBuildIncremental !== undefined, /^SM-/.test(profile.modelId), name);
         }
       }
     }

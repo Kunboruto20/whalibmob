@@ -73,7 +73,7 @@ test('each new Android phone sends its own model, memory and shipped SDK', () =>
     assert.equal(at('device_ram'), ram, key);
     assert.equal(at('first_api_level'), sdk, key);
     const ua = Registration._token.registrationHeaders(d, '2.26.49.78')['User-Agent'];
-    assert.equal(ua, 'WhatsApp/2.26.49.78 Android/17 Device/' + d.manufacturer + '-' + modelId);
+    assert.equal(ua, 'WhatsApp/2.26.49.78 Android/17 Device/' + d.manufacturer + '-' + modelId.replace(/ /g, '_'));
   }
 });
 

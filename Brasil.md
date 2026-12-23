@@ -7204,6 +7204,7 @@ do celular padrão daquele `WA_OS`. Com um perfil Android nomeado, só `WA_DEVIC
 | `WA_DEVICE_RAM` | RAM utilizável em GiB, como o Android reporta (ex.: `7.53`). Cada perfil nomeado carrega a sua; defina isto só para uma variante de memória diferente do mesmo modelo. |
 | `WA_DEVICE_FIRST_API_LEVEL` | Só Android: o SDK com que o celular saiu de fábrica (ex.: `35`). Derivado da versão do SO quando não definido. |
 | `WA_DEVICE_BOARD` | Só Android: o nome da placa, como o celular o informa em `Build.BOARD`, anunciado no user agent. Sem valor por padrão, e então deixado de fora, como o app faz quando a placa está vazia. Defina-o só com a placa real do modelo que você anuncia. |
+| `WA_DEVICE_CODENAME` | Só Android: o nome interno em `Build.DEVICE` (ex.: `a56x`), ou `codename` no perfil. Uma sessão nova faz login com ele. Sem ele, o login anuncia o nome do modelo. |
 
 ### Declarando o seu SIM
 

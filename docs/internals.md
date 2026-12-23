@@ -340,6 +340,7 @@ only `WA_DEVICE_RAM` and `WA_DEVICE_FIRST_API_LEVEL` are read:
 | `WA_DEVICE_RAM` | Usable RAM in GiB, as Android reports it (e.g. `7.53`). Each named profile carries its own; set this only for a different memory variant of the same model. |
 | `WA_DEVICE_FIRST_API_LEVEL` | Android only: the SDK the phone shipped with (e.g. `35`). Derived from the OS version when unset. |
 | `WA_DEVICE_BOARD` | Android only: the board name, as the phone reports it in `Build.BOARD`, announced in the user agent. Unset by default, and then left out, as the app does when the board is empty. Set it only to the real board of the model you announce. |
+| `WA_DEVICE_CODENAME` | Android only: the internal name in `Build.DEVICE` (e.g. `a56x`), or `codename` on a profile. A new session logs in with it. Without it the login announces the model name. |
 
 ### Declaring your SIM
 

@@ -27,7 +27,8 @@ test('/register repeats the /code device fields with the same values', () => {
 
   const repeated = ['backup_token', 'sim_mnc', 'device_ram', 'db', 'network_radio_type',
     'pid', 'cellular_strength', 'hasinrc', 'aid', 'mcc', 'mnc', 'sim_mcc',
-    'roaming_type', 'mistyped', 'airplane_mode_type', 'sim_type', 'simnum', 'recaptcha'];
+    'roaming_type', 'mistyped', 'airplane_mode_type', 'sim_type', 'simnum', 'recaptcha',
+    'first_api_level'];
   for (const k of repeated) assert.equal(reg[k], code[k], k);
 
   assert.deepEqual(Object.keys(reg).sort(), [...repeated, 'client_metrics'].sort());

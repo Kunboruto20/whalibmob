@@ -90,10 +90,10 @@ test('WA_DEVICE_FIRST_API_LEVEL overrides the active profile', () => {
   }
 });
 
-test('first_api_level stays off the /register device fields', () => {
+test('first_api_level goes on /register too, as 2.26.44.90 sends it', () => {
   const store = createNewStore('40711111111');
   const reg   = asObject(getRegisterDeviceParameters(store, META, { os: 'android', osVersion: '14', ram: '11.55' }));
-  assert.ok(!('first_api_level' in reg), 'first_api_level must not appear on /register');
+  assert.equal(reg.first_api_level, '34');
 });
 
 test('an unknown WA_DEVICE keeps the shipped SDK of the default handset', () => {

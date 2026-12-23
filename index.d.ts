@@ -65,6 +65,8 @@ export interface DeviceConfig {
   modelId?: string;
   /** The Android SDK the handset shipped with, sent as `first_api_level`. */
   firstApiLevel?: number | string;
+  /** Android's `Build.DEVICE`, e.g. `a56x`: the name the login announces. */
+  codename?: string;
   business?: boolean;
   [key: string]: any;
 }
@@ -120,6 +122,8 @@ export interface WhalibmobStore {
   codePending: boolean;
   /** How many codes this session has asked for. */
   codeAttempts?: number;
+  /** How many times it has asked whether its number exists. */
+  existAttempts?: number;
   /** `true` once a flash call was asked for, which takes the phone permission. */
   phonePermission?: boolean;
   /** Display name announced on connect; `'User'` is the placeholder when none was given. */
