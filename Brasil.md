@@ -4981,7 +4981,7 @@ O fluxo interno completo:
 4. O blob é descriptografado com **AES-256-CBC** usando uma chave HKDF derivada de `"WhatsApp History Keys"`.
 5. O resultado é descomprimido com **zlib** e decodificado de **protobuf** (WAProto v2.3000.x — números de campo verificados contra a definição proto oficial).
 6. Conversas, contatos, nomes de exibição, mapeamentos LID↔PN, **tcTokens** e todas as mensagens **com o conteúdo** são mesclados no store em disco.
-7. Os tcTokens do histórico são semeados no `TcTokenStore` para que a primeira DM de saída depois da reconexão já carregue um nó `<tctoken>` válido (evita o erro 463 na partida a frio). Entre dois tokens, vale o mais novo, como no whatsmeow.
+7. Os tcTokens do histórico são semeados no `TcTokenStore` para que a primeira DM de saída depois da reconexão já carregue um nó `<tctoken>` válido (evita o erro 463 na partida a frio). Entre dois tokens, vale o mais novo.
 8. O segredo que cada mensagem carrega (`messageSecret`) é guardado, para que votos, reações criptografadas e edições em mensagens anteriores ao vínculo ainda possam ser abertos. O salt NCT, o nonce meta do companion e o horário da migração LID do banco de conversas ficam na sessão.
 9. Um recibo `hist_sync` é enviado à sua própria conta, e o evento `history_sync` dispara com o que foi recebido.
 

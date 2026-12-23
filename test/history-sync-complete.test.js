@@ -1,7 +1,7 @@
 'use strict';
 
 // History sync carries more than the list of messages, and protocol messages
-// are acted on and answered as whatsmeow does.
+// are acted on and answered.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');
@@ -178,7 +178,7 @@ test('the NCT salt, meta nonce and LID migration time are kept from a history sy
   assert.equal(c.persisted.length, 1);
 });
 
-test('message secrets from history are kept the way whatsmeow files them', () => {
+test('message secrets from history are filed by chat, sender and id', () => {
   const c = client();
   const sync = H.decodeHistorySync(historySync([
     conversation(THEM, [

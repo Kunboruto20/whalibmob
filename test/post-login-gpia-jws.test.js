@@ -4,8 +4,7 @@
 // asks for a token with <gpia><request nonce>; the client answers with the
 // encrypted envelope {retries, code, packageName, sha256, token, nonce}. The
 // token is a real Google-signed classic Play Integrity token, so the answer only
-// goes out when the frida bridge is present (WA_REVERSE_2026,
-// 12-post-login/gpia-jws.md).
+// goes out when the frida bridge is present.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

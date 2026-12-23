@@ -13,7 +13,7 @@
 //   IntegrityManager.requestIntegrityToken(request)             -> Task<IntegrityTokenResponse>
 //   IntegrityTokenResponse.token()                              -> String (a JWE)
 //
-// See WA_REVERSE_2026 12-post-login/gpia-jws.md. The Play Core classes are
+// The Play Core classes are
 // obfuscated inside the app, so everything below is resolved by reflection,
 // mirroring the standard-integrity resolution in server.js.
 

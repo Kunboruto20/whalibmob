@@ -1,7 +1,7 @@
 'use strict';
 
-// Differences found by putting whalibmob and whatsmeow on either end of the
-// same simulated server and comparing what each sent and understood.
+// Differences found by putting whalibmob and an independent client on either end
+// of the same simulated server and comparing what each sent and understood.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +31,7 @@ const cat = (...b) => Buffer.concat(b);
 const find = (n, d) => (n && Array.isArray(n.content) ? n.content.find(c => c.description === d) : null) || null;
 
 function client(t, answer) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wm-parity-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'web-interop-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const c = new WhalibmobClient({ sessionDir: dir, refreshVersion: false, syncAbPropsOnConnect: false });
   c._store = createNewStore(ME);
@@ -182,7 +182,7 @@ test('contacts, live location, event, album, video note and document caption are
   assert.equal(decode(len(53, len(1, len(7, cat(len(8, 'f.pdf'), len(20, 'cap')))))).caption, 'cap');
 });
 
-test('the envelopes whatsmeow opens are opened', () => {
+test('every message envelope is opened', () => {
   const inner = len(1, 'salut');
   for (const [n, flag] of [[62], [67, 'botInvoke'], [74], [91], [96, 'groupStatus'], [103, 'groupStatus'], [104], [118, 'spoiler'], [134]]) {
     const d = decode(len(n, len(1, inner)));
@@ -209,7 +209,7 @@ test('a business profile is asked for by jid and read from its children', async 
   assert.equal(await client(t, () => new Node('iq', { type: 'result' }, [new Node('business_profile', {}, null)])).queryBusinessProfile(PN), null);
 });
 
-test('channels are created and read with the queries whatsmeow uses', async t => {
+test('channels are created and read with their own queries', async t => {
   const channel = { id: NL, state: { type: 'ACTIVE' }, viewer_metadata: { mute: 'OFF', role: 'OWNER' },
     thread_metadata: { creation_time: '1766000000', invite: 'CODE', name: { text: 'Stiri', id: '1' }, description: { text: 'D' },
       subscribers_count: '12', verification: 'UNVERIFIED' } };

@@ -1,7 +1,7 @@
 'use strict';
 
 // Wire fidelity of the registration POST, against the live WhatsApp Android
-// capture (WA_REVERSE_2026):
+// capture:
 //   • the 51/49 parameters go out in the native client's fixed insertion order;
 //   • the request headers match the native set — no Accept, gzip advertised,
 //     Keep-Alive, and an UPPERCASE request_token;

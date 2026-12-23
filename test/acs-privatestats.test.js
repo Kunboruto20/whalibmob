@@ -5,8 +5,7 @@
 // (native) and version 2 WA_StatusMusic a little later (Java). whalibmob sends
 // both by default. The blinded credentials are valid 32-byte Curve25519 points
 // and the signed results are not consumed — this covers that the requests go out
-// in the right shape, under the right gates (WA_REVERSE_2026,
-// 12-post-login/acs-privatestats.md).
+// in the right shape, under the right gates.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');

@@ -309,7 +309,7 @@ The full internal flow:
 4. The blob is decrypted with **AES-256-CBC** using an HKDF key derived from `"WhatsApp History Keys"`.
 5. The result is decompressed with **zlib** and decoded from **protobuf** (WAProto v2.3000.x — field numbers verified against the official proto definition).
 6. Chats, contacts, push names, LID↔PN mappings, **tcTokens** and every message **with its content** are merged into the disk store.
-7. tcTokens from history are seeded into `TcTokenStore` so the first outbound DM after reconnect already carries a valid `<tctoken>` node (prevents error 463 on cold start). The newer of two tokens wins, as in whatsmeow.
+7. tcTokens from history are seeded into `TcTokenStore` so the first outbound DM after reconnect already carries a valid `<tctoken>` node (prevents error 463 on cold start). The newer of two tokens wins.
 8. The secret each message carries (`messageSecret`) is kept, so votes, encrypted reactions and edits on messages from before the link can still be opened. The NCT salt, the companion meta nonce and the chat DB LID migration time are kept on the session.
 9. A `hist_sync` receipt is sent to your own account, and the `history_sync` event fires with what was received.
 

@@ -1,14 +1,14 @@
 'use strict';
 
 // Fidelity of the registration/attestation fields against the live WhatsApp
-// Android captures (WA_REVERSE_2026):
+// Android captures:
 //   • the Play Integrity requestHash is the raw public authkey, not a hash of it
-//     (05-integrity/_gg.md);
+//    ;
 //   • gpia is the 8-field APK-attestation blob, carrying the same (code, token)
-//     pair as _gg (05-integrity/gpia.md);
-//   • _gi is reused byte-for-byte across /code and /register (05-integrity/_gi.md);
+//     pair as _gg;
+//   • _gi is reused byte-for-byte across /code and /register;
 //   • inside the post-login integrity_payload _ga.bi keeps bare slashes while
-//     every other value is escaped (12-post-login/integrity-payload.md).
+//     every other value is escaped.
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');
