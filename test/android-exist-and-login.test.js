@@ -191,3 +191,47 @@ test('creating a session never writes into the shared profile', () => {
     osBuildNumber: 'B', ram: '11', osBuildIncremental: 'S936BXXU1AZK1' };
   assert.equal(create(mine).device.osBuildIncremental, 'S936BXXU1AZK1', 'a stated firmware stands');
 });
+
+// Field number -> { type, value } of a protobuf message, one level deep.
+function wire(buf) {
+  let o = 0; const out = {};
+  const varint = () => { let v = 0n, s = 0n, x; do { x = buf[o++]; v |= BigInt(x & 0x7f) << s; s += 7n; } while (x & 0x80); return Number(v); };
+  while (o < buf.length) {
+    const tag = varint(); const type = tag & 7; let value;
+    if (type === 0) value = varint();
+    else if (type === 2) { const n = varint(); value = buf.subarray(o, o + n); o += n; }
+    else if (type === 5) { value = buf.readUInt32LE(o); o += 4; }
+    else throw new Error('unexpected wire type ' + type);
+    out[tag >> 3] = { type, value };
+  }
+  return out;
+}
+
+test('an Android login writes sessionId and connectionSequenceInfo as fixed32, and connectReason 6', () => {
+  const { buildLoginPayload } = require('../lib/noise');
+  const old = storeToJson(create());
+  delete old.device.codename;
+  const seen = new Set();
+  for (const s of [create(), create('pixel9pro'), storeFromJson(old)]) {
+    for (let i = 0; i < 20; i++) {
+      const p = wire(buildLoginPayload(s, '2.26.49.78', false));
+      assert.equal(p[9].type, 5);
+      assert.ok(p[9].value >= 0 && p[9].value <= 0x7fffffff);
+      seen.add(p[9].value);
+      assert.deepEqual(p[43], { type: 5, value: 5 });
+      assert.deepEqual(p[13], { type: 0, value: 6 });
+      assert.deepEqual([p[1].value, p[10].value, p[12].value, p[24].value, p[44].value], [Number(PHONE), 0, 1, 0, 0]);
+      assert.equal(wire(p[5].value)[1].value, 0, 'platform ANDROID');
+    }
+  }
+  assert.ok(seen.size > 50, 'a new sessionId for each connection');
+});
+
+test('an iPhone login keeps the encoding it had', () => {
+  const { buildLoginPayload } = require('../lib/noise');
+  const p = wire(buildLoginPayload(create('iphone18promax'), '2.26.49.75', true));
+  assert.equal(p[9].type, 0);
+  assert.deepEqual(p[43], { type: 0, value: 5 });
+  assert.deepEqual(p[13], { type: 0, value: 1 });
+  assert.equal(p[10].value, 1);
+});
