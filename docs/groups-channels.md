@@ -20,6 +20,19 @@ console.log('subject', group.subject)   // 'My Group'
 console.log('members', group.participants.map(p => p.jid))
 ```
 
+It throws when the server refuses. A third argument sets the group up from the start:
+
+```js
+await client.createGroup('My Group', ['919634847671'], {
+  announce:             true,          // only admins can send messages
+  locked:               true,          // only admins can edit the group info
+  ephemeralSeconds:     86400,         // disappearing messages
+  joinApprovalRequired: true,          // new members wait for an admin's approval
+  memberAddMode:        'admin_add',   // 'admin_add' | 'all_member_add'
+  linkedParentJid:      '120363000000000001@g.us'   // create it inside this community
+})
+```
+
 ### Add / Remove or Demote / Promote
 
 Each of these returns one result per participant — the ones that went through
@@ -107,6 +120,11 @@ await client.setGroupMemberAddMode(g, 'admin_add')   // 'admin_add' | 'all_membe
 
 Each throws when the server refuses (for example when you are not an admin).
 
+`changeGroupSubject()`, `changeGroupDescription()`, `leaveGroup()` and
+`changeEphemeralTimer()` on a group do not throw on a refusal: they resolve to
+the server's raw answer (`attrs.type` is `'error'` when it refused), or to
+`null` when none came.
+
 ### Leave a Group
 
 ```js
@@ -117,7 +135,7 @@ await client.leaveGroup('120363000000000000@g.us')
 
 ```js
 const link = await client.queryGroupInviteLink('120363000000000000@g.us')
-// e.g. 'https://chat.whatsapp.com/AbCdEfGhIjK'
+// e.g. 'https://chat.whatsapp.com/AbCdEfGhIjK', or null when the server refuses
 console.log(link)
 ```
 
@@ -158,6 +176,7 @@ const info = await client.queryGroupInviteInfo('AbCdEfGhIjKlMnOpQrStUv')
 // or pass the full URL — the code is extracted automatically
 const sameInfo = await client.queryGroupInviteInfo('https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv')
 
+// null when the link is refused or nothing answers; otherwise the same object as getGroupMetadata, shortened here
 console.log(info)
 // {
 //   jid:          '120363000000000000@g.us',
@@ -247,7 +266,7 @@ The metadata is cached for a few minutes. To read past the cache:
 ```js
 await client.getGroupMetadata(groupJid, { force: true })   // ask the server now
 client.invalidateGroupMetadata(groupJid)                   // the next read asks the server
-const members = await client.refreshGroupMembers(groupJid) // just the participants array
+const members = await client.refreshGroupMembers(groupJid) // just the participants array; comes from the cache when it is there
 ```
 
 ### Get Request Join List
@@ -385,7 +404,7 @@ sub-groups plus an automatic general-chat group.
 
 ```js
 const community = await client.createCommunity('My Community', 'A place for discussion')
-// community.jid  — e.g. 120363000000000001@g.us
+// community.jid  — e.g. 120363000000000001@g.us (community is null when the server refuses)
 ```
 
 ### Deactivate / Delete a Community
@@ -432,7 +451,7 @@ Newsletters are one-to-many broadcast channels.  Only the owner can post; anyone
 
 ```js
 const nl = await client.createNewsletter('Tech News', 'Daily updates on tech')
-// nl.jid — e.g. 120363000000000004@newsletter
+// nl.jid — e.g. 120363000000000004@newsletter (nl is null when the server refuses)
 ```
 
 ### Join / Leave a Newsletter
@@ -446,7 +465,7 @@ await client.leaveNewsletter('120363000000000004@newsletter')
 
 ```js
 const meta = await client.queryNewsletterMetadata('120363000000000004@newsletter')
-// { jid, name, description, subscriberCount }
+// { jid, name, description, subscriberCount, creationTime }, or null when the server gives no data
 ```
 
 ### Update Newsletter Description
@@ -466,7 +485,8 @@ await client.sendNewsletterText('120363000000000004@newsletter', 'Breaking: What
 Channel posts are not end-to-end encrypted, so they can be read for any channel, followed or not.
 
 ```js
-const posts = await client.getNewsletterMessages('120363000000000004@newsletter', { count: 20 })
+const jid   = '120363000000000004@newsletter'
+const posts = await client.getNewsletterMessages(jid, { count: 20 })
 for (const p of posts) {
   console.log(p.serverId, p.decoded?.text, p.viewsCount, p.reactionCounts)   // { '❤️': 3 } or null
 }
@@ -560,6 +580,10 @@ const settings = await client.getPushConfig()
   - Example: `919634847671@s.whatsapp.net`
 - Groups: `[groupid]@g.us`
   - Example: `120363000000000000@g.us`
+- LIDs (WhatsApp's private id for a person): `[id]@lid`
+  - Example: `112713111982325@lid`
+- Channels: `[id]@newsletter`
+  - Example: `120363000000000004@newsletter`
 - Status broadcast: `status@broadcast`
 - Broadcast lists: `[timestamp]@broadcast`
 

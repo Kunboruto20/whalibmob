@@ -6,7 +6,7 @@
 
 ## CLI — Interactive Shell Commands
 
-After running `wa connect <phone>`, every feature of the library is available as a `/command`. Type `/help` at any time to see all commands.
+After running `wa connect <phone>`, the most used features of the library are available as `/commands`. Type `/help` at any time to see all commands.
 
 > [!NOTE]
 > JIDs can be written as plain phone numbers (e.g. `919634847671`) — the shell automatically appends `@s.whatsapp.net`. For groups, use the full `@g.us` JID.
@@ -17,7 +17,8 @@ After running `wa connect <phone>`, every feature of the library is available as
 
 ```sh
 wa> /send 919634847671 Hello, how are you?
-sent  3EB0ABCDEF123456
+sending...
+sent  3EB0ABCDEF123456  (184ms)
 
 # to a group
 wa> /send 120363000000000000@g.us Hello everyone!
@@ -49,7 +50,7 @@ wa> /audio 919634847671 ./song.mp3
 
 #### Send Voice Note
 
-Sends the file as a push-to-talk voice note with waveform:
+Sends the file as it is, as a push-to-talk voice note, so it should already be OGG/Opus:
 
 ```sh
 wa> /ptt 919634847671 ./voice.ogg
@@ -89,7 +90,7 @@ wa> /poll 120363000000000000@g.us Pick your favourites | Red | Green | Blue
 ```sh
 wa> /react 919634847671 3EB0ABCDEF123456 👍
 
-# remove a reaction — pass a space or empty string
+# send a blank reaction: a quoted space (an empty "" is refused with the usage line)
 wa> /react 919634847671 3EB0ABCDEF123456 " "
 ```
 
@@ -107,10 +108,10 @@ wa> /edit 919634847671 3EB0ABCDEF123456 Corrected text here
 #### Delete a Message
 
 ```sh
-# delete for yourself only
+# forget it here only: nothing is sent, so your phone keeps it
 wa> /delete 919634847671 3EB0ABCDEF123456
 
-# delete for everyone (revoke)
+# delete for everyone (revoke), for a message you sent
 wa> /delete 919634847671 3EB0ABCDEF123456 all
 ```
 
@@ -120,6 +121,10 @@ Posts a text Status visible to your contacts:
 
 ```sh
 wa> /status Good morning everyone!
+status posted  3EB0ABCDEF123456
+
+# or a file: image, video or audio
+wa> /status image ./photo.jpg Look at this!
 ```
 
 #### Forward a Message
@@ -132,7 +137,7 @@ wa> /forward 919634847671 This message was forwarded
 
 #### Reply to a Message (CLI)
 
-Quote and reply to a specific message. You need the message ID (shown as `id:` in the receive log) and the sender's JID.
+Quote and reply to a specific message. You need the message ID (shown as `id` in the receive log) and the sender's JID.
 
 ```sh
 # DM — senderJid is the same as the chat JID
@@ -173,18 +178,10 @@ Send a contact card. The vCard string must follow the vCard v3 format. Wrap it i
 wa> /vcard 919634847671 "Alice Smith" "BEGIN:VCARD\nVERSION:3.0\nFN:Alice Smith\nTEL;TYPE=CELL:+919634847671\nEND:VCARD"
 ```
 
-For multi-line vCards it is easiest to store the string in a shell variable:
-
-```sh
-VCARD="BEGIN:VCARD
-VERSION:3.0
-FN:Alice Smith
-TEL;TYPE=CELL:+919634847671
-EMAIL:alice@example.com
-END:VCARD"
-
-wa> /vcard 919634847671 "Alice Smith" "$VCARD"
-```
+The text goes out exactly as typed: the `wa>` prompt does not turn `\n` into line
+breaks, and it does not expand shell variables such as `$VCARD`. A vCard needs
+real line breaks, so send it from Node.js with
+[`client.sendContact()`](messaging.md#contact-message-vcard).
 
 #### Send Interactive Messages (CLI)
 
@@ -269,7 +266,8 @@ subscribed to 919634847671@s.whatsapp.net
 
 ```sh
 wa> /name My Bot Name
-name updated
+name announced and saved for reconnect; linked-device App State write unconfirmed
+the other phone may refresh its ~name when it receives your next message
 ```
 
 #### CLI Change About Text
@@ -307,11 +305,23 @@ wa> /privacy status contacts
 wa> /privacy online match_last_seen
 wa> /privacy read_receipts none
 wa> /privacy groups_add contacts
+privacy updated  groups_add = contacts
+
+# with nothing after it: show the current settings
+wa> /privacy
 ```
 
-Available types: `last_seen` · `profile_picture` · `status` · `online` · `read_receipts` · `groups_add`
+Each type takes only its own values; anything else is refused before it is sent:
 
-Available values: `all` · `contacts` · `contact_blacklist` · `none` · `match_last_seen`
+| Type | Values |
+|---|---|
+| `last_seen` · `profile_picture` · `status` · `groups_add` | `all` · `contacts` · `contact_blacklist` · `none` |
+| `read_receipts` | `all` · `none` |
+| `online` | `all` · `match_last_seen` |
+| `call_add` | `all` · `known` |
+| `messages` | `all` · `contacts` |
+| `defense` | `on_standard` · `off` |
+| `stickers` | `contacts` · `contact_allowlist` · `none` |
 
 #### CLI Account Email (recovery address)
 
@@ -319,10 +329,9 @@ An account can carry an email address, used to get back in if the number is lost
 or the two-step PIN is forgotten.
 
 > [!NOTE]
-> This is **not** a way to receive the registration code. There is no email
-> delivery at the code-request step — register the number first (`--method sms`,
-> `voice`, `wa_old` or `flash`), connect, and only then bind an email. It works
-> on a **primary** account; a companion (QR/pairing) link cannot use it.
+> `/email` does **not** request the registration code. Register the number first
+> (`--method sms`, `voice`, `wa_old`, `flash` or `email_otp`), connect, and only
+> then bind an email. It works on a **primary** account; a companion (QR/pairing) link cannot use it.
 
 Bind the address, ask for a code, read it from your inbox, submit it, confirm:
 
@@ -365,6 +374,8 @@ With a recovery email, a code is sent to the address:
 
 ```sh
 wa> /2fa set 123456 name@example.com
+  two-step PIN set (enabled)
+  recovery email bound: name@example.com
   code sent — check the inbox, then:  /2fa verify <code>
 ```
 
@@ -398,11 +409,13 @@ Checks multiple phone numbers (plain digits, no `+`) and lists which ones are re
 
 ```sh
 wa> /whatsapp 919634847671 12345678901
-  has whatsapp (1)
+checking...
+  has WhatsApp (1)
     919634847671@s.whatsapp.net
-  not found (1)
-    12345678901
 ```
+
+Numbers without WhatsApp are left out of the list; when none has it, it prints
+`none of those numbers have WhatsApp`.
 
 #### Get Profile Picture URL
 
@@ -411,6 +424,10 @@ Returns the CDN URL for a contact's or group's profile picture:
 ```sh
 wa> /picture 919634847671
   https://mmg.whatsapp.net/v/...
+  id  1753912045
+
+# with a file name, download it too
+wa> /picture 919634847671 ./avatar.jpg
 
 wa> /picture 120363000000000000@g.us
   https://mmg.whatsapp.net/v/...
@@ -447,6 +464,10 @@ pinned  (this session only — no app state key)
 ```sh
 wa> /read   919634847671
 wa> /unread 919634847671
+
+# with message ids: send read receipts for those messages instead
+wa> /read 919634847671 3EB0ABCDEF123456
+marked read  1 message(s) in 919634847671@s.whatsapp.net
 ```
 
 Incoming messages are marked read as they arrive, which is what senders see as
@@ -573,7 +594,7 @@ wa> /restriction --once
 
 To check the display without waiting to be restricted, `--demo` counts down a
 made-up restriction. Nothing is sent, nothing is asked of the server, and
-nothing is left behind when it ends:
+nothing is left behind when it ends. It needs a connected session:
 
 ```sh
 wa> /restriction --demo
@@ -600,8 +621,8 @@ checking account restriction...
   ──────────────────────────────────────────────────
 ```
 
-You do not have to run it to find out. A refused send checks by itself, and the
-shell prints the change as it happens:
+You do not have to run it to find out. When the server announces that a
+restriction started or was lifted, the shell prints it:
 
 ```sh
   ACCOUNT RESTRICTED — too many people you messaged blocked or reported you, 04:59:58 remaining
@@ -634,11 +655,11 @@ Sets the global default ephemeral timer applied to all **new** chats:
 
 ```sh
 wa> /ephemeral-default 86400
-default ephemeral set  86400
+default ephemeral timer set to 86400s for all new chats
 
 # turn off
 wa> /ephemeral-default 0
-default ephemeral set  0
+default ephemeral timer set to 0s for all new chats
 ```
 
 Accepts the same values as `/ephemeral`: 0, 86400, 604800, 7776000.
@@ -647,10 +668,10 @@ Accepts the same values as `/ephemeral`: 0, 86400, 604800, 7776000.
 
 ```sh
 wa> /block   919634847671
-blocked  919634847671@s.whatsapp.net
+blocked  919634847671@s.whatsapp.net  (2 blocked in total)
 
 wa> /unblock 919634847671
-unblocked  919634847671@s.whatsapp.net
+unblocked  919634847671@s.whatsapp.net  (1 blocked in total)
 ```
 
 #### Show Block List
@@ -696,8 +717,9 @@ wa> /group remove 120363000000000000@g.us 919634847671
   removed  919634847671@s.whatsapp.net
 ```
 
-Multiple participants can be listed, separated by spaces. Every participant is
-reported on its own line, because the server decides each one separately.
+Multiple participants can be listed, separated by spaces. The server decides each
+one separately: those that went through share one line, and each one that failed
+has its own line with the reason.
 
 #### Promote / Demote Admins
 
@@ -746,11 +768,12 @@ Invalidates the current invite link and generates a new one:
 ```sh
 wa> /group revoke 120363000000000000@g.us
 invite link revoked
+  new link  https://chat.whatsapp.com/ZyXwVuTsRqPoNmLkJiHgFe
 ```
 
 #### Join a Group by Invite Code
 
-Pass only the code part — do not include `https://chat.whatsapp.com/`:
+Pass the code or the full `https://chat.whatsapp.com/` link. When the group needs admin approval, it prints `join request sent` instead of `joined`:
 
 ```sh
 wa> /group join AbCdEfGhIjKlMnOpQrStUv
@@ -763,11 +786,12 @@ Preview a group's metadata from an invite link **before** joining. Accepts the b
 
 ```sh
 wa> /group invite-info AbCdEfGhIjKlMnOpQrStUv
+querying group info from invite link...
   ────────────────────────────────────────────────────────
   jid                   120363000000000000@g.us
   subject               My Group
   creator               919634847671@s.whatsapp.net
-  created               2024-01-15 10:30:00
+  created               2024-01-15T10:30:00.000Z
   description           Group description here
   participants          (3)
     919634847671@s.whatsapp.net  [admin]
@@ -804,9 +828,11 @@ wa> /group meta 120363000000000000@g.us
 ```
 
 A participant addressed by LID is shown with the phone number behind it when
-the server sends one. Two more lines appear only when they apply:
+the server sends one. Four more lines appear only when they apply:
 
 ```sh
+  community             yes
+  part of               120363000000000001@g.us
   suspended             yes — this group has been taken down
   incognito             yes — phone numbers are hidden
 ```
@@ -816,14 +842,26 @@ worth checking here before hunting for the cause elsewhere.
 
 #### List All Groups
 
-Fetches all groups you are a member of and prints a numbered list:
+Fetches all groups you are a member of and prints the details of each one:
 
 ```sh
 wa> /groups
-  groups (3)
-    1  120363000000000000@g.us  My Project Group  (5 members)
-    2  120363111111111111@g.us  Family Chat        (12 members)
-    3  120363222222222222@g.us  Friends            (8 members)
+fetching all groups...
+  total: 1 group(s)
+
+  ────────────────────────────────────────────────────────
+  jid                   120363000000000000@g.us
+  subject               My Project Group
+  creator               919634847671@s.whatsapp.net
+  created               2024-01-15T10:30:00.000Z
+  description           —
+  ephemeral             off
+  admins only send      no
+  admins only edit      yes
+  participants          (2)
+    919634847671@s.whatsapp.net  [admin]
+    12345678901@s.whatsapp.net
+  ────────────────────────────────────────────────────────
 ```
 
 #### List Group Participants
@@ -880,10 +918,12 @@ wa> /group add-invite 120363000000000000@g.us 919634847671 12345678901
 An invitation that arrives for you shows the command that accepts it:
 
 ```sh
-  message from      919634847671@s.whatsapp.net
-  id                3EB0A1B2C3D4
-  type              group invitation  My Group
-  accept with       /group accept-invite 120363000000000000@g.us 919634847671@s.whatsapp.net AbCdEfGh 1790000000
+  ────────────────────────────────────────────────────────
+  time                  2026-07-20 09:12:00
+  from                  919634847671@s.whatsapp.net
+  id                    3EB0A1B2C3D4
+  type                  group invitation  My Group
+  accept with           /group accept-invite 120363000000000000@g.us 919634847671@s.whatsapp.net AbCdEfGh 1790000000
 ```
 
 ```sh
@@ -950,7 +990,7 @@ Newsletters are one-to-many broadcast channels. Only the owner can post; anyone 
 
 ```sh
 # create a new channel
-wa> /newsletter create Tech News Daily tips about technology
+wa> /newsletter create "Tech News" Daily tips about technology
 
 # subscribe to a channel
 wa> /newsletter join 120363000000000004@newsletter
@@ -1008,6 +1048,11 @@ wa> /reg check 919634847671
 wa> /reg code 919634847671
 wa> /reg code 919634847671 voice
 wa> /reg code 919634847671 wa_old
+wa> /reg code 919634847671 email_otp
+wa> /reg code 919634847671 flash      # Android only
+
+# request a code and wait up to 3 minutes for it to arrive over push
+wa> /reg push 919634847671
 
 # register with a display name — what people who have not saved
 # your number see. Quote it if it has spaces.
@@ -1015,7 +1060,9 @@ wa> /reg code 919634847671 --name "Ricardo Trade"
 
 # confirm the code received
 wa> /reg confirm 919634847671 123456
+verifying...
 registered  session saved to /home/user/.waSession/919634847671/919634847671.json
+  name        Ricardo Trade  (announced on every connect)
 now run: /connect 919634847671
 ```
 
@@ -1042,7 +1089,8 @@ WA_OS=android WA_DEVICE=samsung-s25-ultra wa
 ```
 ```sh
 wa> /reg code 919634847671
-no Android token material yet — fetching the WhatsApp APK from Google Play
+requesting sms code for +919634847671...
+no Android token material yet — fetching com.whatsapp from Google Play
   ...
   status  sent
 wa> /reg confirm 919634847671 123456
@@ -1067,7 +1115,7 @@ wa> /connect 919634847671
 wa> /connect 919634847671 sms
 wa> /connect 919634847671 pair
 
-# link to an existing account by 8-digit pairing code
+# link to an existing account by 8-character pairing code
 wa> /pair 919634847671
 
 # or link by scanning a QR drawn in the terminal (/qr works too)
@@ -1093,9 +1141,13 @@ now connect with the number WhatsApp uses:
 
 # show current session info
 wa> /session
-  phone                   919634847671
-  name                    My Bot
-  session                 /home/user/.waSession
+  ────────────────────────────────────────────────────────
+  phone                 919634847671
+  mode                  mobile / primary
+  jid                   919634847671@s.whatsapp.net
+  name                  My Bot
+  session               /home/user/.waSession
+  ────────────────────────────────────────────────────────
 
 # show all available commands
 wa> /help
@@ -1172,9 +1224,10 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/edit <jid> <msgId> <text>` | Edit a sent message |
 | `/delete <jid> <msgId> [all]` | Delete a message (add `all` for everyone) |
 | `/status <text>` | Post a Status / Story |
+| `/status image\|video\|audio <file> [caption]` | Post a media Status / Story |
 | `/forward <jid> <text>` | Send with forwarded flag |
 | `/reply <jid> <msgId> <senderJid> <text>` | Reply quoting a specific message |
-| `/location <jid> <lat> <lon> [name] [| address]` | Send a GPS location pin |
+| `/location <jid> <lat> <lon> [name] [\| address]` | Send a GPS location pin |
 | `/vcard <jid> <displayName> <vcard>` | Send a contact card (vCard v3) |
 | `/button <jid> <text> \| <Label>=<target> \| …` | Card with buttons: link, call, copy, location, up to 10 quick replies (`/card` too) |
 | `/list <jid> <text> \| --button <label> \| # <Section> \| <id>=<Title> ~ <desc> \| …` | List menu |
@@ -1192,14 +1245,24 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | **Profile** | |
 | `/name <text>` | Change your display name |
 | `/about <text>` | Change your bio / about text |
-| `/photo <file>` | Change your profile picture |
-| `/privacy <type> <value>` | Change a privacy setting |
+| `/photo <file>\|remove` | Change or remove your profile picture |
+| `/privacy [<type> <value>]` | Show the privacy settings, or change one |
+| `/email status` | Show the recovery email and whether it is verified |
+| `/email set <address>` | Bind or change the recovery email |
+| `/email request [lg] [lc]` | Send a code to that email |
+| `/email verify <code>` | Submit the code |
+| `/email confirm` | Confirm the email after verifying |
+| `/2fa status` | Show whether a two-step PIN is set |
+| `/2fa set <pin> [email]` | Set the PIN; with an email, bind it and send a code |
+| `/2fa verify <code>` | Submit the emailed code and confirm the email |
+| `/2fa remove` | Turn the PIN off |
 | **Contacts** | |
 | `/whatsapp <phone...>` | Check which numbers have WhatsApp |
-| `/picture <jid>` | Get profile picture CDN URL |
+| `/picture <jid> [file]` | Get profile picture CDN URL; with a file, download it |
 | `/contact about <jid>` | Get bio / about text of a contact |
 | **Chat Management** | |
 | `/read <jid>` | Mark chat as read |
+| `/read <jid> <msgId...>` | Send read receipts for those messages |
 | `/unread <jid>` | Mark chat as unread |
 | `/autoread on\|off` | Send read receipts for incoming messages automatically (on by default) |
 | `/mute <jid> [minutes]` | Mute a chat (indefinitely if no minutes given) |
@@ -1233,7 +1296,7 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/group photo <jid> <file>` | Change group picture |
 | `/group invite <jid>` | Get invite link |
 | `/group revoke <jid>` | Revoke invite link |
-| `/group join <code>` | Join group by invite code |
+| `/group join <code\|link>` | Join group by invite code or link |
 | `/group invite-info <code\|url>` | Preview group metadata from an invite link (without joining) |
 | `/groups` | List all groups you are a member of |
 | `/group meta <jid>` | Query group metadata |
@@ -1241,6 +1304,11 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/group pending <jid>` | List pending join requests |
 | `/group approve <jid> <member...>` | Approve pending join requests |
 | `/group reject <jid> <member...>` | Reject pending join requests |
+| `/group add-invite <jid> <member...>` | Add participants, and invite whoever cannot be added |
+| `/group send-invite <jid> <member> <code> <expiration>` | Send a personal invitation |
+| `/group preview-invite <jid> <inviter> <code> [expiration]` | Preview a group from a personal invitation |
+| `/group accept-invite <jid> <inviter> <code> [expiration]` | Accept a personal invitation |
+| `/group revoke-invite <jid> <member>` | Withdraw a personal invitation |
 | `/group settings <jid> <setting> <policy>` | Change group setting |
 | **Community** | |
 | `/community create <subject> [description]` | Create a community |
@@ -1258,7 +1326,8 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/biz <phone\|jid>` | Query business profile of a WhatsApp Business account |
 | **Registration** | |
 | `/reg check <phone>` | Check if number has WhatsApp |
-| `/reg code <phone> [method] [--name "Name"]` | Request verification code, optionally naming the account |
+| `/reg code <phone> [sms\|voice\|wa_old\|flash\|email_otp] [--name "Name"]` | Request verification code, optionally naming the account |
+| `/reg push <phone> [sms\|voice] [--name "Name"]` | Request a code, wait for it over push, and confirm it |
 | `/reg confirm <phone> <code> [--name "Name"]` | Complete registration |
 | **Companions (primary only)** | |
 | `/link-invitations` | List the pairing requests waiting from WhatsApp Web |
@@ -1272,7 +1341,7 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/link-unlock` | Break a link-journal lock left by a program that is gone |
 | **Connection** | |
 | `/connect <phone> [sms\|pair]` | Connect to WhatsApp — picks the method from the session files when unset |
-| `/pair <phone> [code]` | Link to an existing account by 8-digit pairing code |
+| `/pair <phone> [code]` | Link to an existing account by 8-character pairing code |
 | `/qrcode <phone>` | Link to an existing account by scanning a QR drawn in the terminal (`/qr` is the same) |
 | `/fixnumber` | Re-file the session under the number WhatsApp uses, after `/connect` reported a mismatch |
 | `/disconnect` | Disconnect current session |

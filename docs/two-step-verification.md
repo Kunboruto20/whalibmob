@@ -71,7 +71,7 @@ Removing the PIN leaves the recovery email in place.
 | Command | What it does |
 |---|---|
 | `/2fa status` | Shows whether a PIN is set, and the recovery email with its verified/confirmed state |
-| `/2fa set <pin>` | Sets or changes the PIN. Exactly six digits; spaces are ignored |
+| `/2fa set <pin>` | Sets or changes the PIN. Exactly six digits, typed without spaces: a second word is read as the email |
 | `/2fa set <pin> <email>` | Sets the PIN, binds the email and sends a code to it |
 | `/2fa verify <code>` | Submits the emailed code and confirms the email. `298-409` and `298409` both work |
 | `/2fa remove` | Turns two-step verification off |
@@ -200,8 +200,8 @@ main().catch(err => {
 })
 ```
 
-Run it with the PIN in the environment, not on the command line history of a
-shared machine:
+Run it with the PIN in the environment, so that it is not in the source. This line
+stays in your shell history: clear it afterwards on a shared machine.
 
 ```sh
 WA_2FA_PIN=123456 WA_2FA_EMAIL=name@example.com node secure-account.js
@@ -214,11 +214,12 @@ the verified email, or by waiting out WhatsApp's reset period.
 
 ## Errors
 
-The PIN and email calls share the account channel, so they fail the same way:
+The PIN and email calls share the account channel, so they fail the same way. The
+numbers are `err.output.statusCode`; the `EMAIL_IQ_*` names are `err.code`:
 
 | Error | Meaning |
 |---|---|
-| `400` | The PIN is not six digits, or the email is over 320 characters (checked locally, nothing sent) |
+| `400` | The PIN or the emailed code is not six digits, or the email is over 320 characters (checked locally, nothing sent) |
 | `405` | The session is a companion link, not a primary account |
 | `428` | Not connected |
 | `403` | The server does not allow the change for this account |

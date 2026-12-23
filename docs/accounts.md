@@ -61,10 +61,12 @@ Some numbers come back from `/register` like this:
 
 The code was not refused and the account was found — WhatsApp is asking for an age signal that only a real app-store install carries, and will not finish without it. Brazilian numbers are where this turns up in practice.
 
-The first thing to try is the Android device profile. The iOS registration request carries six fields and none of them says anything about consent, terms or age; the Android one carries `tos_version`, `education_screen_displayed` and `clicked_education_link`.
+The first thing to try is the Android device profile. Its code request carries `education_screen_displayed` and `clicked_education_link`, which the iOS one does not. A session keeps the phone it was started with, so move the number's folder away first, then ask for a new code and confirm it:
 
 ```sh
-WA_OS=android wa registration --code 5571976034186
+mv ~/.waSession/5571976034186 ~/5571976034186.old
+WA_OS=android wa registration --request-code 5571976034186
+wa registration --register 5571976034186 --code 123456
 ```
 
 If that is refused too, the number has to go through the real app once, on a phone, before it can be registered here.

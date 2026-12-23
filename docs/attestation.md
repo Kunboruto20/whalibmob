@@ -59,9 +59,9 @@ The code, and the per-platform setup:
 - **[`lib/Attestation.js`](https://github.com/Kunboruto20/whalibmob/blob/main/lib/Attestation.js)** — the client that talks to the device
 
 > [!NOTE]
-> **None of this is required.** Leave `WA_FRIDA_HOST` unset and whalibmob sends
-> the same empty low-trust attestation fields the native client sends when its
-> own integrity minting fails — which the server tolerates. Registration works
+> **None of this is required.** Leave `WA_FRIDA_HOST` unset and an Android
+> registration says that no integrity token was available, the way the native
+> client does when its own minting fails; an iOS one carries no attestation. Registration works
 > without a rooted phone anywhere in sight. Attaching a device raises the trust
 > score, which is what helps when a number keeps hitting `no_routes` or a block
 > screen.

@@ -8,11 +8,11 @@
 
 Every WhatsApp on a real phone holds a push token. It is the address the push network uses to wake the app, and no install exists without one — so a registration that ships no `push_token` describes a WhatsApp that cannot be notified, which is a device that does not exist.
 
-**Which token you get follows from the profile.** Which push network an install uses follows from its platform: Android holds a *Firebase* token and keeps a stream open to Google, iOS holds an *APNs* token and keeps one open to Apple. They are not interchangeable, and the registration server sees both the token and the User-Agent naming the platform that sent it — an iPhone presenting a Firebase token describes a device nobody ships. Both sides are implemented, and the right one is chosen from `WA_OS` without you asking for it. A profile that is neither sends no `push_token` at all, which is the correct thing for a client with no push line.
+**Which token you get follows from the profile.** Which push network an install uses follows from its platform: Android holds a *Firebase* token and keeps a stream open to Google, iOS holds an *APNs* token and keeps one open to Apple. They are not interchangeable, and the registration server sees both the token and the User-Agent naming the platform that sent it — an iPhone presenting a Firebase token describes a device nobody ships. Both sides are implemented, and the right one is chosen from the phone the session registers as, without you asking for it. A profile that is neither sends no `push_token` at all, which is the correct thing for a client with no push line.
 
 The token does two distinct jobs, and it is easy to conflate them:
 
-1. **It makes the registration look real — always.** Every `/code` request now carries the token, whichever delivery method you ask for. The server sees an install that can be reached, not a headless client. This is the reason the token matters, and it applies to `sms`, `voice`, `wa_old` — all of them.
+1. **It makes the registration look real — always.** On Android every registration request carries the token, whichever delivery method you ask for. On iOS only the `/exist` check does, and `requestSmsCode()` does not make one: from Node.js, call `await checkIfRegistered(store)` before it. The server sees an install that can be reached, not a headless client. This is the reason the token matters, and it applies to `sms`, `voice`, `wa_old` — all of them.
 2. **It can carry the code itself — sometimes.** Because you handed WhatsApp a direct line, WhatsApp *may* also push the six-digit code silently down it, so the app fills the code in on its own. This is why the code auto-completes on a real phone before you have read the SMS. It happens *alongside* the method you chose, not instead of it.
 
 The delivery method and the push are not alternatives. You still choose how a human receives the code (`sms`, `voice`, `wa_old`); the push, when it comes, is a second silent copy of that same code sent straight to the app.
@@ -73,14 +73,18 @@ The order matters. Open the listener **first**, so the line is live before the c
 const { receivePushCode, requestSmsCode, verifyCode } = require('whalibmob')
 
 // 1. open the listener first, so the push has somewhere to land
-const codePromise = receivePushCode(store, store.device, { timeoutMs: 180000 })
+let codePromise
+await new Promise(ready => {
+  codePromise = receivePushCode(store, store.device, { timeoutMs: 180000, onReady: ready })
+  codePromise.then(ready)   // the listener gave up: carry on without it
+})
 
 // 2. request the code — any method. The push, if it comes, is a copy of it.
 await requestSmsCode(store, 'sms')          // or 'voice', 'wa_old', …
 
 // 3. if the push arrives, the code is here with nothing typed
 const code = await codePromise
-if (code) await verifyCode(store, code)
+if (code) await verifyCode(store, code)   // then set store.registered = true and saveStore()
 else      { /* no push — read the code from SMS / the existing WhatsApp, then verifyCode */ }
 ```
 

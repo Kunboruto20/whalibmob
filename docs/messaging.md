@@ -35,7 +35,8 @@ It works the same in both modes, and that is the point: the CDN applies a
 browser check on the way **down** as well as on the way up, so a companion has to
 identify itself as one here too. Doing this by hand means knowing that, and
 knowing which HKDF key name each media type derives from — a voice note derives
-from the PTT keys and a GIF from the video ones, not from their own. Get either
+from the audio keys, a GIF from the video ones and a sticker from the image ones,
+not from their own. Get either
 wrong and the download is refused or the decryption yields garbage.
 
 The whole message object is accepted as well as its `decoded` half, so
@@ -147,29 +148,39 @@ messages that arrive through history sync long after they were sent.
 The sender's phone still has the original, and can be asked to upload it again:
 
 ```js
-client.on('media_retry', (notification) => {
-  const result = client.decryptMediaRetry(notification, mediaKey)
+const waiting = new Map()   // message id -> decoded message
+
+client.on('media_retry', async (notification) => {
+  const d = waiting.get(notification.messageId)
+  if (!d) return
+  waiting.delete(notification.messageId)
+
+  const result = client.decryptMediaRetry(notification, d.mediaKey)
   if (result.ok) {
-    // fresh location — download it the usual way
-    console.log('re-uploaded at', result.directPath)
+    // fresh location — download it the usual way, without the old url
+    const bytes = await client.downloadMedia({ ...d, url: null, directPath: result.directPath })
   } else {
     // the phone no longer has it either; nothing further to try
   }
 })
 
-try {
-  await client.downloadMedia(msg)
-} catch (err) {
-  if (/404|410/.test(err.message)) {
+client.on('message', async (msg) => {
+  const d = msg.decoded
+  if (!d || !d.mediaKey) return
+  try {
+    await client.downloadMedia(d)
+  } catch (err) {
+    if (!/404|410/.test(err.message)) return
+    waiting.set(msg.id, d)
     await client.requestMediaRetry({
-      id:          msg.key.id,
-      chatJid:     msg.key.remoteJid,
-      fromMe:      msg.key.fromMe,
+      id:          msg.id,
+      chatJid:     msg.chat,
+      fromMe:      msg.fromMe,
       // groups only — the member who sent it
-      participant: msg.key.participant
-    }, mediaKey)
+      participant: msg.isGroup ? msg.participant : undefined
+    }, d.mediaKey)
   }
-}
+})
 ```
 
 `requestMediaRetry` resolves as soon as the request is on the wire; the answer
@@ -226,6 +237,9 @@ await client.sendReaction('919634847671', 'MSGID123', '👍')
 
 // remove a reaction — pass empty string
 await client.sendReaction('919634847671', 'MSGID123', '')
+
+// react to a message you sent yourself
+await client.sendReaction('919634847671', 'MSGID123', '👍', { fromMe: true })
 ```
 
 ### Edit Message
@@ -244,7 +258,8 @@ await client.editMessage(
 ### Delete Message
 
 ```js
-// delete for yourself only
+// this session's own record only: nothing is sent, and your phone keeps the
+// message; use deleteMessageForMe() to delete it on your devices
 await client.deleteMessage('MSGID123', '919634847671', true, false)
 
 // delete for everyone (revoke)
@@ -255,14 +270,16 @@ await client.deleteMessage('MSGID123', '919634847671', true, true)
 
 Forward text or a full media message (image, video, audio, document, sticker) without
 re-uploading.  Pass a decoded message object from the `message` event to forward any media type.
+Any other type (a location, a contact, a poll…) is not forwarded: the text
+`[forwarded <type> message]` is sent instead.
 
 ```js
 // Forward text
 await client.forwardMessage('919634847671', 'text to forward')
 
-// Forward any received message (full media, no re-upload)
+// Forward any received media message (full media, no re-upload)
 client.on('message', async (msg) => {
-  if (msg.decoded && msg.decoded.type !== 'text') {
+  if (msg.decoded && msg.decoded.mediaKey) {
     await client.forwardMessage('919634847671', msg)
   }
 })
@@ -353,7 +370,7 @@ An incoming pin decodes as `{ type: 'pinInChat', pinned, targetKey }`, and a "ke
 
 Some messages act on another message and are encrypted under *that* message's secret rather than sent in the clear: a reaction or a comment in a community announcement group, a response to an event, an encrypted edit. They decode as `encReaction`, `encComment`, `encEventResponse` and `secretEncrypted`, each with a `targetKey` naming the message it belongs to.
 
-To read one you need the target message's secret. It is on the target when it arrives, as `decoded.messageSecret`, so keep it by message id:
+To read one you need the target message's secret. The client keeps the secret of every message it receives, so `{ messageSecret }` can be left out and it is looked up. To hold them yourself, it is on the target when it arrives, as `decoded.messageSecret`; keep it by message id:
 
 ```js
 const secrets = new Map()   // message id -> 32-byte secret
@@ -399,7 +416,7 @@ The options describe what the stanza says in the clear, which the server reads w
 
 ### Extra Stanza Nodes (`additionalNodes`)
 
-Every send method takes `additionalNodes`: extra children put on the `<message>` stanza after the encrypted content. They travel in the clear, next to the ciphertext, so the server and the recipient's app read them without decrypting anything. Use them for a node WhatsApp needs that this library does not add itself.
+The send methods take `additionalNodes` in their options (`forwardMessage()`, `pinMessage()` and the channel methods do not): extra children put on the `<message>` stanza after the encrypted content. They travel in the clear, next to the ciphertext, so the server and the recipient's app read them without decrypting anything. Use them for a node WhatsApp needs that this library does not add itself.
 
 ```js
 // The package exports the BinaryNode module; the class is inside it.
@@ -545,18 +562,22 @@ await client.sendImage('919634847671', buffer, {
 
 ```js
 await client.sendVideo('919634847671', './clip.mp4', { caption: 'Watch this' })
+
+// play it like a GIF
+await client.sendVideo('919634847671', './clip.mp4', { gifPlayback: true })
 ```
 
 ### Audio Message
 
 ```js
-await client.sendAudio('919634847671', './song.mp3')
+// the default mimetype is audio/mp4, whatever the file's extension
+await client.sendAudio('919634847671', './song.mp3', { mimetype: 'audio/mpeg' })
 ```
 
 ### Voice Note
 
 ```js
-// ptt: true renders the audio as a push-to-talk voice note with waveform
+// ptt: true sends the audio as a push-to-talk voice note (Ogg/Opus); no waveform is included
 await client.sendAudio('919634847671', './voice.ogg', { ptt: true })
 ```
 
@@ -564,7 +585,8 @@ await client.sendAudio('919634847671', './voice.ogg', { ptt: true })
 
 ```js
 await client.sendDocument('919634847671', './report.pdf', {
-  fileName: 'Q1 Report.pdf'
+  fileName: 'Q1 Report.pdf',
+  mimetype: 'application/pdf'   // application/octet-stream when left out
 })
 ```
 
@@ -588,7 +610,7 @@ await client.sendStatus('Good morning!')
 // photo, video, voice — same arguments as the matching send* methods
 await client.sendStatus({ image: './photo.jpg', caption: 'Look at this' })
 await client.sendStatus({ video: './clip.mp4' })
-await client.sendStatus({ audio: './voice.ogg' })
+await client.sendStatus({ audio: './voice.ogg', ptt: true })
 
 // styled text status
 await client.sendStatus('Colorful', { backgroundArgb: 0xFF25D366, font: 3 })
@@ -618,11 +640,15 @@ pass `recipients` in that case.
 ### Reading Messages
 
 ```js
-// mark all messages in a chat as read (sends IQ to server)
+// clear the chat's unread badge (sends no blue ticks)
 await client.markChatRead('919634847671')
 ```
 
 ### Read Receipts for Many Messages
+
+By default the client already sends a read receipt for each message as it
+arrives. Create it with `new WhalibmobClient({ autoRead: false })` to decide
+yourself.
 
 `readMessages()` sends blue ticks for many messages at once, across any number
 of chats. Messages from the same chat (and, in a group, the same sender) go out
@@ -647,14 +673,15 @@ works as before.
 Send a `played` receipt for a received voice note (push-to-talk audio). This tells the sender that you have listened to the message.
 
 ```js
-// msgId: ID of the audio message, from: JID of the sender
-client.markMessagePlayed('3EB0ABCDEF123456', '919634847671')
+// msgId: ID of the audio message, from: full JID of the sender (msg.from)
+client.markMessagePlayed('3EB0ABCDEF123456', '919634847671@s.whatsapp.net')
 ```
 
 ### Update Presence
 
 ```js
 // set yourself as online / offline globally
+// (returns false and sends nothing while no display name is set)
 client.setOnline(true)
 client.setOnline(false)
 
@@ -687,7 +714,7 @@ if (!synced) console.log('pinned here, but your phone will not know')
 > **App state needs a key, and where that key comes from depends on how you
 > connected.**
 >
-> A **linked session** (pairing code) is a companion. Your phone shares an app
+> A **linked session** (QR, pairing code or passkey) is a companion. Your phone shares an app
 > state key with it automatically, shortly after linking — so everything on this
 > page works, in both directions.
 >

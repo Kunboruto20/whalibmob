@@ -30,7 +30,7 @@ export type Jid = string;
 export type MediaSource = string | Buffer | Uint8Array;
 
 /** Delivery method for a verification code. */
-export type CodeMethod = 'sms' | 'voice' | 'wa_old' | 'flash';
+export type CodeMethod = 'sms' | 'voice' | 'wa_old' | 'flash' | 'email_otp';
 
 /** Result of a number-status lookup. */
 export type NumberStatus =
@@ -116,9 +116,9 @@ export interface WhalibmobStore {
   /** A UUID string, not bytes. */
   advertisingId: string;
   backupToken: Buffer;
-  /** `true` once `verifyCode` has succeeded. */
+  /** Set it to `true` yourself once `verifyCode` has succeeded; a companion link sets it. */
   registered: boolean;
-  /** `true` between requesting a code and confirming it. */
+  /** For the caller to keep: `true` between requesting a code and confirming it. */
   codePending: boolean;
   /** How many codes this session has asked for. */
   codeAttempts?: number;
@@ -186,7 +186,7 @@ export interface WhalibmobClientOptions {
   sentCacheSize?: number;
   /** How many times one message may be re-sent for retry receipts. Default `5`. */
   maxRetryResends?: number;
-  /** How long a first message waits for its trusted-contact token, in ms. Default `5000`. */
+  /** How long `ensureTcTokenBeforeSend()` waits for the server, in ms. Default `5000`. Sends never wait on it. */
   tcTokenPresendTimeoutMs?: number;
   /**
    * Primary (mobile) sessions: keep a record of every message sent and
@@ -550,8 +550,8 @@ export interface ListSendOptions extends SendOptions {
   /** Main text. */
   body?: string;
   text?: string;
-  /** Label of the button that opens the menu. */
-  buttonText: string;
+  /** Label of the button that opens the menu. Default `Select`. */
+  buttonText?: string;
   sections: InteractiveListSection[];
   /** Bold title above the text. */
   title?: string;
@@ -657,7 +657,7 @@ export interface DocumentSendOptions extends SendOptions {
 }
 
 export interface AudioSendOptions extends SendOptions {
-  /** Render as a push-to-talk voice note with a waveform. */
+  /** Send as a push-to-talk voice note. No waveform is included. */
   ptt?: boolean;
   mimetype?: string;
   seconds?: number;
@@ -843,6 +843,8 @@ export interface DecodedProtocol extends DecodedBase {
   ephemeralExpiration?: number;
   /** For an edit: the new content, a `Message`, as the bytes it came in. */
   editedMessageRaw?: Buffer;
+  /** For an edit: the new content, decoded like any message (`editedMessage.text`). */
+  editedMessage?: DecodedMessage;
 }
 
 export type DecodedMessage =
@@ -925,6 +927,12 @@ export interface IncomingMessage {
    * we sent it to, which `from` cannot say.
    */
   chat?: Jid;
+  /** `true` on a channel post; the four fields below come only with it. */
+  newsletter?: boolean;
+  /** The post's number in the channel, which the newsletter methods take. */
+  serverId?: number | null;
+  viewsCount?: number;
+  reactionCounts?: Record<string, number> | null;
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -982,12 +990,13 @@ export interface GroupMetadata {
   size: number;
   creation: number;
   creator: Jid | null;
-  subjectTime?: number;
-  subjectBy?: Jid;
-  description?: string;
-  descriptionId?: string;
-  descriptionBy?: Jid;
-  descriptionTime?: number;
+  subjectTime: number;
+  subjectBy: Jid | null;
+  description: string | null;
+  descriptionId: string | null;
+  descriptionBy: Jid | null;
+  descriptionByPn: Jid | null;
+  descriptionTime: number;
   /** Disappearing-message timer in seconds; `0` when off. */
   ephemeral: number;
   onlyAdminsSend: boolean;
@@ -1006,15 +1015,8 @@ export interface GroupMetadata {
   [key: string]: any;
 }
 
-export interface GroupInviteInfo {
-  jid: Jid;
-  subject: string;
-  creator: Jid;
-  creation: number;
-  description: string;
-  participants: Array<{ jid: Jid; role: string }>;
-  [key: string]: any;
-}
+/** The same object `getGroupMetadata` gives. */
+export interface GroupInviteInfo extends GroupMetadata {}
 
 export type GroupSetting =
   | 'edit_group_info'
@@ -1049,7 +1051,17 @@ export type PrivacyValue =
   | 'match_last_seen'
   | 'known'
   | 'on_standard'
-  | 'off';
+  | 'off'
+  // Friendlier words, translated before sending.
+  | 'on'
+  | 'everyone'
+  | 'nobody'
+  | 'my_contacts'
+  | 'contacts_except'
+  | 'contact_whitelist'
+  | 'same_as_last_seen'
+  | 'last_seen'
+  | 'standard';
 
 export interface AbProps {
   /** Hash of the returned set. Sent back on the next sync to ask for a delta. */
@@ -1118,7 +1130,7 @@ export interface EmailVerifyResult {
   verified: boolean;
   /** Compatibility field; auto_verify belongs to binding, not the OTP verdict. */
   autoVerifyFailed: boolean;
-  /** The address the result refers to, when the server echoes it. */
+  /** Compatibility field, always `null`; read the address with `getEmailStatus()`. */
   email: string | null;
   /** Server-provided retry delay when included in the verification response. */
   waitTimeSeconds?: number;
@@ -1158,7 +1170,7 @@ export interface SessionAliveProbe {
   /** The number this session is filed under locally. */
   current?: string;
   /** The number WhatsApp files the account under. */
-  canonical?: string;
+  canonical?: string | null;
   /** `true` when the two differ — see `adoptCanonicalNumber`. */
   mismatch?: boolean;
   raw: any;
@@ -1212,11 +1224,15 @@ export interface CallLink {
 export interface AppStateSyncResult {
   applied: number;
   collections: Record<string, {
-    version: number;
-    applied: number;
-    skipped: number;
-    snapshot: boolean;
-    macOk: boolean;
+    version?: number;
+    applied?: number;
+    skipped?: number;
+    snapshot?: boolean;
+    macOk?: boolean;
+    /** `0` when the server had nothing new; only `applied` comes with it. */
+    patches?: number;
+    /** The key this collection could not be read without; nothing else is set then. */
+    waitingForKey?: string;
   }>;
   /** Present when the phone has not shared an app-state key yet. */
   waitingForKeys?: boolean;
@@ -1226,7 +1242,11 @@ export interface StatusContent {
   image?: MediaSource;
   video?: MediaSource;
   audio?: MediaSource;
+  /** With `audio`: post it as a voice note. */
+  ptt?: boolean;
   caption?: string;
+  /** Text of a text status given as an object. */
+  text?: string;
 }
 
 export interface StatusOptions extends SendOptions {
@@ -1273,18 +1293,28 @@ export interface HistorySyncResult {
   contacts: HistoryContact[];
   pushNames: Array<{ id: Jid; pushname: string }>;
   lidPnMappings: Array<{ lidJid: Jid; pnJid: Jid }>;
+  /** Every conversation as decoded, its messages with their content. */
+  conversations: any[];
+  nctSalt: Buffer | null;
+  companionMetaNonce: string | null;
+  globalSettings: {
+    disappearingModeDuration?: number; disappearingModeTimestamp?: number;
+    autoUnarchiveChats?: boolean; chatDbLidMigrationTimestamp?: number;
+  } | null;
+  /** The merged store; null for a sync type that carries no data. */
   merged: any;
 }
 
 export interface MediaRetryNotification {
   messageId: string;
+  timestamp?: number | null;
   chatJid: Jid;
   fromMe: boolean;
-  participant?: Jid;
-  ciphertext?: Buffer;
-  iv?: Buffer;
+  participant?: Jid | null;
+  ciphertext?: Buffer | null;
+  iv?: Buffer | null;
   /** Set instead of a payload when the phone no longer has the file either. */
-  error?: any;
+  error?: { code: number } | null;
 }
 
 export interface MediaRetryResult {
@@ -1322,25 +1352,27 @@ export interface WhalibmobEvents {
     | { phase: 'awaiting_confirmation'; operationId: string }
     | { phase: 'history_uploading'; operationId: string; bytes: number }) => void;
   primary_linked: (event: { operationId: string; deviceId: number; keyIndex: number }) => void;
-  primary_link_error: (event: { code: string }) => void;
+  primary_link_error: (event: { code: string; scope: string; operationId: string | null }) => void;
   connected: () => void;
   disconnected: () => void;
   reconnecting: (info: { attempt: number; delay: number }) => void;
   reconnected: () => void;
   close: () => void;
   error: (err: Error) => void;
-  auth_failure: (info: { reason: string }) => void;
-  stream_error: (info: { reason: string }) => void;
-  connection_replaced: () => void;
+  /** `loggedOut` false is a passing refusal: the client reconnects on its own. */
+  auth_failure: (info: { reason: string; loggedOut: boolean; location: string | null; node?: any; message?: string }) => void;
+  stream_error: (info: { reason: string; code: string | null; conflictType: string | null; childTag: string | null; node: any }) => void;
+  /** Another client took the session over; this one has stopped. */
+  connection_replaced: (info: { message: string }) => void;
 
   message: (msg: IncomingMessage) => void;
   receipt: (r: { type: string; id: string; from: Jid }) => void;
   presence: (p: { from: Jid; available: boolean }) => void;
   call: (c: CallEvent) => void;
-  notification: (node: any) => void;
+  notification: (n: { type: string; attrs: any; node: any }) => void;
   decrypt_error: (e: { id: string; from: Jid; participant?: Jid; err: Error }) => void;
   /** A contact's identity key changed; their sessions were dropped and will be rebuilt. */
-  identity_change: (e: { jid: Jid; ts: number }) => void;
+  identity_change: (e: { jid: Jid; ts?: number; user?: string }) => void;
   session_refresh: (e: { node: any }) => void;
 
   group_update: (u: {
@@ -1348,12 +1380,12 @@ export interface WhalibmobEvents {
     groupJid: Jid;
     actor?: Jid;
     participants?: Jid[];
-    subject?: string;
+    subject?: string | null;
     timestamp?: number;
   }) => void;
 
   chat_read: (u: { jid: Jid; read: boolean; remote?: boolean; synced?: boolean }) => void;
-  chat_muted: (u: { jid: Jid; muted: boolean; until: number; remote?: boolean; synced?: boolean }) => void;
+  chat_muted: (u: { jid: Jid; muted: boolean; until?: number; remote?: boolean; synced?: boolean }) => void;
   chat_pinned: (u: { jid: Jid; pinned: boolean; remote?: boolean; synced?: boolean }) => void;
   chat_archived: (u: { jid: Jid; archived: boolean; remote?: boolean; synced?: boolean }) => void;
   chat_removed: (u: { jid: Jid; kind: string; remote: boolean }) => void;
@@ -1362,12 +1394,14 @@ export interface WhalibmobEvents {
     fromMe?: boolean; remote?: boolean; synced?: boolean;
   }) => void;
   contact_update: (u: {
-    jid: Jid; name?: string; firstName?: string; lid?: Jid;
-    username?: string; removed?: boolean; remote?: boolean;
+    jid: Jid; name: string | null; firstName: string | null; lid: Jid | null;
+    username: string | null; removed: boolean; remote: boolean;
   }) => void;
-  push_name_update: (u: { name: string; remote?: boolean }) => void;
+  push_name_update: (u: { name: string | null; remote?: boolean }) => void;
 
-  blocklist: (b: { action?: string; dhash?: string; prevDhash?: string; changes: Array<{ jid: Jid; action: string }> }) => void;
+  blocklist: (b: { action: string | null; dhash: string | null; prevDhash: string | null; changes: Array<{ jid: Jid; action: string | null }> }) => void;
+  /** A terms notice was accepted or cleared elsewhere. */
+  tos_notices: (t: { notices: Array<{ id: string; accepted: boolean }> }) => void;
   privacy_settings: (p: { changes: any; settings: PrivacySettings }) => void;
 
   app_state_sync: (r: AppStateSyncResult) => void;
@@ -1432,15 +1466,14 @@ export interface WhalibmobEvents {
   web_ready_for_pairing: () => void;
 
   /** The server refused the client itself — `405` means the announced version is not accepted. */
-  client_rejected: (r: { reason: string; location?: string; message?: string }) => void;
-  version_update: (v: { from: string; to: string; source: string }) => void;
+  client_rejected: (r: { reason: string; location: string | null; message: string; node: any }) => void;
+  version_update: (v: { from: string | null; to: string; source: string }) => void;
   /** A companion session received the NCT salt (over app state) that cstoken is derived from. */
   nct_salt: (s: { bytes: number }) => void;
   apk_material_stale: (m: { materialVersion: string; liveVersion: string; hint?: string }) => void;
-  number_corrected: (n: { from: string; to: string }) => void;
+  number_corrected: (n: { from: string; to: string; reason: string }) => void;
 
   mex_notification: (m: { opName: string; data: any }) => void;
-  identity_change: (i: any) => void;
   media_conn: (m: any) => void;
   media_conn_error: (e: any) => void;
   node: (n: any) => void;
@@ -1662,6 +1695,22 @@ export declare class WhalibmobClient extends EventEmitter {
   /** `'mobile'` for an SMS-registered primary, `'web'` for a linked companion. */
   readonly _mode: 'mobile' | 'web';
   readonly store: WhalibmobStore | WhalibmobWebStore;
+  /** The message sender behind the `send*` methods; `null` before the first connect. */
+  readonly sender: any;
+  readonly connected: boolean;
+  /** The WAM buffer to fill in before `encodeWAM()` and `sendWAMBuffer()`. */
+  readonly wamBuffer: any;
+  /** Whether incoming messages get a read receipt by themselves. Can be changed at any time. */
+  autoRead: boolean;
+
+  /** `checkIfRegistered(store)`. Takes a session, not a phone number. */
+  static register(store: WhalibmobStore): Promise<RegistrationResult>;
+  /** `requestSmsCode(store, method, opts)`. Takes a session, not a phone number. */
+  static requestCode(store: WhalibmobStore, method?: CodeMethod, opts?: RegistrationOptions): Promise<RegistrationResult>;
+  /** `verifyCode(store, code, opts)`. Takes a session, not a phone number. */
+  static confirmCode(store: WhalibmobStore, code: string, opts?: RegistrationOptions): Promise<RegistrationResult>;
+  /** The terms notice checked, and accepted if outstanding, on the first connect. */
+  static readonly FIRST_LOGIN_TOS_NOTICE: string;
 
   // ─── Connection ──────────────────────────────────────────────────────────
   /** Connect an SMS-registered session over TCP. Resolves with the client. */
@@ -1763,9 +1812,10 @@ export declare class WhalibmobClient extends EventEmitter {
    * Unlink this device from the account, the way the Linked Devices screen on
    * the phone does, then close the connection.
    *
-   * Web only. Nothing on disk is deleted — the session it describes no longer
-   * exists, so the next `connectWeb()` pairs afresh. Resolves to whether the
-   * server accepted the removal; the connection drops either way.
+   * Web only. Nothing on disk is deleted or changed: the saved session still
+   * says it is linked, so delete `<phone>.web.json` before pairing again.
+   * Resolves to whether the server accepted the removal; the connection drops
+   * either way.
    */
   logout(): Promise<boolean>;
 
@@ -2036,13 +2086,21 @@ export declare class WhalibmobClient extends EventEmitter {
   getLinkingRestriction(): LinkingRestrictionState;
 
   // ─── Groups ──────────────────────────────────────────────────────────────
-  createGroup(subject: string, participants: Jid[], opts?: object): Promise<GroupMetadata>;
+  createGroup(subject: string, participants: Jid[], opts?: {
+    announce?: boolean; locked?: boolean; ephemeralSeconds?: number;
+    joinApprovalRequired?: boolean; memberAddMode?: 'admin_add' | 'all_member_add';
+    /** Create a community instead of a group. */
+    parent?: boolean; defaultMembershipApprovalMode?: string;
+    /** Create the group inside this community. Ignored with `parent`. */
+    linkedParentJid?: Jid;
+  }): Promise<GroupMetadata>;
   leaveGroup(groupJid: Jid): Promise<any>;
   /** `null` when the server did not answer the query. */
   getGroupMetadata(groupJid: Jid, opts?: object): Promise<GroupMetadata | null>;
   invalidateGroupMetadata(groupJid: Jid): void;
   fetchAllGroups(): Promise<GroupMetadata[]>;
-  refreshGroupMembers(groupJid: Jid): Promise<any>;
+  /** The participants, from the cached metadata when there is one. */
+  refreshGroupMembers(groupJid: Jid): Promise<GroupParticipant[]>;
 
   addGroupParticipants(groupJid: Jid, jids: Jid[]): Promise<GroupParticipantResult[]>;
   removeGroupParticipants(groupJid: Jid, jids: Jid[]): Promise<GroupParticipantResult[]>;
@@ -2051,7 +2109,8 @@ export declare class WhalibmobClient extends EventEmitter {
   addGroupParticipantsOrInvite(groupJid: Jid, jids: Jid[], opts?: object): Promise<GroupParticipantResult[]>;
 
   changeGroupSubject(groupJid: Jid, subject: string): Promise<any>;
-  changeGroupDescription(groupJid: Jid, description: string, opts?: object): Promise<any>;
+  /** `null` or `''` removes the description. */
+  changeGroupDescription(groupJid: Jid, description: string | null, opts?: { prevId?: string | null; newId?: string }): Promise<any>;
   /** Resolves to the new picture id, `'remove'`, or `null` when the reply carried no id. */
   changeGroupPicture(groupJid: Jid, buf: Buffer | null, opts?: object): Promise<string | null>;
   changeGroupSetting(groupJid: Jid, setting: GroupSetting, policy: GroupPolicy): Promise<any>;
@@ -2079,22 +2138,23 @@ export declare class WhalibmobClient extends EventEmitter {
   }): Promise<SendResult>;
   queryGroupInviteMessageInfo(groupJid: Jid, inviterJid: Jid, code: string, expiration: number): Promise<GroupMetadata>;
   acceptGroupInviteMessage(groupJid: Jid, inviterJid: Jid, code: string, expiration: number): Promise<Jid>;
-  revokeGroupInviteForParticipant(groupJid: Jid, invitedJid: Jid): Promise<any>;
+  revokeGroupInviteForParticipant(groupJid: Jid, invitedJid: Jid): Promise<true>;
 
   // ─── Communities ─────────────────────────────────────────────────────────
-  createCommunity(subject: string, description?: string, opts?: object): Promise<GroupMetadata>;
+  /** `null` when the server refused or did not answer. */
+  createCommunity(subject: string, description?: string, opts?: object): Promise<GroupMetadata | null>;
   deactivateCommunity(communityJid: Jid): Promise<any>;
-  linkGroupsToCommunity(communityJid: Jid, groupJids: Jid[]): Promise<any>;
+  linkGroupsToCommunity(communityJid: Jid, groupJids: Jid[]): Promise<Jid[]>;
   getSubGroups(communityJid: Jid): Promise<Array<{ jid: Jid; subject: string | null; subjectTime: number; size: number | null; isDefaultSubGroup: boolean }>>;
   /** Everyone in any group of a community. Community admins only. */
   getLinkedGroupsParticipants(communityJid: Jid): Promise<Array<{ jid: Jid; phoneNumber: Jid | null; lid: Jid | null }>>;
-  unlinkGroupFromCommunity(communityJid: Jid, groupJid: Jid): Promise<any>;
+  unlinkGroupFromCommunity(communityJid: Jid, groupJid: Jid): Promise<boolean>;
 
   // ─── Newsletters ─────────────────────────────────────────────────────────
-  createNewsletter(name: string, description?: string): Promise<any>;
+  createNewsletter(name: string, description?: string): Promise<{ jid: Jid | null; name: string | null; description: string | null; subscriberCount: number; creationTime: number } | null>;
   joinNewsletter(newsletterJid: Jid): Promise<any>;
   leaveNewsletter(newsletterJid: Jid): Promise<any>;
-  queryNewsletterMetadata(newsletterJid: Jid): Promise<any>;
+  queryNewsletterMetadata(newsletterJid: Jid): Promise<{ jid: Jid | null; name: string | null; description: string | null; subscriberCount: number; creationTime: number } | null>;
   changeNewsletterDescription(newsletterJid: Jid, description: string): Promise<any>;
   sendNewsletterText(newsletterJid: Jid, text: string): Promise<any>;
   /** Post an encoded `Message` to a channel you administer. */
@@ -2127,17 +2187,14 @@ export declare class WhalibmobClient extends EventEmitter {
 
   // ─── Lower level ─────────────────────────────────────────────────────────
   /**
-   * Put a trusted-contact token on file *before* the next message is built, so
-   * that message carries a `<tctoken>` like every later one.
+   * Issue our trusted-contact token to a contact, unless a live one from them
+   * is already on file, and wait up to `tcTokenPresendTimeoutMs` for the server.
    *
-   * The token comes from the server, not from the contact: nothing here waits
-   * on them replying, on having you in their address book, or on a conversation
-   * existing. Called automatically by every send, so you rarely need it — reach
-   * for it to warm a token ahead of time, before a burst of first messages.
+   * No send calls this: a send issues ours after the message has gone out. The
+   * token a message carries is the one the contact issued us, which arrives on
+   * its own, so this does not give the next message one.
    *
-   * Returns whether a usable token is on file now. `false` is not a failure to
-   * act on: the send goes ahead without one and the issuance continues in the
-   * background for the next message.
+   * Returns whether a usable token from the contact is on file now.
    */
   ensureTcTokenBeforeSend(tcJid: Jid, routingToJid: Jid): Promise<boolean>;
   sendPeerDataOperationMessage(pdo: any): Promise<any>;
@@ -2193,12 +2250,13 @@ export declare function checkNumberStatus(phoneNumber: string): Promise<NumberSt
 /** The choice inside a 'message' event, its decoded content or a raw Message buffer; null otherwise. */
 export declare function getInteractiveResponse(msg: unknown): InteractiveResponse | null;
 
-/** Firebase push listener. Resolves `null` on timeout, or immediately on iOS. */
-export declare function receivePushCode(store: WhalibmobStore, device?: DeviceConfig, opts?: { timeoutMs?: number }): Promise<string | null>;
+/** Push listener: Firebase on Android, APNs on iOS. Resolves `null` on timeout or any failure. */
+export declare function receivePushCode(store: WhalibmobStore, device?: DeviceConfig, opts?: { timeoutMs?: number; onReady?: () => void; signal?: AbortSignal }): Promise<string | null>;
 /** Whether this device profile can do push verification at all. */
 export declare function supportsPush(device: DeviceConfig): boolean;
 
-export declare function assertRegistrationKeys(store: WhalibmobStore): void;
+/** `false` when the server already knows these keys, `true` when they are fresh. */
+export declare function assertRegistrationKeys(store: WhalibmobStore, waVersion: string): Promise<boolean>;
 
 // ─── Version ────────────────────────────────────────────────────────────────
 export declare function fetchWaVersion(device?: DeviceConfig): Promise<string>;
@@ -2233,11 +2291,13 @@ export declare function createNewStore(phoneNumber: string, opts?: {
   device?: string | DeviceProfile;
 }): WhalibmobStore;
 /** What the CLI uses for every new SMS session; prefer it over `createNewStore`. */
-export declare function initAuthCreds(phoneNumber: string, opts?: { name?: string; device?: string | DeviceProfile }): WhalibmobStore;
+export declare function initAuthCreds(phoneNumber: string, opts?: { name?: string; device?: string | DeviceProfile; registered?: boolean }): WhalibmobStore;
 export declare function saveStore(store: WhalibmobStore, filePath: string): void;
 export declare function loadStore(filePath: string): WhalibmobStore | null;
-export declare function storeToJson(store: WhalibmobStore): string;
-export declare function storeFromJson(json: string): WhalibmobStore;
+/** A plain object, ready for `JSON.stringify`. */
+export declare function storeToJson(store: WhalibmobStore): Record<string, any>;
+/** Takes the object, not its text: `storeFromJson(JSON.parse(text))`. */
+export declare function storeFromJson(json: Record<string, any>): WhalibmobStore;
 export declare function toSixParts(store: WhalibmobStore): any;
 export declare function fromSixParts(parts: any): WhalibmobStore;
 

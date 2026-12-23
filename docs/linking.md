@@ -28,7 +28,7 @@ const { WhalibmobClient } = require('whalibmob')
 const path = require('path')
 
 const client = new WhalibmobClient({
-  sessionDir: path.join(process.env.HOME, '.waSession')
+  sessionDir: path.join(require('os').homedir(), '.waSession')
 })
 
 client.on('paired', (p) => {
@@ -72,7 +72,7 @@ const qrcode = require('qrcode-terminal')          // npm install qrcode-termina
 const path = require('path')
 
 const client = new WhalibmobClient({
-  sessionDir: path.join(process.env.HOME, '.waSession')
+  sessionDir: path.join(require('os').homedir(), '.waSession')
 })
 
 // a fresh QR string arrives here, and again each time the previous one expires
@@ -161,10 +161,10 @@ await client.connectWeb('919634847671')
 
 ### Choosing Your Own Code
 
-If you would rather show the user a code you picked, pass it as the second argument. It must be exactly 8 characters:
+If you would rather show the user a code you picked, pass it as the second argument. It must be exactly 8 characters (it is upper-cased); use only the digits 1 to 9 and letters other than I, O and U, the ones a generated code is made of:
 
 ```js
-const code = await client.requestPairingCode('919634847671', 'MYCODE12')
+const code = await client.requestPairingCode('919634847671', 'MYC4DE12')
 ```
 
 ### Options
@@ -210,14 +210,14 @@ client.on('history_sync', (r) => {
   console.log('contacts', r.contacts.length)
 
   for (const c of r.contacts.slice(0, 5)) {
-    console.log(c.jid, c.name || c.notify)
+    console.log(c.id, c.name)
   }
 })
 
 await client.connectWeb(phone, { syncFullHistory: true })
 ```
 
-History arrives in chunks over the first minute or so after linking, largest first. Everything is merged into `<phone>.web.history.json` in your session directory, so it survives restarts and you can read it directly.
+History arrives in chunks over the first minute or so after linking, largest first. Everything is merged into `<phone>.web.history.json` in the number's folder (`<sessionDir>/<phone>/`), so it survives restarts and you can read it directly.
 
 > [!NOTE]
 > `syncFullHistory: false` asks only for recent messages, which links noticeably faster on accounts with years of history.
@@ -234,9 +234,9 @@ History arrives in chunks over the first minute or so after linking, largest fir
 | `<phone>.web.appState.json` | app-state version and hash per collection |
 | `<phone>.appStateKeys.json` | app-state sync keys shared by the phone |
 | `<phone>.web.history.json` | synced chats, contacts, push names, LID↔PN mappings |
-| `<phone>.web.messages.json` | flat map of message id → message metadata |
+| `<phone>.web.messages.json` | flat map of message id → message metadata and content (thumbnails and other byte strings over 1 KiB are left out) |
 
-The `.web.` prefix keeps a linked session entirely separate from an SMS-registered one for the same number.
+They all sit in the number's own folder, `<sessionDir>/<phone>/`; a session from an old flat layout stays loose in `<sessionDir>`. The `.web.` prefix keeps a linked session separate from an SMS-registered one for the same number. The one file without it, `<phone>.appStateKeys.json`, is the same file for both.
 
 ### Media in Companion Mode
 
@@ -266,7 +266,7 @@ whalibmob attaches it automatically whenever a `pkmsg` is in the stanza, in dire
 
 The pairing code is a password, not an identifier. It is never sent to the server in the clear. Both sides run it through PBKDF2-SHA256 (131,072 iterations) to derive a key that wraps the ephemeral public keys they exchange, then combine two Diffie-Hellman results into `adv_secret` — the key every later proof of account membership is authenticated under.
 
-whalibmob verifies three things before accepting a link, and refuses it outright if any fails: the HMAC over the signed device identity, the account signature over its own identity key, and the device slot it was issued. A wrong code cannot produce a working link, and a tampered response cannot either. A refusal is also sent to the server, with the reason (`hmac-mismatch`, `signature-mismatch` or `internal-error`), so the phone stops waiting rather than timing out.
+whalibmob verifies two things before accepting a link, and refuses it outright if either fails: the HMAC over the signed device identity, and the account signature over its own identity key. A wrong code cannot produce a working link, and a tampered response cannot either. A refusal is also sent to the server, with the reason (`hmac-mismatch`, `signature-mismatch` or `internal-error`), so the phone stops waiting rather than timing out.
 
 The notification that completes a code has to name the reference the server issued for that code. One that names another is ignored: it belongs to an earlier request, and acting on it would replace the secret the pending code is tied to.
 
@@ -281,16 +281,16 @@ Everything below is the full surface for running whalibmob as a linked device. I
 A bot that links itself on first run, reconnects silently on every run after that, and replies to messages.
 
 ```js
-const { WhalibmobClient } = require('whalibmob')
+const { WhalibmobClient, sessionDirFor, webStoreFileFor } = require('whalibmob')
 const path = require('path')
 const fs   = require('fs')
 
 const PHONE    = '919634847671'                              // no '+', no spaces
-const SESS_DIR = path.join(process.env.HOME, '.waSession')
+const SESS_DIR = path.join(require('os').homedir(), '.waSession')
 
 // A session is already linked when this file exists and carries a device JID.
 function isLinked() {
-  const f = path.join(SESS_DIR, PHONE + '.web.json')
+  const f = webStoreFileFor(SESS_DIR, PHONE)   // <SESS_DIR>/<PHONE>/<PHONE>.web.json
   if (!fs.existsSync(f)) return false
   try {
     const j = JSON.parse(fs.readFileSync(f, 'utf8'))
@@ -354,7 +354,7 @@ Run it once, type the code into the phone, and it is linked. Run it again and it
 | `client.sendPasskeyResponse(assertion)` | Answer a `passkey_request` with the assertion an authenticator produced. Resolves once the server has taken it. |
 | `client.sendPasskeyConfirmation()` | Finish a passkey link once the owner has confirmed the code. Not needed when `passkey_confirmation` says `autoConfirmed`. |
 | `client.disconnect()` | Close the connection. The link survives — reconnect with `connectWeb()`. |
-| `client.logout()` | Unlink this device from the account, the way the Linked Devices screen does, then disconnect. The link does **not** survive — the next `connectWeb()` pairs afresh. Nothing on disk is deleted; remove the session directory yourself if you want the keys gone. |
+| `client.logout()` | Unlink this device from the account, the way the Linked Devices screen does, then disconnect. The link does **not** survive, but nothing on disk is deleted or changed: the saved session still says it is linked, so the next `connectWeb()` tries to log in with it. Delete `<phone>.web.json` (or all the `<phone>.web.*` files) before pairing again. Resolves to whether the server accepted the removal. A primary session throws `405`. |
 
 `connectWeb(phone, opts)` options:
 
@@ -363,7 +363,7 @@ Run it once, type the code into the phone, and it is linked. Run it again and it
 | `syncFullHistory` | `true` | Ask the phone for the full archive. `false` requests recent messages only and links noticeably faster. |
 | `browser` | `['Ubuntu', 'Chrome', '120.0.0.0']` | `[os, client, version]`. The second element picks the icon shown under Linked Devices: `Chrome`, `Firefox`, `Safari`, `Edge`, `Opera`, `Desktop`. |
 | `version` | fetched live | Web client revision to announce, e.g. `[2, 3000, 1035194821]`. Set it to pin one. |
-| `fetchVersion` | `true` | Set `false` to skip the live lookup and use the pinned fallback. |
+| `fetchVersion` | `true` | Set `false` to skip the live lookup and use the revision saved in the session (the pinned fallback for a new one). |
 | `qrWrapUrl` | `false` | Emit the QR as a `wa.me/settings/linked_devices#…` link instead of the bare fields. |
 | `prePair` | none | `({ jid, lid, platform, businessName }) => boolean`. Called before a link is confirmed; `false` refuses it. |
 | `passkeyAutoConfirm` | `true` | Send the passkey confirmation without asking when the phone needs no code comparison. |
@@ -373,7 +373,7 @@ Run it once, type the code into the phone, and it is linked. Run it again and it
 
 The web endpoint checks the client revision during the handshake and refuses an unrecognised one with `<failure reason="405">` — before any stanza is exchanged, and with nothing in the failure to say the version was the problem. The mobile endpoint is far more forgiving; this one is not.
 
-whalibmob therefore reads the live revision from WhatsApp Web's own service worker on each `connectWeb()`, and falls back to a pinned value if that lookup fails. You should not have to think about it, but you can:
+whalibmob therefore reads the live revision from WhatsApp Web's own service worker on `connectWeb()` (the answer is reused for an hour within a process), and falls back to a pinned value if that lookup fails. You should not have to think about it, but you can:
 
 ```js
 const { fetchWaWebVersion } = require('whalibmob')
@@ -388,7 +388,7 @@ await client.connectWeb(phone, { version: [2, 3000, 1035194821] })
 await client.connectWeb(phone, { fetchVersion: false })
 ```
 
-If you ever see `405`, this is what it means. It is not a revoked session and there is nothing to re-pair — reconnect to pick up the current revision.
+If you ever see `405`, this is what it means. It is not a revoked session and there is nothing to re-pair. The client does not retry by itself: call `connectWeb()` again to pick up the current revision, after `await fetchWaWebVersion({ force: true })` if the process already looked it up in the last hour.
 
 `requestPairingCode(phone, customCode)`:
 
@@ -397,7 +397,7 @@ If you ever see `405`, this is what it means. It is not a revoked session and th
 
 ### Events
 
-Every event from the SMS primary API fires here too — `message`, `receipt`, `presence`, `group_update`, `call`, `blocklist`, `privacy_settings`, and the rest. These are the ones only companion mode produces:
+Every event from the SMS primary API fires here too — `message`, `receipt`, `presence`, `group_update`, `call`, `blocklist`, `privacy_settings`, and the rest. These are the ones to know about in companion mode; the linking ones only happen there, while `history_sync_error`, `media_retry` and `client_rejected` are not tied to the mode:
 
 | Event | Payload | Fires when |
 |---|---|---|
@@ -408,13 +408,16 @@ Every event from the SMS primary API fires here too — `message`, `receipt`, `p
 | `passkey_confirmation` | `{ code, skipHandoffUx, autoConfirmed }` | the passkey exchange produced the code to compare with the phone |
 | `passkey_error` | `{ err, continuation }` | a passkey step failed. `continuation` is `false` for the request itself, `true` for the step after your response |
 | `restart_required` | `{ reason }` | the server is restarting the stream after pairing — the reconnect is automatic |
+| `web_ready_for_pairing` | none | the encrypted channel is up and the session is not linked yet |
+| `qr` | `{ qr, ref, ttlMs, remaining }` | a QR is ready to render; fires again on each rotation |
+| `qr_timeout` | none | the QR refs ran out; reconnect for a fresh set |
 | `pair_device` | `{ refs }` | the QR path produced reference strings |
 | `history_sync` | `{ syncTypeName, chats, contacts, pushNames, conversations, merged }` | a chunk of history arrived; `conversations` holds every message with its content |
 | `history_sync_error` | `{ err, notification }` | a chunk could not be fetched or decrypted |
 | `media_retry` | `{ messageId, chatJid, fromMe, participant, ciphertext, iv, error }` | the sender's phone answered a `requestMediaRetry()`. Read it with `decryptMediaRetry()` and the original media key; an `error` instead of a payload means the phone no longer has the file either |
 | `client_rejected` | `{ reason, location, message }` | the server refused the client itself, not the session — `405` means the announced version is not accepted. Fires whether the refusal arrives during the handshake or once the stream is open, and the client stops retrying either way. Distinct from `auth_failure`, and there is nothing to re-pair. |
-| `version_update` | `{ from, to, source }` | the announced version was refreshed from the platform's store before a handshake. Fires on reconnects as well as the first connect |
-| `apk_material_stale` | `{ materialVersion, liveVersion, hint }` | Android only: the Play Store listing has moved past the APK the cached token material came from. Nothing is broken — registration is what reads that material — but the next number registered from this install would go out under an older build |
+| `version_update` | `{ from, to, source }` | Primary sessions only, never a companion: the announced version was refreshed from the platform's store before a handshake. Fires on reconnects as well as the first connect |
+| `apk_material_stale` | `{ materialVersion, liveVersion, hint }` | Android primary sessions only: the Play Store listing has moved past the APK the cached token material came from. Nothing is broken — registration is what reads that material — but the next number registered from this install would go out under an older build |
 
 ### Reading What the Phone Sent
 
@@ -439,7 +442,7 @@ Chunks arrive over the first minute or so after linking, largest first. Everythi
 
 ```js
 const hist = JSON.parse(
-  fs.readFileSync(path.join(SESS_DIR, PHONE + '.web.history.json'), 'utf8')
+  fs.readFileSync(path.join(sessionDirFor(SESS_DIR, PHONE), PHONE + '.web.history.json'), 'utf8')
 )
 console.log(Object.keys(hist.chats || {}).length, 'chats on disk')
 ```
@@ -450,12 +453,12 @@ Identical to primary mode — same methods, same arguments, same return shapes:
 
 ```js
 await client.sendText(jid, 'hello')
-await client.sendImage(jid, './photo.jpg', 'a caption')
-await client.sendVideo(jid, './clip.mp4', 'watch this')
+await client.sendImage(jid, './photo.jpg', { caption: 'a caption' })
+await client.sendVideo(jid, './clip.mp4', { caption: 'watch this' })
 await client.sendAudio(jid, './voice.ogg', { ptt: true })
-await client.sendDocument(jid, './report.pdf', 'report.pdf')
+await client.sendDocument(jid, './report.pdf', { fileName: 'report.pdf' })
 await client.sendSticker(jid, './sticker.webp')
-await client.sendLocation(jid, 44.4268, 26.1025, 'Bucharest')
+await client.sendLocation(jid, 44.4268, 26.1025, { name: 'Bucharest' })
 await client.sendContact(jid, 'Ana', vcard)
 await client.sendPoll(jid, 'Lunch?', ['Pizza', 'Sushi'], 1)
 await client.sendReaction(jid, msgId, '👍')
@@ -480,9 +483,10 @@ client.on('reconnected',   ()      => console.log('back'))
 
 // The owner removed this device under Linked Devices. The session is dead —
 // delete it and pair again.
-client.on('auth_failure', ({ reason }) => {
+client.on('auth_failure', ({ reason, loggedOut }) => {
+  if (!loggedOut) return   // a temporary refusal (a 503, a ban): the session is still good
   console.error('link revoked:', reason)
-  fs.rmSync(path.join(SESS_DIR, PHONE + '.web.json'), { force: true })
+  fs.rmSync(webStoreFileFor(SESS_DIR, PHONE), { force: true })
   process.exit(1)
 })
 ```
@@ -514,9 +518,9 @@ Use two `WhalibmobClient` instances if you want both at once.
 
 *Primary-role companion linking contributed by BayLinux.*
 
-The sections above cover this client acting as the **companion** — the device that joins an existing account. This section is the other role: an account you already hold as a **primary** (a mobile session opened with `init`) approving a *separate* companion that presents an 8-digit pairing code or a linked-devices QR. It is the programmatic equivalent of opening **Linked Devices** on the phone and authorising a new device. It runs entirely on the current primary socket and never requests SMS or calls `connectWeb` on this client.
+The sections above cover this client acting as the **companion** — the device that joins an existing account. This section is the other role: an account you already hold as a **primary** (a mobile session opened with `init`) approving a *separate* companion that presents an 8-character pairing code or a linked-devices QR. It is the programmatic equivalent of opening **Linked Devices** on the phone and authorising a new device. It runs entirely on the current primary socket and never requests SMS or calls `connectWeb` on this client.
 
-The defining property is restraint: **the client never reports a device as `linked` on the pairing IQ response alone.** A server acknowledgement — including a `retry-ts` nudge or a response that arrives after a timeout — is not treated as success. Approval first reaches `awaiting_confirmation`, and the device only becomes `linked` once an independent companion proof is supplied *and* a freshly fetched server device list confirms the new device and key index. Along the way the approval validates the key binding (optionally against an `expectedNoiseKey` / `expectedIdentityKey` you pass), refuses a replayed code or QR (each is remembered as a salted hash), parses a QR only when it is a well-formed `wa.me/settings/linked_devices` payload, and zeroes the one-time secret as soon as it is used.
+The defining property is restraint: **the client never reports a device as `linked` on the pairing IQ response alone.** A server acknowledgement — including a `retry-ts` nudge or a response that arrives after a timeout — is not treated as success. Approval first reaches `awaiting_confirmation`, and the device only becomes `linked` once an independent companion proof is supplied *and* a freshly fetched server device list confirms the new device and key index. Along the way the approval validates the key binding (optionally against an `expectedNoiseKey` / `expectedIdentityKey` you pass), refuses a replayed code or QR (each is remembered as a SHA-256 hash), parses a QR only when it is well formed (the bare fields, or a `wa.me/settings/linked_devices` link), and zeroes the one-time secret as soon as it is used.
 
 ### Approve by pairing code
 

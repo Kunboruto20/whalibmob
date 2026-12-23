@@ -28,14 +28,14 @@ is available too when a number cannot receive an SMS.
 - **No browser, no native binaries.** No Selenium, no Puppeteer, no node-gyp. The
   Signal Protocol encryption is inlined in pure JavaScript, so it runs anywhere
   Node.js runs, including Termux on a phone.
-- **Session storage is pluggable.** A session is 844 files by default —
+- **Session storage is pluggable.** A session is 846 files by default —
   `FileBackend`, unchanged and needing nothing. `SqliteBackend` puts the same
   state in one database, over Node's built-in `node:sqlite` (22.5+) or
   `better-sqlite3`; `MemoryBackend` keeps it only for the run. `copySession`
   moves a session between any two of them without touching the source.
 - **A CLI as well as a library.** `npm install -g whalibmob` gives a `wa` command
   with an interactive shell — register, connect and send without writing code.
-- MIT licensed · Node.js >= 18 · TypeScript definitions included · over 1 000 tests.
+- MIT licensed · Node.js >= 20 · TypeScript definitions included · over 1 000 tests.
 
 Install and register:
 
@@ -111,63 +111,63 @@ main().catch((err) => { console.error(err.message || err); process.exit(1); });
 ## Start here
 
 - [README](https://github.com/Kunboruto20/whalibmob/blob/main/README.md): the complete documentation, single file
-- [Register a New Number](https://github.com/Kunboruto20/whalibmob#register-a-new-number): the mobile path — no phone, no existing account
-- [Linking to an Existing Account](https://github.com/Kunboruto20/whalibmob#linking-to-an-existing-account-pairing-code-or-qr): the web path — QR code or 8-character pairing code
-- [CLI — Getting Started](https://github.com/Kunboruto20/whalibmob#cli--getting-started): register, connect and send from the terminal
-- [Library API](https://github.com/Kunboruto20/whalibmob#library-api): what the package exports, CommonJS and ES modules
+- [Register a New Number](https://github.com/Kunboruto20/whalibmob/blob/main/docs/registration.md#register-a-new-number): the mobile path — no phone, no existing account
+- [Linking to an Existing Account](https://github.com/Kunboruto20/whalibmob/blob/main/docs/linking.md#linking-to-an-existing-account-pairing-code-or-qr): the web path — QR code or 8-character pairing code
+- [CLI — Getting Started](https://github.com/Kunboruto20/whalibmob/blob/main/docs/cli-getting-started.md#cli--getting-started): register, connect and send from the terminal
+- [Library API](https://github.com/Kunboruto20/whalibmob/blob/main/docs/registration.md#library-api): what the package exports, CommonJS and ES modules
 - [npm package](https://www.npmjs.com/package/whalibmob): releases
 
 ## Registration and device identity
 
-- [Connecting Account](https://github.com/Kunboruto20/whalibmob#connecting-account): the full registration flow end to end
-- [Registering as Android](https://github.com/Kunboruto20/whalibmob#registering-as-android): what the one command does behind the scenes
-- [Registering a WhatsApp Business account](https://github.com/Kunboruto20/whalibmob#registering-a-whatsapp-business-account): the Business client variant
-- [Device Attestation with Frida](https://github.com/Kunboruto20/whalibmob#device-attestation-with-frida-optional): Play Integrity, Keystore and App Attest from a rooted or jailbroken handset
+- [Connecting Account](https://github.com/Kunboruto20/whalibmob/blob/main/docs/registration.md#connecting-account): the full registration flow end to end
+- [Registering as Android](https://github.com/Kunboruto20/whalibmob/blob/main/docs/registration.md#registering-as-android): what the one command does behind the scenes
+- [Registering a WhatsApp Business account](https://github.com/Kunboruto20/whalibmob/blob/main/docs/registration.md#registering-a-whatsapp-business-account): the Business client variant
+- [Device Attestation with Frida](https://github.com/Kunboruto20/whalibmob/blob/main/docs/attestation.md#device-attestation--play-integrity-and-app-attest): Play Integrity, Keystore and App Attest from a rooted or jailbroken handset
 - [Frida scripts](https://github.com/Kunboruto20/whalibmob/tree/main/frida): the on-device servers themselves, Android and iOS
-- [Device Emulation](https://github.com/Kunboruto20/whalibmob#device-emulation): choosing the handset the session presents itself as
-- [When Registration Is Refused for Consent](https://github.com/Kunboruto20/whalibmob#when-registration-is-refused-for-consent): what a refusal means and what to do
-- [The Push Token](https://github.com/Kunboruto20/whalibmob#the-push-token): FCM on Android and APNs on iOS, and receiving the code over push instead of typing it
+- [Device Emulation](https://github.com/Kunboruto20/whalibmob/blob/main/docs/internals.md#device-emulation): choosing the handset the session presents itself as
+- [When Registration Is Refused for Consent](https://github.com/Kunboruto20/whalibmob/blob/main/docs/accounts.md#when-registration-is-refused-for-consent): what a refusal means and what to do
+- [The Push Token](https://github.com/Kunboruto20/whalibmob/blob/main/docs/push-token.md#the-push-token): FCM on Android and APNs on iOS, and receiving the code over push instead of typing it
 
 ## Messaging
 
-- [Sending Messages](https://github.com/Kunboruto20/whalibmob#sending-messages): text, replies, reactions, edits, deletes, polls, location, contacts
-- [Media Messages](https://github.com/Kunboruto20/whalibmob#media-messages): images, video, audio, voice notes, documents, stickers
-- [Receiving Media](https://github.com/Kunboruto20/whalibmob#receiving-media): downloading and decrypting what arrives
-- [Handling Events](https://github.com/Kunboruto20/whalibmob#handling-events): the full event list, keepalive and offline-sync events included
+- [Sending Messages](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#sending-messages): text, replies, reactions, edits, deletes, polls, location, contacts
+- [Media Messages](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#media-messages): images, video, audio, voice notes, documents, stickers
+- [Receiving Media](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#receiving-media): downloading and decrypting what arrives
+- [Handling Events](https://github.com/Kunboruto20/whalibmob/blob/main/docs/events-history.md#handling-events): the full event list, keepalive and offline-sync events included
 - [Handling Errors](https://github.com/Kunboruto20/whalibmob/blob/main/docs/events-history.md#handling-errors): every error the library raises is a Boom (`@hapi/boom`) with an HTTP-style `err.output.statusCode` — 400 bad input, 401 not authenticated, 408 timed out, 428 not connected, 502 a server answered wrongly, or the server's own status passed through
 - [Encrypted add-ons](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#encrypted-reactions-comments-event-responses-and-edits): poll votes, encrypted reactions, comments, event responses and edits; `sendRawMessage` for any encoded Message
 - [Interactive buttons](https://github.com/Kunboruto20/whalibmob/blob/main/docs/interactive-buttons.md): `sendInteractive` sends a "card" message with up to three tappable buttons — link (`url`), call (`phone`), copy (`copy`) or quick-reply (`id`) — with an optional header image; works the same on a mobile-registered number and a linked web session, and from the `wa` CLI
-- [History Sync](https://github.com/Kunboruto20/whalibmob#history-sync): the backlog the server sends on first connect, and reading it back
-- [Status / Stories](https://github.com/Kunboruto20/whalibmob#status--stories): posting to status
-- [Send States in Chat](https://github.com/Kunboruto20/whalibmob#send-states-in-chat): typing, recording, online presence
+- [History Sync](https://github.com/Kunboruto20/whalibmob/blob/main/docs/events-history.md#history-sync): the backlog the server sends on first connect, and reading it back
+- [Status / Stories](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#status--stories): posting to status
+- [Send States in Chat](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#send-states-in-chat): typing, recording, online presence
 
 ## Groups, communities and channels
 
-- [Groups](https://github.com/Kunboruto20/whalibmob#groups): create, join, invite, promote, manage settings
-- [Communities](https://github.com/Kunboruto20/whalibmob#communities): create and link groups
-- [Newsletters (Channels)](https://github.com/Kunboruto20/whalibmob#newsletters-channels): create, join, follow, read posts, react, live updates
+- [Groups](https://github.com/Kunboruto20/whalibmob/blob/main/docs/groups-channels.md#groups): create, join, invite, promote, manage settings
+- [Communities](https://github.com/Kunboruto20/whalibmob/blob/main/docs/groups-channels.md#communities): create and link groups
+- [Newsletters (Channels)](https://github.com/Kunboruto20/whalibmob/blob/main/docs/groups-channels.md#newsletters-channels): create, join, follow, read posts, react, live updates
 
 ## Sessions, transport and account
 
-- [Saving & Restoring Sessions](https://github.com/Kunboruto20/whalibmob#saving--restoring-sessions): where the files live and how to move them
-- [Where a Session Is Kept](https://github.com/Kunboruto20/whalibmob#where-a-session-is-kept): the storage backend contract, and the three implementations
-- [One Database Instead of 844 Files](https://github.com/Kunboruto20/whalibmob#one-database-instead-of-844-files): SQLite, over `node:sqlite` or `better-sqlite3`
-- [Moving a Session Between Backends](https://github.com/Kunboruto20/whalibmob#moving-a-session-between-backends): `copySession` and `compareSessions`
-- [Signal Store Utilities](https://github.com/Kunboruto20/whalibmob#signal-store-utilities): `makeCacheableSignalKeyStore`, `addTransactionCapability`, `assertMeId`
-- [Routing Traffic Through a Proxy](https://github.com/Kunboruto20/whalibmob#routing-traffic-through-a-proxy): SOCKS for both transports
-- [Transport](https://github.com/Kunboruto20/whalibmob#transport): the TCP socket and the Noise handshake
-- [Media Encryption](https://github.com/Kunboruto20/whalibmob#media-encryption): how media keys are derived
-- [WhatsApp IDs](https://github.com/Kunboruto20/whalibmob#whatsapp-ids): JIDs, LIDs and how they map
-- [Account State](https://github.com/Kunboruto20/whalibmob#account-state): app state sync, contacts, chat metadata
-- [Privacy](https://github.com/Kunboruto20/whalibmob#privacy): last seen, profile photo, groups, read receipts
+- [Saving & Restoring Sessions](https://github.com/Kunboruto20/whalibmob/blob/main/docs/sessions.md#saving--restoring-sessions): where the files live and how to move them
+- [Where a Session Is Kept](https://github.com/Kunboruto20/whalibmob/blob/main/docs/sessions.md#where-a-session-is-kept): the storage backend contract, and the three implementations
+- [One Database Instead of 846 Files](https://github.com/Kunboruto20/whalibmob/blob/main/docs/sessions.md#one-database-instead-of-846-files): SQLite, over `node:sqlite` or `better-sqlite3`
+- [Moving a Session Between Backends](https://github.com/Kunboruto20/whalibmob/blob/main/docs/sessions.md#moving-a-session-between-backends): `copySession` and `compareSessions`
+- [Signal Store Utilities](https://github.com/Kunboruto20/whalibmob/blob/main/docs/sessions.md#signal-store-utilities): `makeCacheableSignalKeyStore`, `addTransactionCapability`, `assertMeId`
+- [Routing Traffic Through a Proxy](https://github.com/Kunboruto20/whalibmob/blob/main/docs/proxy.md#routing-traffic-through-a-proxy): SOCKS for both transports
+- [Transport](https://github.com/Kunboruto20/whalibmob/blob/main/docs/internals.md#transport): the TCP socket and the Noise handshake
+- [Media Encryption](https://github.com/Kunboruto20/whalibmob/blob/main/docs/internals.md#media-encryption): how media keys are derived
+- [WhatsApp IDs](https://github.com/Kunboruto20/whalibmob/blob/main/docs/groups-channels.md#whatsapp-ids): JIDs, LIDs and how they map
+- [Account State](https://github.com/Kunboruto20/whalibmob/blob/main/docs/profile-privacy.md#account-state): app state sync, contacts, chat metadata
+- [Privacy](https://github.com/Kunboruto20/whalibmob/blob/main/docs/profile-privacy.md#privacy): last seen, profile photo, groups, read receipts
 
 ## Optional
 
 - [Brasil.md](https://github.com/Kunboruto20/whalibmob/blob/main/Brasil.md): the complete documentation in Brazilian Portuguese
-- [CLI — Interactive Shell Commands](https://github.com/Kunboruto20/whalibmob#cli--interactive-shell-commands): every in-shell command, with a reference table
-- [Companion Mode — Node.js API](https://github.com/Kunboruto20/whalibmob#companion-mode--nodejs-api): the linked-device API in detail
-- [The Number WhatsApp Files Your Account Under](https://github.com/Kunboruto20/whalibmob#the-number-whatsapp-files-your-account-under): why the registered number and the JID can differ
-- [Business Profile](https://github.com/Kunboruto20/whalibmob#business-profile): reading and editing business details
+- [CLI — Interactive Shell Commands](https://github.com/Kunboruto20/whalibmob/blob/main/docs/cli-commands.md#cli--interactive-shell-commands): every in-shell command, with a reference table
+- [Companion Mode — Node.js API](https://github.com/Kunboruto20/whalibmob/blob/main/docs/linking.md#companion-mode--nodejs-api): the linked-device API in detail
+- [The Number WhatsApp Files Your Account Under](https://github.com/Kunboruto20/whalibmob/blob/main/docs/accounts.md#the-number-whatsapp-files-your-account-under): why the registered number and the JID can differ
+- [Business Profile](https://github.com/Kunboruto20/whalibmob/blob/main/docs/groups-channels.md#business-profile): reading and editing business details
 - [Telegram channel](https://t.me/+sHN4MDCyB7U5OWY0): release announcements
 - [Issues](https://github.com/Kunboruto20/whalibmob/issues): bug reports and questions
 

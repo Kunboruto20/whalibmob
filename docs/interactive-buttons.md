@@ -123,7 +123,7 @@ most **one** media item:
 | Field | Meaning |
 |-------|---------|
 | `title` / `subtitle` | bold text above the body |
-| `image` | path, Buffer, or URL/base64 |
+| `image` | path or Buffer |
 | `video` | path or Buffer |
 | `document` + `mimetype` (+ `fileName`) | a file, e.g. a PDF |
 | `location` | `{ latitude, longitude, name?, address? }` |
@@ -156,7 +156,9 @@ The flat options from earlier versions still work: `image`, `title` and
 | `header` | title, subtitle and one image / video / document / location |
 | `buttons` | see [button types](#button-types) |
 | `messageParamsJson` | raw parameters of the flow, for custom flows |
+| `title` / `subtitle` / `image` | the same as in `header` |
 | `contextInfo` | quote / mention info, like any message |
+| `id` / `additionalNodes` | your own message id; [extra stanza nodes](messaging.md#extra-stanza-nodes-additionalnodes) |
 
 ## List menus: `sendList`
 
@@ -197,7 +199,8 @@ Add `--legacy` to send the older `listMessage`.
   also sees a "this business uses a secure service from Meta" notice.
 
 **Each row** needs an `id` and a `title`. `description` and `header` are
-optional.
+optional. With `legacy: true` a row's `header` and a section's `highlightLabel`
+are not sent.
 
 ## Carousels: `sendCarousel`
 
@@ -233,7 +236,7 @@ wa> /carousel 40712345678 Our picks this week | --card ./shoes.jpg | --title Run
 | `cards[].image` / `cards[].video` | the media on top (one is required) |
 | `cards[].header` | the full header form, if you need more than an image or video |
 | `cards[].title` / `body` / `footer` | the card's text |
-| `cards[].buttons` | the card's buttons, same rules as `sendInteractive` |
+| `cards[].buttons` | the card's buttons, at least one, same rules as `sendInteractive` |
 | `cardType` | `1` horizontal cards, `2` album images |
 
 ## Older buttons message: `sendButtons`
@@ -303,7 +306,7 @@ wa> /flowreply 40712345678 galaxy_message | {"id": "slot_18", "date": "2026-12-2
 ```
 
 `params` is sent as JSON. To pass the string yourself, use `paramsJson`
-instead. whalibmob also puts the flow name on the stanza, so the receiver can
+instead. `version` sets the flow's version (default `1`). whalibmob also puts the flow name on the stanza, so the receiver can
 match the answer to its flow.
 
 ## Reading the choice: `getInteractiveResponse`
@@ -337,17 +340,19 @@ client.on('message', (msg) => {
 | `quotedId` / `quotedParticipant` | the message that was answered |
 
 The same reply is also on the event itself as
-`msg.decoded.type === 'interactiveResponse'`, with the same fields.
+`msg.decoded.type === 'interactiveResponse'`, with the same fields except
+`quotedId` and `quotedParticipant`, which are `stanzaId` and `participant` in
+`msg.decoded.contextInfo`.
 
 In the `wa` shell (and in `wa listen`) a reply is printed with what was tapped:
 
 ```
-  from     40712345678@s.whatsapp.net
-  id       3EB0C1A2B3C4D5E6F7A8
-  type     flow reply  flow: single_select
-  choice   (id: margherita)
-  params   {"id":"margherita"}
-  answers  3EB0A1B2C3D4E5F6A7B8
+  from                  40712345678@s.whatsapp.net
+  id                    3EB0C1A2B3C4D5E6F7A8
+  type                  flow reply  flow: single_select
+  choice                (id: margherita)
+  params                {"id":"margherita"}
+  answers               3EB0A1B2C3D4E5F6A7B8
 ```
 
 ## CLI: how the commands are written

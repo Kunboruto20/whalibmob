@@ -22,15 +22,14 @@ communities, channels, presence, privacy, history sync, and device emulation.
 ### What the package exports
 
 Two layers. The first is the flat one the rest of this document uses — the
-eighty-two names the common paths are built from:
+names the common paths are built from:
 
 ```js
 const { WhalibmobClient, createNewStore, requestSmsCode } = require('whalibmob')
 ```
 
-The second is everything else. The library is ninety-five modules and close to
-five hundred exported names, and the flat layer picks out under a fifth of
-them. The rest are reachable as **namespaces**, each one a module of `lib/`
+The second is everything else. The library is over a hundred modules, and the
+flat layer picks out a small part of what they export. The rest are reachable as **namespaces**, each one a module of `lib/`
 under a name of its own:
 
 ```js
@@ -39,7 +38,7 @@ const wa = require('whalibmob')
 wa.MediaService.getMediaKeyName('ptt')        // → 'WhatsApp Audio Keys'
 wa.MessageProto.decodeMessageContainer(buf)   // raw bytes → a decoded message
 wa.Messages.MediaRetry.mediaRetryKey(key)     // the retry-receipt key
-wa.Signal.libsignal.SessionCipher             // the vendored libsignal
+wa.Signal.libsignal.encrypt                   // the vendored libsignal
 wa.AppState.SyncdProto                        // app-state mutation records
 wa.Image.Jpeg                                 // the JPEG header reader
 ```
@@ -121,12 +120,16 @@ async function main() {
   const store = createNewStore(phone, { name: 'Ricardo Trade' })
   saveStore(store, sessFile)
 
-  await requestSmsCode(store, 'sms')   // 'sms' | 'voice' | 'wa_old'
+  await requestSmsCode(store, 'sms')   // 'sms' | 'voice' | 'wa_old' | 'email_otp' | 'flash' (Android only)
   saveStore(store, sessFile)
 }
 
 main().catch(err => { console.error(err.message || err); process.exit(1) })
 ```
+
+When the server answers `no_routes`, `requestSmsCode` tries one other method by
+itself: `wa_old` after `sms`, `sms` after any other. `store.codeMethod` holds the
+one that worked. Every other refusal is thrown.
 
 **The phone it registers as** is an iPhone 18 Pro Max. For another one, use the
 `device` option:
@@ -190,14 +193,21 @@ passed in is the one that is now registered, so that is the one to save.
 const { receivePushCode } = require('whalibmob')
 
 // open the listener FIRST, so the push has somewhere to land
-const codePromise = receivePushCode(store, store.device, { timeoutMs: 180000 })
+let codePromise
+await new Promise(ready => {
+  codePromise = receivePushCode(store, store.device, { timeoutMs: 180000, onReady: ready })
+  codePromise.then(ready)   // the listener gave up: carry on without it
+})
 
 await requestSmsCode(store, 'sms')        // any method; the push is a copy of the code
 const code = await codePromise            // the six digits, or null if no push came
 
 if (code) {
   const result = await verifyCode(store, code)
-  if (result.status === 'ok') saveStore(store, storeFileFor(sessDir, store.phoneNumber))
+  if (result.status === 'ok') {
+    store.registered = true
+    saveStore(store, storeFileFor(sessDir, store.phoneNumber))
+  }
 } else {
   // no push this time — read the code the ordinary way and call verifyCode(store, code)
 }
@@ -212,7 +222,8 @@ const result = await verifyCode(store, '123456', {
   // image and audio are Buffers, or null when that variant was not sent.
   // Return the answer, or null to give up.
   async solveCaptcha({ image, audio }) {
-    fs.writeFileSync('captcha.png', image)
+    if (image) fs.writeFileSync('captcha.png', image)
+    if (audio) fs.writeFileSync('captcha.mp3', audio)
     return await askTheUser()
   },
 
@@ -240,17 +251,24 @@ Both are optional and both keep working when omitted — you get an error naming
 WA_OS=android WA_DEVICE=samsung-s25-ultra wa registration --request-code 919634847671 --debug
 ```
 
+On Windows the variables are set first, each on its own line: see
+[Device Quick Start](internals.md#device-quick-start).
+
 The first Android registration finds no token material, fetches the WhatsApp APK
 from Google Play, reads what it needs out of it, checks that WhatsApp really
 signed it, and carries on to the code request — one command, no APK to find:
 
 ```
-no Android token material yet — fetching the WhatsApp APK from Google Play
-    version 2.26.30.3 (code 263000302)
-    downloading base.apk and 2 splits (of 24 the server offered): config.xxxhdpi, config.arm64_v8a
-    token material written to /home/you/.waSession/android-apk-material.json
 requesting sms code for +919634847671...
+no Android token material yet — fetching com.whatsapp from Google Play
+  version 2.26.30.3 (code 263000302)
+  downloading base.apk and 2 splits (of 24 the server offered): config.xxxhdpi, config.arm64_v8a
+    config.xxxhdpi
+    config.arm64_v8a
+  token material written to /home/you/.waSession/android-apk-material.json
   status  sent
+  important: enter the code within 10 minutes
+  run: wa registration --register 919634847671 --code <code>
 ```
 
 It happens once. Every later registration reads the file — from the session
@@ -341,10 +359,10 @@ wa apk-material --download
 
 The route is an anonymous Play Store token from the Aurora OSS dispenser, then
 Google's own `/fdfe` catalogue and delivery endpoints, then the signed CDN URLs.
-**No Google account of yours is involved.** Only the density
-splits are downloaded — the token's key comes from `about_logo.png`, which lives
-in one of those, and the architecture and language splits would be a hundred
-megabytes nothing here reads.
+**No Google account of yours is involved.** Next to
+`base.apk`, only the density splits and one architecture split are downloaded: the
+token's key comes from `about_logo.png`, which lives in a density split, and
+`libwhatsapp.so` in the architecture one. Nothing here reads the language splits.
 
 Two caveats. The dispenser is a free third-party service: when it is down or rate
 limiting, this fails and an APK from a phone still works. And downloading from
@@ -362,9 +380,11 @@ Pull one off any phone or emulator that has WhatsApp installed:
 ```sh
 adb shell pm path com.whatsapp
 # package:/data/app/~~xyz==/com.whatsapp-abc==/base.apk
+# package:/data/app/~~xyz==/com.whatsapp-abc==/split_config.arm64_v8a.apk
 # package:/data/app/~~xyz==/com.whatsapp-abc==/split_config.xxhdpi.apk
 adb pull /data/app/~~xyz==/com.whatsapp-abc==/base.apk
 adb pull /data/app/~~xyz==/com.whatsapp-abc==/split_config.xxhdpi.apk
+adb pull /data/app/~~xyz==/com.whatsapp-abc==/split_config.arm64_v8a.apk
 ```
 
 Recent releases ship as an App Bundle, so `about_logo.png` often lives in a
@@ -384,6 +404,7 @@ wa apk-material base.apk split_config.xxhdpi.apk split_config.arm64_v8a.apk
 reading base.apk...
   package               com.whatsapp
   version               2.26.25.80  (code 260908001)
+  about_logo            split_config.xxhdpi.apk:res/drawable-xxhdpi-v4/about_logo.png
   certificates          1
   signed by             C=US, ST=California, L=Santa Clara, O=WhatsApp Inc., …
   sha256                AD:AD:64:31:29:8F:64:2B:…
@@ -405,9 +426,11 @@ picks the file up on its own from then on. `--out <file>` writes it elsewhere,
 and `WA_ANDROID_APK_MATERIAL` points at it if you keep it somewhere else.
 
 **The version comes from the APK too.** It is read out of the binary
-`AndroidManifest.xml` and announced from then on, instead of the version the Play
-Store currently lists. The token is signed over *this* build's `classes.dex`, so
-announcing any other version describes a build the token does not belong to.
+`AndroidManifest.xml` and announced while registering, instead of the version the
+Play Store currently lists. The token is signed over *this* build's `classes.dex`, so
+registering with any other version describes a build the token does not belong to.
+A connect carries no token, and moves on to a newer version when Play has one
+(`refreshVersion`).
 `WA_VERSION` still overrides everything if you need it to; on a manifest with no
 `versionName`, pass `--version <x.y.z.w>`.
 
@@ -433,14 +456,13 @@ fs.writeFileSync('android-apk-material.json', JSON.stringify(materialToJson(mate
 WhatsApp's registration servers score every `/code` and `/register` request on how
 much it looks like a genuine phone. A real device proves itself with a hardware
 attestation token — **Play Integrity** plus a **Keystore**-signed request on
-Android, **App Attest** on iOS. whalibmob sends these fields on every registration
-request, but it can only fill them with real values if it can talk to an actual
-device.
+Android, **App Attest** on iOS. whalibmob can only send real ones if it
+can talk to an actual device.
 
 This repository ships a **`frida/` folder** containing the on-device scripts that
 produce those tokens. It is entirely **optional**: with no device attached,
-whalibmob sends the same empty attestation fields a real phone sends when its
-integrity check fails, and registration still works. Attaching a device raises the
+an Android registration says that no integrity token was available, an iOS one
+carries no attestation, and registration still works. Attaching a device raises the
 trust score, which helps when you keep hitting `no_routes` or block screens.
 
 > Requires a **rooted Android phone** or a **jailbroken iPhone** with the official
@@ -451,7 +473,7 @@ trust score, which helps when you keep hitting `no_routes` or block screens.
 
 ```
 frida/
-  android/     Play Integrity + Keystore attestation server  (/integrity, /cert, /info)
+  android/     Play Integrity + Keystore attestation server  (/integrity, /cert, /jws, /info)
   ios/         App Attest attestation server                 (/integrity)
 ```
 
@@ -505,8 +527,8 @@ Alternatively, if the phone is on the same Wi-Fi, use its LAN IP directly.
 Set the host — and the port, if it isn't the default `1119`:
 
 ```bash
-WA_FRIDA_HOST=127.0.0.1
-WA_FRIDA_PORT=1119        # optional; use 1120 for WhatsApp Business
+export WA_FRIDA_HOST=127.0.0.1
+export WA_FRIDA_PORT=1119        # optional; default 1119, or 1120 for WhatsApp Business
 ```
 
 Or in `.env`:
@@ -539,10 +561,11 @@ nothing else in your bot is affected.
 
 ```js
 const { WhalibmobClient } = require('whalibmob')
+const os   = require('os')
 const path = require('path')
 
 const client = new WhalibmobClient({
-  sessionDir: path.join(process.env.HOME, '.waSession')
+  sessionDir: path.join(os.homedir(), '.waSession')
 })
 
 client.on('connected', () => {
@@ -562,6 +585,9 @@ Every option is optional; `sessionDir` is the only one most senders ever set.
 | `autoFixNumber` | `true` | Re-file the session automatically when the server reports the account under a different number. Set `false` to be told instead of fixed — see [The Number WhatsApp Files Your Account Under](accounts.md#the-number-whatsapp-files-your-account-under). |
 | `autoRead` | `true` | Send read receipts for incoming messages. `false` leaves them unread. |
 | `refreshVersion` | `true` | Check the platform's store for the current build on every connect and reconnect, and write it into the session file. Both iOS and Android. Set `false` to keep announcing whatever the session registered with — see [Keeping the Announced Version Current](sessions.md#keeping-the-announced-version-current). |
+| `autoRejectCalls` | `true` | Refuse every incoming call. `false` leaves that to you, with `rejectCall()`. |
+| `syncAbPropsOnConnect` | `true` | Sync the account's AB props on every connect. |
+| `messageStore` | off | Primary sessions: keep the messages sent and received, to hand as history to a companion this account links. `true`, or `{ perChat, maxMessages }` (100 and 20 000). See [Approving a Companion Device](linking.md#approving-a-companion-device-primary-role). |
 | `pino` | off | Debug logging. `true` turns it on at `debug` level; an object is passed to `pino` as-is. |
 | `sentCacheSize` | `2000` | How many sent messages keep their plaintext so a retry receipt naming them can be answered. |
 | `maxRetryResends` | `5` | How many times one message may be re-sent in answer to retry receipts before the client gives up. |
@@ -569,7 +595,7 @@ Every option is optional; `sessionDir` is the only one most senders ever set.
 
 ```js
 const client = new WhalibmobClient({
-  sessionDir:      path.join(process.env.HOME, '.waSession'),
+  sessionDir:      path.join(os.homedir(), '.waSession'),
   sentCacheSize:   10000,
   maxRetryResends: 8
 })

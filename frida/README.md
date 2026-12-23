@@ -5,20 +5,18 @@ uses to obtain the hardware attestation tokens WhatsApp's registration server
 expects from a genuine mobile client (Android Play Integrity / Keystore
 attestation and iOS App Attest).
 
-
-> folder. They are reference material — kept here so whalibmob users who own a
+> They are reference material — kept here so whalibmob users who own a
 > rooted Android phone or a jailbroken iPhone can reproduce the same
 > device-bound attestation the native app produces. They are **not** required
-> for basic registration: without them whalibmob ships the same empty
-> low-trust attestation fields the native client sends when integrity minting
-> fails, which the server tolerates.
+> for basic registration.
 
 ## Layout
 
 ```
 frida/
   android/                Android Play Integrity + Keystore attestation server
-    server.js               HTTP server exposing /integrity, /cert, /info
+    server.js               HTTP server exposing /integrity, /cert, /jws, /info
+    classic-integrity.js    the /jws token (Classic Integrity API)
     package.json            frida-compile build config
     README.md               how to run it on a rooted device
     registration/
@@ -44,16 +42,18 @@ calls the endpoints below and folds their output into the `/code`,
 
 | Platform | Endpoint      | Feeds registration field(s)                        |
 |----------|---------------|----------------------------------------------------|
-| Android  | `/info`       | apk hashes / signature / secret key (device info)  |
-| Android  | `/integrity`  | `gpia` (+ `_gg _gi _gp _ge _ga`) Play Integrity     |
+| Android  | `/info`       | none: apk hashes / signature / secret key, not read by whalibmob |
+| Android  | `/integrity`  | the Play Integrity token inside `gpia` and `_gg`   |
 | Android  | `/cert`       | `&H=` body signature + `Authorization` cert chain  |
 | iOS      | `/integrity`  | `&H=` App Attest assertion + `Authorization` header |
+
+After login, `/jws` on Android supplies the token for the `<ib><gpia><jws>` answer.
 
 The default port matches the native app's WhatsApp consumer build: `1119`
 (WhatsApp) / `1120` (WhatsApp Business).
 
-When `WA_FRIDA_HOST` is unset, `lib/Attestation.js` returns empty tokens and
-whalibmob emits the same fields with empty values — no device required.
+When `WA_FRIDA_HOST` is unset, the Android fields say that no integrity token was
+available and an iOS request carries no attestation — no device required.
 
 ## Requirements & run instructions
 

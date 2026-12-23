@@ -6,13 +6,13 @@
 
 ## Transport
 
-whalibmob uses **Noise_XX_25519_AESGCM_SHA256** over TCP to `g.whatsapp.net:443`:
+whalibmob uses **Noise_XX_25519_AESGCM_SHA256** over TCP to `g.whatsapp.net:443` (a linked companion runs the same handshake over a WebSocket, `wss://web.whatsapp.com/ws/chat`):
 
 1. Client sends `ClientHello` with an ephemeral X25519 public key.
 2. Server replies `ServerHello` (ephemeral + encrypted static + payload).
-3. Three DH steps (EE, SE, SS) derive the final session keys.
+3. Three DH steps (EE, ES, SE) derive the final session keys.
 4. Client sends `ClientFinish` (encrypted static + encrypted payload).
-5. The library waits for a `<success>` stanza before emitting `connected`, or `<failure>` for `auth_failure`.
+5. The library waits for a `<success>` stanza before emitting `connected`, or a `<failure>`, which emits `auth_failure` when the session is spent, `client_rejected` on a 405 and `temporary_ban` on a 402.
 
 Automatic reconnection uses exponential backoff:
 
@@ -372,7 +372,7 @@ Available values for `WA_DEVICE` when `WA_OS=android`:
 | `oppo_find_x7` | OPPO Find X7 | 16 |
 | `realme_gt5` | realme GT 5 Pro | 16 |
 
-Android User-Agent format: `WhatsApp/<version> Android/<osVersion> Device/<manufacturer>-<modelId>`, with spaces as underscores (`Google-Pixel_8_Pro`)
+Android User-Agent format: `WhatsApp/<version> Android/<osVersion> Device/<manufacturer>-<modelId>`, with spaces as underscores (`Google-Pixel_8_Pro`). WhatsApp Business says `SMBA/` instead of `Android/`, and `SMB iOS/` instead of `iOS/`
 
 The WhatsApp version for Android comes from the APK the token material was read from. Without that material it is looked up on the Google Play Store and cached in memory, and if the lookup fails `ANDROID_VERSION_FALLBACK` is used.
 
@@ -399,7 +399,7 @@ only `WA_DEVICE_RAM` and `WA_DEVICE_FIRST_API_LEVEL` are read:
 
 Registration sends `sim_mcc` / `sim_mnc` to say which network the SIM belongs
 to. The built-in table can only name **one operator per country** — Romania is
-always Orange, Brazil always Vivo — and it cannot do better, because number
+always Orange, Brazil always Claro — and it cannot do better, because number
 portability broke the prefix→operator link years ago. Guessing from the number
 would be wrong more often than the table is.
 
@@ -414,10 +414,13 @@ const store = createNewStore('40712345678', { simMcc: '226', simMnc: '01' })
 | `WA_SIM_MCC` | Mobile country code of the SIM (e.g. `226`) |
 | `WA_SIM_MNC` | Mobile network code. **Width matters** — `10` and `010` are different networks to the server, so write it exactly as your operator does. (An Android `/code` or `/register` writes it in three digits, as the app does.) |
 | `WA_SIM_OPERATOR` | The operator name the phone shows (e.g. `Vodafone RO`, in quotes when a shell sets it), or `simOperator` on `createNewStore`. Android sends it on `/register`. Without it the name comes from a table, or stays empty for a network the table does not know. |
+| `WA_LG` | The phone's language, two letters (e.g. `ro`). Defaults to the language of the number's country. |
+| `WA_LC` | The phone's country setting, two letters (e.g. `RO`). Defaults to the number's country. |
+| `WA_DEVICE_COUNTRY` | The country the registration telemetry reports (the one `WA_FUNNEL_LOG=0` turns off). Defaults to `WA_LC`, else the number's country. |
 
-Either half can be given on its own; the other keeps the table's value, and the
-country's language and locale are unaffected either way. Leave both unset and
-nothing changes from before.
+Either half of the network code can be given on its own; the other keeps the
+table's value, and neither changes the language or the country setting. Leave
+them all unset and the table decides.
 
 ### Version & Token Overrides
 
@@ -434,7 +437,9 @@ nothing changes from before.
 WhatsApp auth failure 405 — client outdated. The server refused the version
 this connect announced, which was 2.24.10.75. That value came from WA_VERSION
 in the environment — the CLI also reads it out of a .env file in the directory
-it runs from — while the session itself holds 2.26.29.73.
+it runs from — while the session itself holds 2.26.29.73. Unset WA_VERSION to
+announce the session's own version again. Nothing about the session is wrong and
+there is nothing to re-register.
 ```
 
 **The session is fine and the number is still registered.** 405 is the server
@@ -471,7 +476,8 @@ go looking: the CLI says so before it connects,
 
 ```
 warning: WA_VERSION=2.24.10.75 is pinned (shell or .env in /home/you) —
-connecting announces it instead of the version stored in the session.
+connecting announces it instead of the version stored in the session. Unset it
+to use the session's own.
 ```
 
 and a 405 names the version that went out and which of the two places it came
@@ -488,7 +494,7 @@ day it goes stale, wherever those sessions came from.
 
 #### Keeping the session's own version current
 
-With no override, the session announces the version it was registered with, and
+With no override, a new session announces the version it was registered with, and
 each platform learns that differently:
 
 | | how the version is found | what happens when that fails |
@@ -496,12 +502,15 @@ each platform learns that differently:
 | iOS | looked up on the App Store | falls back to a version compiled into the library, which goes stale |
 | Android | read from the APK the registration token material came from | `wa apk-material --download` fetches the current one |
 
-**That version is written once, at registration, and nothing else ever touches
-it.** A number registered today announces today's version next year too, and one
-day the server stops accepting it — a 405 with nothing wrong with the account.
-Refreshing the APK material does not reach the sessions already on disk.
+**After that the client keeps it current by itself.** Before every handshake it
+asks the platform's store for the current build and writes a newer one into the
+session ([how](sessions.md#keeping-the-announced-version-current)). With
+`{ refreshVersion: false }` it does not: a number registered today announces
+today's version next year too, and one day the server stops accepting it — a 405
+with nothing wrong with the account. Refreshing the APK material does not reach
+the sessions already on disk.
 
-`wa refresh-version` is the part that does:
+`wa refresh-version` does the same by hand, without connecting:
 
 ```sh
 wa apk-material --download        # Android: pick up the current APK first
@@ -544,7 +553,8 @@ From Node, the same thing:
 ```js
 const { refreshSessionVersion, currentVersionFor, storeFileFor } = require('whalibmob')
 
-const base = path.join(process.env.HOME, '.waSession')
+const path = require('path')
+const base = path.join(require('os').homedir(), '.waSession')
 await refreshSessionVersion(storeFileFor(base, '5568936182750'))
 await currentVersionFor({ os: 'android' })   // { version, source }
 ```
@@ -581,10 +591,10 @@ When the version is right and the connect is still refused, stop guessing:
 what the server answered each time.
 
 ```sh
-node tools/diagnose-405.js 5568936182750
+node tools/diagnose-405.js 5568936182750 --session ~/.waSession/5568936182750
 
 # installed globally:
-node $(npm root -g)/whalibmob/tools/diagnose-405.js 5568936182750
+node $(npm root -g)/whalibmob/tools/diagnose-405.js 5568936182750 --session ~/.waSession/5568936182750
 ```
 
 ```
@@ -593,10 +603,14 @@ what this library sends           ok — LOGIN ACCEPTED
   without the locale (en/US)      ok — LOGIN ACCEPTED
 ```
 
+Five more rows follow: without `osBuildNumber`, the model id as the device, a
+lowercase `phoneId`, all three `without` changes together, and announced as iOS.
+`--session` is the folder that holds the number's own files.
+
 `405` means that row was refused, `401` means the client was accepted and only
 the credentials failed, `ok` means the login went through. The first row is what
-a real connect puts on the wire, and each row after it changes exactly one
-field, so a row that behaves differently from the first names the field the
+a real connect puts on the wire, and each row after it, apart from
+`none of the above`, changes exactly one field, so a row that behaves differently from the first names the field the
 server objected to. Every row uses the session already on disk: nothing is
 registered, no code is requested, and the session is never written to.
 `--dry-run` prints the payload sizes without opening a socket.

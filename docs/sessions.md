@@ -11,7 +11,7 @@ authentication folder. Pass any path you like; nothing is hardcoded.
 
 ```js
 const client = new WhalibmobClient({
-  sessionDir: path.join(process.env.HOME, 'whalibmob_auth')
+  sessionDir: path.join(require('os').homedir(), 'whalibmob_auth')
 })
 
 // no need to register again — just connect
@@ -34,6 +34,7 @@ whalibmob_auth/
 │   ├── 919634847671.pre-key-812.json
 │   ├── 919634847671.sk.json             ← sender keys
 │   ├── 919634847671.tctoken.json
+│   ├── 919634847671.msgsecret.json      ← message secrets, for poll votes, edits and the like
 │   ├── 919634847671.device-cache.json
 │   ├── 919634847671.lid-mapping.json
 │   ├── 919634847671.lid-reverse-mapping.json
@@ -133,8 +134,9 @@ Four rules keep this from being the thing that breaks a working session:
   the one outcome that makes a `405` *more* likely.
 - **`WA_VERSION` still wins.** A version pinned on the way out of a `405` is a
   decision, and is never quietly replaced.
-- **A failed lookup changes nothing.** The session keeps the version it has and
-  the connect carries on.
+- **A failed lookup never breaks the connect.** It answers with the pinned
+  fallback, which is written only when it is newer than what the session holds;
+  otherwise the session keeps the version it has.
 - **The network is not asked twice for the same answer.** Each lookup is
   memoised for six hours, so a connection that flaps every few seconds reaches
   the store once rather than once per attempt — and a session up for a month
@@ -148,8 +150,8 @@ Set `{ refreshVersion: false }` on the client to turn it off.
 > registration token is signed over that build. Only the *announced* version on
 > an already-registered session follows the Play Store listing — no token
 > travels in the handshake, so there is nothing there for it to fall out of step
-> with. When the listing moves past the cached material the client emits
-> `apk_material_stale`, which is the cue to run `wa apk-material --download`
+> with. When a connect raises the session to a version newer than the cached
+> material, the client emits `apk_material_stale`, which is the cue to run `wa apk-material --download`
 > before registering the next number.
 
 The manual tool still works on both platforms:
@@ -160,7 +162,8 @@ wa refresh-version 919634847671 --version 2.25.1.2 # or one you name
 ```
 
 Companion sessions have never had this problem: `connectWeb()` reads the live
-web revision on every connect already.
+web revision each time it is called (the answer is cached for an hour); its
+automatic reconnects reuse the one it read.
 
 ### One-time Pre-keys
 
@@ -170,7 +173,7 @@ online. Each one is handed out once and then gone. Run out and nobody can start
 a conversation with the number at all — the messages are not delayed, they are
 never sent, and nothing anywhere reports it.
 
-whalibmob keeps a pool of **812**, generated the moment a session is created and
+whalibmob keeps a pool of **812**, generated the first time a session connects and
 written one key per file, in whatever authentication folder you gave it:
 
 ```
@@ -205,7 +208,7 @@ out and none of that reaches this side.
 
 A batch is the next ids the server has not been sent, never the whole pool
 again, and only counts as sent once the server has acknowledged it — a rejected
-upload is retried four times with backoff and then left for the next check, with
+upload is tried four times in all, with backoff, and then left for the next check, with
 the same keys still queued. Ids are never reused, even after the key under one
 has been spent.
 
@@ -228,7 +231,7 @@ None of this needs calling: `init()` and `connectWeb()` both do it, identically.
 |---|---|
 | 1 | `sessionDir` passed to `WhalibmobClient` (library), or `--session <dir>` (CLI) |
 | 2 | `WA_SESSION_DIR` in the environment |
-| 3 | the answer remembered in `~/.whalibmob.json`, which the CLI asks for once on a first run |
+| 3 | CLI only: the answer remembered in `~/.whalibmob.json`, which it asks for once on a first run. The library does not read that file, so pass the same folder as `sessionDir` |
 | 4 | `~/.waSession` |
 
 The CLI asks only when none of the above has decided it and the default folder
@@ -260,7 +263,8 @@ const {
 
 const { isLegacyLayout, SESSION_SUFFIXES } = SessionPaths
 
-const base = path.join(process.env.HOME, 'whalibmob_auth')
+const path = require('path')
+const base = path.join(require('os').homedir(), 'whalibmob_auth')
 
 sessionDirFor(base, '919634847671')                  // …/whalibmob_auth/919634847671
 sessionDirFor(base, '919634847671', { create: true }) // and makes it
@@ -275,8 +279,9 @@ migrateSession(base, '919634847671')
 // { phone, from, to, moved: [...], skipped: [...] }   moves one number into its folder
 ```
 
-`SESSION_SUFFIXES` is every per-number file the library writes — the list to
-copy or delete against if you are moving an account by hand.
+`SESSION_SUFFIXES` is every named per-number file the library writes. The
+one-time pre-keys are not in it: `SessionPaths.preKeyFilesFor(dir, phone)` lists
+those. Copy or delete against both if you are moving an account by hand.
 
 ### Where a Session Is Kept
 
@@ -296,7 +301,7 @@ list(prefix)       // every key present that starts with prefix
 ```
 
 The keys are logical names rather than file names — `auth`, `signal`,
-`sender-key`, `tc-token`, `device-cache`, `lid-mapping`,
+`sender-key`, `tc-token`, `message-secrets`, `device-cache`, `lid-mapping`,
 `lid-reverse-mapping`, `history`, `messages`, `app-state`, `app-state-keys`,
 the primary's `primary-messages-log`, `primary-messages`,
 `primary-messages-write-failed`, `primary-history-outbox` and
@@ -356,9 +361,9 @@ leaves the previous state intact instead of half a file.
 > through the client is the next step. Nothing here changes how a session is
 > created or connected today.
 
-### One Database Instead of 844 Files
+### One Database Instead of 846 Files
 
-A number's state is 32 named files (16 for each half of the number, the
+A number's state is 34 named files (17 for each half of the number, the
 primary's message store, its write-failed marker, history outbox and link
 journal among them) plus a
 file for each of its 812 one-time pre-keys, and the two lock files while a
@@ -470,7 +475,7 @@ Wraps a `SignalStore` with an in-memory cache (5-minute TTL). Reads for sessions
 
 A lookup that finds nothing is **not** cached. Absence is the state most likely to change from underneath — a session about to be built, a pre-key about to be uploaded — so a remembered miss is the one that would hurt.
 
-`useClones` is set to `false` so that `SessionRecord` objects — which carry internal state and methods — are returned by reference and never deep-cloned.
+`useClones` is set to `false`, so entries are returned by reference and never deep-cloned: what `loadSession()` gives you is the cached session row itself, a plain object.
 
 Every method the underlying store has is forwarded, including `transaction()` and `isInTransaction()` when present, so the wrapper is a drop-in replacement and safe to stack with `addTransactionCapability`.
 
@@ -527,21 +532,21 @@ Works with both kinds of store — the SMS store from `initAuthCreds` / `createN
 Once registered, the JID the server assigned is preferred (`store.me.id`) — on a companion it carries the device suffix, and rebuilding it from the phone number drops that silently. Before registration it throws, including during the pairing window: requesting a pairing code writes a placeholder `me` with no suffix, and that is not treated as being linked.
 
 ```js
-const { assertMeId } = require('whalibmob')
+const { assertMeId, loadStore } = require('whalibmob')
 
 const store = loadStore(sessFile)
 
 try {
   const jid = assertMeId(store)
-  // '919634847671:12@s.whatsapp.net' once connected,
-  // '919634847671@s.whatsapp.net' before that
+  // '919634847671@s.whatsapp.net' for a number registered here;
+  // a linked companion (loadWebStore) gives '919634847671:12@s.whatsapp.net'
   console.log('account JID:', jid)
 } catch (err) {
   console.error('store is not registered:', err.message)
 }
 ```
 
-**When to use:** as a guard before calling `client.init()` to give a clear error message when a corrupted or unregistered session file is accidentally loaded.
+**When to use:** as a guard before calling `client.init()` to give a clear error message when a missing or unregistered session file is loaded. A corrupted file makes `loadStore()` itself throw.
 
 ### `initAuthCreds`
 
@@ -563,7 +568,7 @@ const path = require('path')
 const fs   = require('fs')
 
 const phone    = '919634847671'
-const sessDir  = path.join(process.env.HOME, '.waSession')
+const sessDir  = path.join(require('os').homedir(), '.waSession')
 const sessFile = path.join(sessDir, phone + '.json')
 
 fs.mkdirSync(sessDir, { recursive: true })
@@ -572,12 +577,12 @@ const store = initAuthCreds(phone)
 saveStore(store, sessFile)
 ```
 
-This is the function the CLI uses for every new SMS session. Prefer it over `createNewStore` for forward compatibility.
+This is the function the CLI uses for every new SMS session. Prefer it over `createNewStore` for forward compatibility. Its second argument takes `name`, `device` and `registered`; `simMcc`, `simMnc` and `simOperator` are options of `createNewStore` only and are ignored here (the `WA_SIM_*` variables work with both).
 
 > [!NOTE]
 > `initAuthCreds` and `createNewStore` produce equivalent stores for every current library operation, and identical files on disk. Use `createNewWebStore` instead when the device will be linked as a companion rather than registered by SMS — that one adds the pairing fields, and its own serialiser persists them.
 
-The file it writes has exactly these 16 keys:
+The file it writes has exactly these 31 keys:
 
 ```json
 {
@@ -592,15 +597,30 @@ The file it writes has exactly these 16 keys:
   "advertisingId": "5c97eea9-783f-4fcc-…",
   "backupToken": "…",
   "registered": true,
+  "simMcc": null,
+  "simMnc": null,
+  "simOperator": null,
   "codePending": false,
+  "codeMethod": "sms",
+  "codeAttempts": 1,
+  "existAttempts": 1,
+  "phonePermission": false,
+  "accessSessionId": "…",
+  "gaToken": "…",
+  "giToken": null,
+  "connectionLc": 4,
+  "fcm": null,
+  "apns": { "…": "…" },
   "name": "Boss",
-  "version": "2.26.9.75",
+  "pendingPushName": null,
+  "serverPushName": null,
+  "version": "2.26.49.75",
   "device": { "os": "ios", "platform": 1, "model": "iPhone 18 Pro Max", "…": "…" },
   "advIdentity": "…"
 }
 ```
 
-`registered` and `codePending` are the two that move: both `false` when the store is created, `codePending` flips to `true` once a code has been requested, and `verifyCode` sets `registered` to `true` and `codePending` back to `false`. `advIdentity` stays `null` until the server sends the signed device identity in `<success>`.
+`registered` and `codePending` are both `false` when the store is created, and the library does not change them for you: after `requestSmsCode()` set `codePending` to `true`, and once `verifyCode()` answers with status `ok`, `sent` or `verified` set `registered` to `true` and `codePending` back to `false`, then call `saveStore()`. The CLI does all of that itself. `advIdentity` stays `null` until the server sends the signed device identity in `<success>`.
 
 ### Recommended Stacking Pattern
 
@@ -612,16 +632,30 @@ const {
   makeCacheableSignalKeyStore,
   addTransactionCapability,
   initAuthCreds,
+  storeFileFor,
   saveStore,
   loadStore
 } = require('whalibmob')
+const path = require('path')
+
+const phone      = '919634847671'
+const sessFile   = storeFileFor(path.join(require('os').homedir(), '.waSession'), phone)
+const signalFile = sessFile.replace(/\.json$/, '.signal.json')
 
 // 1. load or create the credential store
-let store = loadStore(sessFile) || initAuthCreds(phone)
+let store = loadStore(sessFile)
+if (!store) {
+  store = initAuthCreds(phone)
+  saveStore(store, sessFile)
+}
 
 // 2. build the layered Signal key store
 const signalStore = new SignalStore()
-signalStore.attachFile(sessFile)
+signalStore.init({
+  pubKey:  store.identityKeyPair.public,
+  privKey: store.identityKeyPair.private
+}, store.registrationId)
+signalStore.attachFile(signalFile)   // never sessFile: the Signal store would overwrite it
 const cachedStore = makeCacheableSignalKeyStore(signalStore)
 const txnStore    = addTransactionCapability(cachedStore)
 

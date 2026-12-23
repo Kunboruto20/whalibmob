@@ -16,6 +16,10 @@ const result = await checkNumberStatus('919634847671')
 console.log(result.status)
 ```
 
+It asks `/exist` first. When that does not settle it, it requests a real code
+(`wa_old`, then `sms`), so the number may receive a verification message, and
+`not_registered` means an SMS was just sent.
+
 Check multiple numbers at once while connected:
 
 ```js
@@ -29,6 +33,7 @@ of the registration server (`/exist`) without connecting:
 ```js
 const { loadStore, storeFileFor, checkIfRegistered } = require('whalibmob')
 
+const sessionDir = './auth'   // your session folder
 const store  = loadStore(storeFileFor(sessionDir, '919634847671'))
 const answer = await checkIfRegistered(store)
 // the server's answer as it came: status 'ok' when this session's keys are the registered ones
@@ -168,8 +173,8 @@ The built-in converter also reads the EXIF orientation tag, so a photo taken in
 portrait is turned upright instead of arriving on its side, and flattens
 transparency onto white, since a JPEG has no alpha channel.
 
-Only an exotic format with nothing installed — a WebP or a HEIC on a machine
-with no `ffmpeg` — still fails, and the error says so rather than reporting a
+Only an exotic format with nothing installed — a WebP, a HEIC or a progressive
+JPEG that is not square, on a machine with no `ffmpeg` — still fails, and the error says so rather than reporting a
 bare `406`.
 
 ```js
@@ -266,6 +271,7 @@ client.on('blocklist', ({ changes }) => console.log(changes))
 ### Get Block List
 
 ```js
+// never throws: an empty list also means the server refused or did not answer
 const list = await client.queryBlockList()
 console.log(list)   // [ '919634847671@s.whatsapp.net', ... ]
 ```
@@ -360,9 +366,12 @@ This is synced automatically on every connect. You do not have to call it.
 
 ```js
 const client = new WhalibmobClient({ sessionDir: './auth' })
-await client.connect()
+await client.connect('919634847671')
 
-// Already synced by the time 'connected' fires. Read a value:
+// The sync starts on connect, but 'connected' does not wait for it. This does:
+await client.queryAbProps()
+
+// Read a value:
 client.abProp(4405)              // '16'   — always a string on the wire
 client.abPropInt(4405, 8)        // 16     — parsed, or 8 if unset/unparseable
 client.abPropBool(5010, false)   // true   — understands "1"/"0" and "true"/"false"
@@ -485,6 +494,10 @@ out.notices   // [ { id: '20230324', accepted: true },
 const pending = out.notices.filter(n => !n.accepted).map(n => n.id)
 if (pending.length) await client.acceptTosNotices(pending)
 ```
+
+One notice is handled for you: on the first connect of each client the library
+asks about the general terms (`20210210`) and accepts them if they are
+outstanding, as the app does.
 
 Reading one back without asking again:
 

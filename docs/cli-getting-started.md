@@ -62,16 +62,18 @@ Three things to know before choosing it:
 
 - **Android only.** iOS has no API for reading an incoming call's number, so
   WhatsApp never offers flash there. Asking for it as iOS is refused before any
-  request goes out, so the number spends no attempt learning that.
+  request goes out, so the number spends no attempt learning that. The session
+  file of a new number has been created as iOS by then, though: delete it before
+  asking again with `WA_OS=android`, or the number stays iOS.
 - **The server decides.** Flash is not offered for every number or country. When
-  it declines, the request falls back to SMS automatically and the session
+  it answers `no_routes`, the request falls back to SMS automatically and the session
   records that, so the SMS code is confirmed as an SMS code rather than being
   trimmed like a caller ID.
 - **The caller ID has to be visible.** A carrier that withholds the calling
   number leaves nothing to read.
 
-Set `WA_FLASH_CODE_LEN` if a number's server expects a different length than the
-six digits the app defaults to.
+When the server names another code length, that one is used instead of six. Set
+`WA_FLASH_CODE_LEN` to override both.
 
 **Email OTP** sends a 6-digit verification code to the email address that the
 phone number's WhatsApp account has associated. This method only works when the
@@ -91,9 +93,9 @@ Two things to know before choosing it:
 - **Email must be linked.** If the number has never had an email associated in
   WhatsApp Settings → Account → Email address, the server rejects the request.
   Use `sms` or `voice` instead.
-- **Falls back to SMS.** When `email_otp` fails (no email on file or email
-  delivery issue), whalibmob automatically retries with `sms` so the attempt is
-  not wasted.
+- **Falls back to SMS only on `no_routes`.** When the server answers `no_routes`,
+  whalibmob automatically tries `sms` once. Any other refusal is printed as an
+  error, and you ask again with `sms` or `voice` yourself.
 
 **Set the account's display name while registering** with `--name`. This is the
 name people who have *not* saved your number see next to it — in group
@@ -163,7 +165,8 @@ The CLI sends the code request, prints the result, and then **stays open** in th
 ```
 requesting sms code for +919634847671...
   status  sent
-  now run: wa registration --register 919634847671 --code <code>
+  important: enter the code within 10 minutes
+  run: wa registration --register 919634847671 --code <code>
 
 staying in shell — use /reg confirm 919634847671 <code> to complete
 wa>
@@ -183,10 +186,23 @@ Or type it directly in the shell that stayed open:
 wa> /reg confirm 919634847671 123456
 ```
 
-On success you will see:
+On success the one-shot command prints:
 
 ```
+verifying code for +919634847671...
 registered  session saved to /home/user/.waSession/919634847671/919634847671.json
+run: wa connect 919634847671
+
+staying in shell — type /connect 919634847671 to start chatting
+wa>
+```
+
+and `/reg confirm` prints:
+
+```
+verifying...
+registered  session saved to /home/user/.waSession/919634847671/919634847671.json
+  name        not set — run /name <text> after connecting
 now run: /connect 919634847671
 ```
 
@@ -201,9 +217,17 @@ Output:
 ```
 checking +919634847671...
   status  registered
+  note    Number is registered on WhatsApp.
+
+staying in shell — type /help for commands
+wa>
 ```
 
 Possible statuses: `registered` · `registered_blocked` · `not_registered` · `cooldown` · `unknown`
+
+The check is not silent: when the first query does not settle it, it requests a
+real code, over an existing WhatsApp first and then by SMS, so a code can reach
+the number.
 
 ### CLI Connect
 
@@ -222,7 +246,7 @@ wa +919634847671>
 ```
 
 > [!TIP]
-> **The shell never exits on its own.** It stays open until you type `/quit` or press Ctrl+C. This is true for every command — registration, connection, sending messages — everything.
+> **The shell never exits on its own.** It stays open until you type `/quit` or press Ctrl+C. This is true for every command that opens it: registration, connection, pairing. `wa connect` for a number with no session prints how to create one and exits.
 
 Use a different authentication folder with `--session`:
 
@@ -280,6 +304,7 @@ running stops keeping messages at its next write
 
 ```sh
 wa connect 919634847671 --unlock-message-store
+connecting to +919634847671...
 the message store of +919634847671 is locked by pid 4242 on old-box, since 2026-11-02 15:31
   Break it only if no other wa is using this number: one that stopped, or ran on a machine or in a container that no longer runs it.
   A wa that is in fact still running stops keeping messages at its next write; what it already kept stays in the store.
@@ -306,9 +331,10 @@ record another `wa` holds is not moved: the warning names the holder.
 
 If the number is already in use on a phone, or the verification SMS never arrives, link to the existing account instead.
 
-`wa connect` works out which of the two a number is set up for by reading its session files, and says which one it chose:
+`wa connect` works out which of the two a number is set up for by reading its session files. `/connect` in the shell does the same and says which one it chose, `companion (pairing code)` or `primary device (sms)`:
 
 ```
+wa> /connect 919634847671
 connecting as companion (pairing code)...
 ```
 
@@ -329,9 +355,10 @@ wa pair 919634847671
 
 ```
 linking +919634847671 to an existing WhatsApp account...
-────────────────────────────────────────────────────────
+
+  ────────────────────────────────────────────────────────
   pairing code   K7M2-QX4B
-────────────────────────────────────────────────────────
+  ────────────────────────────────────────────────────────
   on the phone that owns +919634847671:
     WhatsApp → Settings → Linked Devices → Link a device
     → Link with phone number instead → enter the code above
@@ -370,6 +397,7 @@ answer them in advance:
 |---|---|
 | `--debug` or `WA_DEBUG=1` | Print every stanza, without asking |
 | `--no-debug`, `--quiet`, `-q` or `WA_DEBUG=0` | Print none, without asking |
+| `--trace-bytes` | While stanzas are printed, also dump the raw bytes of each one |
 | `WA_NO_DONATE=1` | Skip the donation question |
 
 From inside the shell:
@@ -398,6 +426,23 @@ connected  listening on +919634847671  (Ctrl+C to stop)
   id                      3EB0ABCDEF123456
   text                    Hello there!
 ```
+
+`wa listen` works only for a number registered as its own device; for one that is
+only linked as a companion, use `wa connect`.
+
+### Other Commands
+
+| Command | What it does |
+|---|---|
+| `wa` | Open the shell without connecting |
+| `wa apk-material --download` | Fetch the WhatsApp APK from Google Play and save the Android token material |
+| `wa apk-material <base.apk> [split.apk ...]` | The same from an APK you have; `--out <file>` picks where it is written |
+| `wa refresh-version <phone>` | Update the version a session announces (`--all` for every session, `--version <x>` to name one) |
+| `wa migrate-sessions [phone]` | Move sessions from the old flat layout into a folder each |
+| `wa version` / `wa help` | Print the version / the usage |
+
+`--business` registers or connects as WhatsApp Business, the same as
+`WA_BUSINESS=1`. `wa reg` is short for `wa registration`.
 
 ---
 

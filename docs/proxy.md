@@ -30,7 +30,7 @@ If the password contains an `@` or a `:`, percent-encode it — `p@ss:word` beco
 // or from code, before you call any registration function
 process.env.SOCKS_PROXY = 'socks5://user:pass@proxy.example.com:1080'
 
-await requestSmsCode(phone, store)
+await requestSmsCode(store, 'sms')
 ```
 
 ### What goes through it
@@ -46,7 +46,8 @@ Everything the library sends out:
 | Announced version, Android | Play Store listing |
 | Announced version, web | `web.whatsapp.com/sw.js` |
 | APK material for registration | Play Store download |
-| Media upload | WhatsApp's media hosts |
+| Media upload and download | WhatsApp's media hosts |
+| Push token and push listener | Google (Android) or Apple (iOS) |
 
 Node's `http`/`https` modules ignore proxy environment variables entirely — a proxy has to be handed in as an agent, per call site. Only the registration POST used to do that, which produced a confusing failure: `curl -x socks5://…` reached WhatsApp while the library timed out on the same machine, falling back to a pinned version with only a debug line to show for it:
 
@@ -54,9 +55,9 @@ Node's `http`/`https` modules ignore proxy environment variables entirely — a 
 [DBG] WEB_VERSION 2.3000.1035194821 (pinned fallback: sw.js fetch timed out)
 ```
 
-All eight paths now share one agent.
+All of these now go through the proxy.
 
-If `socks` is not installed, or a proxy is unreachable, you get a message saying so rather than a silent failure. A proxy URL that cannot be parsed leaves the connection direct rather than throwing — a version lookup with a pinned fallback should not take a process down over its proxy. In the rare case the package lives somewhere `require()` cannot find it, `WA_SOCKS_LIB` takes an absolute path to it.
+If `socks` is not installed, or a proxy is unreachable, you get a message saying so rather than a silent failure. With a proxy URL that cannot be parsed, registration and the mobile message socket fail with an error, while the other connections (the version lookups, media, the web socket) go out directly, without the proxy. In the rare case the package lives somewhere `require()` cannot find it, `WA_SOCKS_LIB` takes an absolute path to it.
 
 
 ---
