@@ -79,10 +79,10 @@ test('the reported figure sits below the nominal one, as Android reports it', ()
   }
 });
 
-test('device_ram is formatted to two decimals whatever the profile says', () => {
+test('device_ram keeps at most two decimals and no trailing zero, as DecimalFormat does', () => {
   const store = createNewStore('40711111111');
-  assert.equal(androidParams(store, { os: 'android', ram: 8 }).device_ram, '8.00');
-  assert.equal(androidParams(store, { os: 'android', ram: '7.5' }).device_ram, '7.50');
+  assert.equal(androidParams(store, { os: 'android', ram: 8 }).device_ram, '8');
+  assert.equal(androidParams(store, { os: 'android', ram: '7.5' }).device_ram, '7.5');
 });
 
 test('a profile with no memory falls back rather than sending nothing', () => {
@@ -196,8 +196,8 @@ test('a store carries the declared SIM into the request', () => {
 
     assert.equal(meta.mnc, '05');
     const p = androidParams(store, { os: 'android', ram: '11.55' }, meta);
-    assert.equal(p.sim_mnc, '05');
-    assert.equal(p.mnc, '05', 'both the SIM and the network fields');
+    assert.equal(p.sim_mnc, '005', 'the app always writes three digits');
+    assert.equal(p.mnc, '005', 'both the SIM and the network fields');
   });
 });
 

@@ -40,8 +40,9 @@ function withEnv(vars, fn) {
   return result;
 }
 
+// is_sim_absent goes with a voice request only.
 const metrics = (attempt, meta) =>
-  JSON.parse(decodeURIComponent(buildClientMetrics(attempt, meta)));
+  JSON.parse(decodeURIComponent(buildClientMetrics(attempt, meta, 'voice')));
 
 // ─── is_sim_absent ───────────────────────────────────────────────────────────
 
@@ -82,7 +83,7 @@ test('the metric travels URL-encoded, as the form expects', () => {
 test('a /code request with no operator does not claim a SIM', () => {
   const store = createNewStore('40711111111');
   const pairs = getRequestVerificationCodeParameters(
-    store, 'sms', { mcc: '000', mnc: '000' }, { os: 'android', ram: '11.55' }, 1);
+    store, 'voice', { mcc: '000', mnc: '000' }, { os: 'android', ram: '11.55' }, 1);
 
   const params = {};
   for (let i = 0; i < pairs.length; i += 2) params[pairs[i]] = pairs[i + 1];
@@ -96,7 +97,7 @@ test('a /code request with no operator does not claim a SIM', () => {
 test('a /code request with a real operator still claims the SIM', () => {
   const store = createNewStore('40711111111');
   const pairs = getRequestVerificationCodeParameters(
-    store, 'sms', { mcc: '226', mnc: '010' }, { os: 'android', ram: '11.55' }, 2);
+    store, 'voice', { mcc: '226', mnc: '010' }, { os: 'android', ram: '11.55' }, 2);
 
   const params = {};
   for (let i = 0; i < pairs.length; i += 2) params[pairs[i]] = pairs[i + 1];

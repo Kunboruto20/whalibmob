@@ -7028,7 +7028,7 @@ celular padrão é usado e os outros campos são ignorados.
 WA_OS=android
 WA_DEVICE=custom
 WA_DEVICE_MODEL=Samsung Galaxy S25+
-WA_DEVICE_MANUFACTURER=Samsung
+WA_DEVICE_MANUFACTURER=samsung
 WA_DEVICE_OS_VERSION=15
 WA_DEVICE_BUILD=AP3A.240905.015.A2
 WA_DEVICE_MODEL_ID=SM-S936B
@@ -7079,7 +7079,7 @@ const store = createNewStore('5511987654321', {
   device: {
     os:            'android',
     model:         'Samsung Galaxy S25+',
-    manufacturer:  'Samsung',
+    manufacturer:  'samsung',
     modelId:       'SM-S936B',
     osVersion:     '15',
     osBuildNumber: 'AP3A.240905.015.A2',
@@ -7197,7 +7197,7 @@ do celular padrão daquele `WA_OS`. Com um perfil Android nomeado, só `WA_DEVIC
 | Variável | Descrição |
 |---|---|
 | `WA_DEVICE_MODEL` | Nome do dispositivo (ex.: `Samsung Galaxy S25+`) |
-| `WA_DEVICE_MANUFACTURER` | Nome do fabricante (ex.: `Samsung`) |
+| `WA_DEVICE_MANUFACTURER` | Nome do fabricante, escrito como no `Build.MANUFACTURER` do aparelho (ex.: `samsung`) |
 | `WA_DEVICE_OS_VERSION` | String da versão do SO (ex.: `15`) |
 | `WA_DEVICE_BUILD` | Número da build (ex.: `AP3A.240905.015.A2`) |
 | `WA_DEVICE_MODEL_ID` | Identificador do modelo (ex.: `SM-S936B`, ou `iPhone19,7` no iOS) |
@@ -7222,7 +7222,8 @@ const store = createNewStore('5511999999999', { simMcc: '724', simMnc: '05' })
 | Variável | Descrição |
 |---|---|
 | `WA_SIM_MCC` | Código de país móvel do SIM (ex.: `724`) |
-| `WA_SIM_MNC` | Código de rede móvel. **A largura importa** — `10` e `010` são redes diferentes para o servidor, então escreva exatamente como a sua operadora escreve. |
+| `WA_SIM_MNC` | Código de rede móvel. **A largura importa** — `10` e `010` são redes diferentes para o servidor, então escreva exatamente como a sua operadora escreve. (No Android, `/code` e `/register` levam três dígitos, como no app.) |
+| `WA_SIM_OPERATOR` | O nome da operadora que o aparelho mostra (ex.: `Vivo`), ou `simOperator` em `createNewStore`. O Android o envia no `/register`. Sem ele, o nome vem de uma tabela, ou fica vazio se a rede não estiver nela. |
 
 Qualquer uma das metades pode ser dada sozinha; a outra mantém o valor da
 tabela, e o idioma e a localidade do país não são afetados de todo jeito. Deixe

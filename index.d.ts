@@ -109,6 +109,7 @@ export interface WhalibmobStore {
   /** A UUID string, not bytes. */
   fdid: string;
   deviceId: Buffer;
+  /** 16 bytes on iOS, 20 on Android. */
   identityId: Buffer;
   /** A UUID string, not bytes. */
   advertisingId: string;
@@ -117,6 +118,10 @@ export interface WhalibmobStore {
   registered: boolean;
   /** `true` between requesting a code and confirming it. */
   codePending: boolean;
+  /** How many codes this session has asked for. */
+  codeAttempts?: number;
+  /** `true` once a flash call was asked for, which takes the phone permission. */
+  phonePermission?: boolean;
   /** Display name announced on connect; `'User'` is the placeholder when none was given. */
   name: string;
   /** Local rename intent, reconciled by login or authenticated App State. */
@@ -2214,6 +2219,8 @@ export declare function createNewStore(phoneNumber: string, opts?: {
   simMcc?: string;
   /** The matching MNC. Width matters: `10` and `010` are different networks. */
   simMnc?: string;
+  /** The operator name the phone shows. Also settable as `WA_SIM_OPERATOR`. */
+  simOperator?: string;
   /**
    * The phone to register as: a profile key such as `'iphone_18_pro'`, `'auto'`
    * for an Android picked from a pool, or a complete profile. Without it `WA_OS`

@@ -44,7 +44,7 @@ test('the phone survives a save and is what registration announces', () => {
     const back = storeFromJson(JSON.parse(JSON.stringify(storeToJson(store))));
     const device = _token.deviceForRegistration(back, { onProgress() {} });
     assert.equal(_token.registrationHeaders(device, '2.26.49.78')['User-Agent'],
-      'WhatsApp/2.26.49.78 Android/17 Device/Samsung-SM-S948B');
+      'WhatsApp/2.26.49.78 Android/17 Device/samsung-SM-S948B');
   });
 });
 

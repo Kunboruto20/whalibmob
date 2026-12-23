@@ -164,7 +164,7 @@ it the default phone is used and the other fields are ignored.
 WA_OS=android
 WA_DEVICE=custom
 WA_DEVICE_MODEL=Samsung Galaxy S25+
-WA_DEVICE_MANUFACTURER=Samsung
+WA_DEVICE_MANUFACTURER=samsung
 WA_DEVICE_OS_VERSION=15
 WA_DEVICE_BUILD=AP3A.240905.015.A2
 WA_DEVICE_MODEL_ID=SM-S936B
@@ -215,7 +215,7 @@ const store = createNewStore('919634847671', {
   device: {
     os:            'android',
     model:         'Samsung Galaxy S25+',
-    manufacturer:  'Samsung',
+    manufacturer:  'samsung',
     modelId:       'SM-S936B',
     osVersion:     '15',
     osBuildNumber: 'AP3A.240905.015.A2',
@@ -333,7 +333,7 @@ only `WA_DEVICE_RAM` and `WA_DEVICE_FIRST_API_LEVEL` are read:
 | Variable | Description |
 |---|---|
 | `WA_DEVICE_MODEL` | Device name (e.g. `Samsung Galaxy S25+`) |
-| `WA_DEVICE_MANUFACTURER` | Manufacturer name (e.g. `Samsung`) |
+| `WA_DEVICE_MANUFACTURER` | Manufacturer name, spelled as the phone's `Build.MANUFACTURER` does (e.g. `samsung`) |
 | `WA_DEVICE_OS_VERSION` | OS version string (e.g. `15`) |
 | `WA_DEVICE_BUILD` | Build number (e.g. `AP3A.240905.015.A2`) |
 | `WA_DEVICE_MODEL_ID` | Model identifier (e.g. `SM-S936B`, or `iPhone19,7` on iOS) |
@@ -358,7 +358,8 @@ const store = createNewStore('40712345678', { simMcc: '226', simMnc: '01' })
 | Variable | Description |
 |---|---|
 | `WA_SIM_MCC` | Mobile country code of the SIM (e.g. `226`) |
-| `WA_SIM_MNC` | Mobile network code. **Width matters** — `10` and `010` are different networks to the server, so write it exactly as your operator does. |
+| `WA_SIM_MNC` | Mobile network code. **Width matters** — `10` and `010` are different networks to the server, so write it exactly as your operator does. (An Android `/code` or `/register` writes it in three digits, as the app does.) |
+| `WA_SIM_OPERATOR` | The operator name the phone shows (e.g. `Vodafone RO`), or `simOperator` on `createNewStore`. Android sends it on `/register`. Without it the name comes from a table, or stays empty for a network the table does not know. |
 
 Either half can be given on its own; the other keeps the table's value, and the
 country's language and locale are unaffected either way. Leave both unset and

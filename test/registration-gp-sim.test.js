@@ -92,12 +92,13 @@ const androidParams = (meta) => asObject(getRequestVerificationCodeParameters(
 test('a real operator code makes every SIM field say "present"', () => {
   const p = androidParams({ mcc: '226', mnc: '010' });
   assert.equal(p.sim_type, '1');
-  assert.equal(p.simnum,   '1');
+  assert.equal(p.simnum,   '0', 'its number is not readable without the phone permission');
+  assert.equal(p.mistyped, '7', 'which mistyped says as well');
+  assert.equal(p.cellular_strength, '4');
   assert.equal(p.sim_mcc,  '226');
   assert.equal(p.sim_mnc,  '010');
   assert.equal(p.mcc,      '226');
   assert.equal(p.mnc,      '010');
-  assert.match(decodeURIComponent(p.client_metrics), /"is_sim_absent":false/);
 });
 
 test('a zero or missing operator code makes every SIM field say "absent"', () => {
@@ -109,6 +110,6 @@ test('a zero or missing operator code makes every SIM field say "absent"', () =>
     assert.equal(p.sim_mnc,  '000', JSON.stringify(meta));
     assert.equal(p.mcc,      '000', JSON.stringify(meta));
     assert.equal(p.mnc,      '000', JSON.stringify(meta));
-    assert.match(decodeURIComponent(p.client_metrics), /"is_sim_absent":true/);
+    assert.equal(p.cellular_strength, '5', JSON.stringify(meta));
   }
 });

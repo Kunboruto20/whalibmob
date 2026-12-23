@@ -25,9 +25,9 @@ test('the iOS ENC padding is escaped, whatever its length', () => {
   assert.equal(buildEncBody('a-==', IOS, 'eyJ9'), 'ENC=a-%3D%3D&H=eyJ9');
 });
 
-test('the Android ENC form is left as it was', () => {
-  assert.equal(buildEncBody('a-==', ANDROID), 'ENC=a-==');
-  assert.equal(buildEncBody('a-==', ANDROID, 'sig'), 'ENC=a-==&H=sig');
+test('the Android ENC form carries no padding', () => {
+  assert.equal(buildEncBody('a-==', ANDROID), 'ENC=a-');
+  assert.equal(buildEncBody('a-==', ANDROID, 'sig'), 'ENC=a-&H=sig');
 });
 
 // Plaintext size -> Content-Length pairs of the capture. The attested ones
