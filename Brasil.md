@@ -648,7 +648,7 @@ wa registration --request-code 919634847671 --debug
 
 Um arquivo `.env` no diretório de onde você executa funciona igual em qualquer sistema e evita
 repetir tudo isso — veja [Início Rápido de Dispositivo](#início-rápido-de-dispositivo). O `--debug` imprime
-cada requisição e resposta, o que vale a pena ter na primeira vez: a primeira linha dele
+cada requisição e resposta, o que vale a pena ter na primeira vez: a linha `DEVICE_IDENTITY`
 nomeia a plataforma que realmente foi enviada, para você ver se as variáveis
 chegaram.
 
@@ -7005,9 +7005,9 @@ wa registration --request-code 919634847671
 
 A CLI lê o `.env` do **diretório atual**, e não de onde o whalibmob está
 instalado, então faça `cd` para o diretório que o contém antes de executar. Seja qual for o jeito
-que você escolher, a primeira linha da saída de `--debug` te diz se funcionou:
-`User-Agent: WhatsApp/… Android/17 Device/Google-Pixel 8 Pro`. Um `iOS/…` ali
-significa que as variáveis nunca chegaram.
+que você escolher, a linha `DEVICE_IDENTITY` da saída de `--debug` te diz se funcionou:
+`ua="WhatsApp/… Android/17 Device/Google-Pixel_8_Pro"`. Um `iOS/…` ali
+significa que as variáveis nunca chegaram, ou que o número já tem uma sessão.
 
 Ou coloque as variáveis em um arquivo `.env`. Ao usar a **CLI** (comando `wa`) o arquivo é carregado automaticamente. Ao usar a **biblioteca diretamente**, carregue-o antes do `require('whalibmob')`:
 
@@ -7022,18 +7022,71 @@ WA_DEVICE=pixel_8_pro
 ```
 
 Emule um Samsung que não está nas tabelas. O `WA_DEVICE=custom` é necessário: sem ele, o
-celular padrão é usado e os outros campos são ignorados.
+celular padrão é usado e, dos outros campos, só `WA_DEVICE_RAM` e
+`WA_DEVICE_FIRST_API_LEVEL` são lidos.
 
 ```dotenv
 WA_OS=android
 WA_DEVICE=custom
-WA_DEVICE_MODEL=Samsung Galaxy S25+
+WA_DEVICE_MODEL="Samsung Galaxy S25+"
 WA_DEVICE_MANUFACTURER=samsung
 WA_DEVICE_OS_VERSION=15
 WA_DEVICE_BUILD=AP3A.240905.015.A2
 WA_DEVICE_MODEL_ID=SM-S936B
 WA_DEVICE_RAM=11.55
 ```
+
+**Esse bloco é o conteúdo de um arquivo `.env`, não algo para colar no terminal.**
+Digitadas no prompt do shell, essas linhas nunca chegam ao `wa`: sem `export` as
+variáveis ficam só no shell, e um nome com espaços precisa estar entre aspas, senão o
+shell toma a segunda palavra por um comando (`No command Galaxy found`). No terminal,
+use o bloco do seu shell.
+
+Linux, macOS, Termux:
+
+```sh
+export WA_OS=android
+export WA_DEVICE=custom
+export WA_DEVICE_MODEL="Samsung Galaxy S25+"
+export WA_DEVICE_MANUFACTURER=samsung
+export WA_DEVICE_OS_VERSION=15
+export WA_DEVICE_BUILD=AP3A.240905.015.A2
+export WA_DEVICE_MODEL_ID=SM-S936B
+export WA_DEVICE_RAM=11.55
+wa registration --request-code 919634847671 --debug
+```
+
+Windows, Prompt de Comando — sem aspas aqui, elas virariam parte do nome:
+
+```bat
+set WA_OS=android
+set WA_DEVICE=custom
+set WA_DEVICE_MODEL=Samsung Galaxy S25+
+set WA_DEVICE_MANUFACTURER=samsung
+set WA_DEVICE_OS_VERSION=15
+set WA_DEVICE_BUILD=AP3A.240905.015.A2
+set WA_DEVICE_MODEL_ID=SM-S936B
+set WA_DEVICE_RAM=11.55
+wa registration --request-code 919634847671 --debug
+```
+
+Windows, PowerShell:
+
+```powershell
+$env:WA_OS = "android"
+$env:WA_DEVICE = "custom"
+$env:WA_DEVICE_MODEL = "Samsung Galaxy S25+"
+$env:WA_DEVICE_MANUFACTURER = "samsung"
+$env:WA_DEVICE_OS_VERSION = "15"
+$env:WA_DEVICE_BUILD = "AP3A.240905.015.A2"
+$env:WA_DEVICE_MODEL_ID = "SM-S936B"
+$env:WA_DEVICE_RAM = "11.55"
+wa registration --request-code 919634847671 --debug
+```
+
+As variáveis valem até esse terminal ser fechado. No Linux, no macOS e no Termux,
+`env | grep WA_` mostra o que está definido, e `unset` com os nomes as apaga. Uma
+variável já definida no terminal prevalece sobre a mesma no `.env`.
 
 ### Definindo o Dispositivo pelo Node.js
 
@@ -7112,7 +7165,7 @@ node your-app.js
 ```
 
 Ao contrário da opção, um `WA_DEVICE` escrito errado não dá erro: ele cai no celular
-padrão. Confira `store.device.model`, ou a linha `User-Agent` na saída de `--debug`, na
+padrão. Confira `store.device.model`, ou a linha `DEVICE_IDENTITY` na saída de `--debug`, na
 primeira vez.
 
 **O celular é fixado quando a sessão é criada.** Nem a opção nem as variáveis alteram um
@@ -7183,7 +7236,7 @@ Valores disponíveis para `WA_DEVICE` quando `WA_OS=android`:
 | `oppo_find_x7` | OPPO Find X7 | 16 |
 | `realme_gt5` | realme GT 5 Pro | 16 |
 
-Formato do User-Agent do Android: `WhatsApp/<version> Android/<osVersion> Device/<manufacturer>-<modelId>`
+Formato do User-Agent do Android: `WhatsApp/<version> Android/<osVersion> Device/<manufacturer>-<modelId>`, com os espaços como sublinhados (`Google-Pixel_8_Pro`)
 
 A versão do WhatsApp para Android vem do APK de onde o material do token foi lido. Sem esse material, ela é buscada na Google Play Store e mantida em cache na memória, e se a busca falhar o `ANDROID_VERSION_FALLBACK` é usado.
 
@@ -7336,7 +7389,9 @@ resultado que torna um 405 mais provável:
 
 ```
 +40756218532  android       2.26.30.3  (kept — newer than the 2.26.29.73 available)
-``` O `--all` faz isso em toda sessão do
+```
+
+O `--all` faz isso em toda sessão do
 diretório de sessões, que é o que cabe em um cron mensal para um bot que
 deve ficar de pé:
 

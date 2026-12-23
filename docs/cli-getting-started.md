@@ -150,8 +150,8 @@ wa registration --request-code 919634847671 --debug
 
 A `.env` file in the directory you run from works the same everywhere and saves
 repeating it — see [Device Quick Start](internals.md#device-quick-start). `--debug` prints
-every request and reply, which is worth having the first time: its first line
-names the platform that actually went out, so you can see whether the variables
+every request and reply, which is worth having the first time: its `DEVICE_IDENTITY`
+line names the platform that actually went out, so you can see whether the variables
 arrived.
 
 The variables only matter for the command that *creates* the session. What a

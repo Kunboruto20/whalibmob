@@ -108,11 +108,46 @@ test('the custom phone of the docs is the phone that goes out', () => {
   for (const file of ['docs/internals.md', 'Brasil.md']) {
     const text  = fs.readFileSync(path.join(ROOT, file), 'utf8');
     const block = text.match(/```dotenv\n(WA_OS=android\nWA_DEVICE=custom\n[\s\S]*?)```/)[1];
-    const vars  = Object.fromEntries(block.trim().split('\n').map(l => l.split(/=(.*)/s).slice(0, 2)));
+    const vars  = require('dotenv').parse(block);
     const d = withEnv(vars, getDeviceConfig);
     assert.equal(d.model, vars.WA_DEVICE_MODEL, file);
     assert.equal(d.modelId, vars.WA_DEVICE_MODEL_ID, file);
     assert.equal(d.osBuildNumber, vars.WA_DEVICE_BUILD, file);
+  }
+});
+
+test('the terminal versions of that custom phone say the same as the .env one', () => {
+  for (const file of ['docs/internals.md', 'Brasil.md']) {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    const vars = require('dotenv').parse(text.match(/```dotenv\n(WA_OS=android\nWA_DEVICE=custom\n[\s\S]*?)```/)[1]);
+    assert.equal(vars.WA_DEVICE_MODEL, 'Samsung Galaxy S25+', file);
+
+    const bat = text.match(/```bat\n(set WA_OS=android\nset WA_DEVICE=custom\n[\s\S]*?)```/)[1];
+    assert.deepEqual(Object.fromEntries([...bat.matchAll(/^set (\w+)=(.*)$/gm)].map(m => [m[1], m[2]])), vars, file);
+
+    const ps = text.match(/```powershell\n(\$env:WA_OS = "android"\n\$env:WA_DEVICE = "custom"\n[\s\S]*?)```/)[1];
+    assert.deepEqual(Object.fromEntries([...ps.matchAll(/^\$env:(\w+) = "(.*)"$/gm)].map(m => [m[1], m[2]])), vars, file);
+
+    // Run by a real shell, up to the wa command itself.
+    if (process.platform === 'win32') continue;
+    const sh  = text.match(/```sh\n(export WA_OS=android\nexport WA_DEVICE=custom\n[\s\S]*?)```/)[1];
+    const out = execFileSync('sh', ['-ec', sh.replace(/^wa .*$/m, 'env')], { env: { PATH: process.env.PATH }, encoding: 'utf8' });
+    assert.deepEqual(require('dotenv').parse(out.split('\n').filter(l => l.startsWith('WA_')).join('\n')), vars, file);
+  }
+});
+
+test('no code fence in the docs is left open by text after it', () => {
+  for (const file of ['README.md', 'Brasil.md', ...fs.readdirSync(path.join(ROOT, 'docs')).map(f => 'docs/' + f)]) {
+    if (!file.endsWith('.md')) continue;
+    let open = 0;
+    fs.readFileSync(path.join(ROOT, file), 'utf8').split('\n').forEach((line, i) => {
+      const fence = line.match(/^\s*(?:>\s*)?```(.*)$/);
+      if (!fence) return;
+      if (!open) { open = i + 1; return; }
+      assert.equal(fence[1].trim(), '', `${file}:${i + 1}`);
+      open = 0;
+    });
+    assert.equal(open, 0, `${file}:${open}`);
   }
 });
 

@@ -141,9 +141,9 @@ wa registration --request-code 919634847671
 
 The CLI reads `.env` from the **current directory**, not from where whalibmob is
 installed, so `cd` to the directory holding it before running. Whichever way you
-choose, the first line of `--debug` output tells you whether it took:
-`User-Agent: WhatsApp/… Android/17 Device/Google-Pixel 8 Pro`. An `iOS/…` there
-means the variables never arrived.
+choose, the `DEVICE_IDENTITY` line of the `--debug` output tells you whether it took:
+`ua="WhatsApp/… Android/17 Device/Google-Pixel_8_Pro"`. An `iOS/…` there
+means the variables never arrived, or that the number already has a session.
 
 Or put the variables in a `.env` file. When using the **CLI** (`wa` command) the file is loaded automatically. When using the **library directly**, load it before `require('whalibmob')`:
 
@@ -158,18 +158,71 @@ WA_DEVICE=pixel_8_pro
 ```
 
 Emulate a Samsung that is not in the tables. `WA_DEVICE=custom` is needed: without
-it the default phone is used and the other fields are ignored.
+it the default phone is used, and of the other fields only `WA_DEVICE_RAM` and
+`WA_DEVICE_FIRST_API_LEVEL` are read.
 
 ```dotenv
 WA_OS=android
 WA_DEVICE=custom
-WA_DEVICE_MODEL=Samsung Galaxy S25+
+WA_DEVICE_MODEL="Samsung Galaxy S25+"
 WA_DEVICE_MANUFACTURER=samsung
 WA_DEVICE_OS_VERSION=15
 WA_DEVICE_BUILD=AP3A.240905.015.A2
 WA_DEVICE_MODEL_ID=SM-S936B
 WA_DEVICE_RAM=11.55
 ```
+
+**That block is the content of a `.env` file, not something to paste into a
+terminal.** Typed at a shell prompt, those lines never reach `wa`: without
+`export` the variables stay inside the shell, and a name with spaces has to be in
+quotes, or the shell takes the second word for a command
+(`No command Galaxy found`). For the terminal, use the block of your shell.
+
+Linux, macOS, Termux:
+
+```sh
+export WA_OS=android
+export WA_DEVICE=custom
+export WA_DEVICE_MODEL="Samsung Galaxy S25+"
+export WA_DEVICE_MANUFACTURER=samsung
+export WA_DEVICE_OS_VERSION=15
+export WA_DEVICE_BUILD=AP3A.240905.015.A2
+export WA_DEVICE_MODEL_ID=SM-S936B
+export WA_DEVICE_RAM=11.55
+wa registration --request-code 919634847671 --debug
+```
+
+Windows, Command Prompt — no quotes here, they would become part of the name:
+
+```bat
+set WA_OS=android
+set WA_DEVICE=custom
+set WA_DEVICE_MODEL=Samsung Galaxy S25+
+set WA_DEVICE_MANUFACTURER=samsung
+set WA_DEVICE_OS_VERSION=15
+set WA_DEVICE_BUILD=AP3A.240905.015.A2
+set WA_DEVICE_MODEL_ID=SM-S936B
+set WA_DEVICE_RAM=11.55
+wa registration --request-code 919634847671 --debug
+```
+
+Windows, PowerShell:
+
+```powershell
+$env:WA_OS = "android"
+$env:WA_DEVICE = "custom"
+$env:WA_DEVICE_MODEL = "Samsung Galaxy S25+"
+$env:WA_DEVICE_MANUFACTURER = "samsung"
+$env:WA_DEVICE_OS_VERSION = "15"
+$env:WA_DEVICE_BUILD = "AP3A.240905.015.A2"
+$env:WA_DEVICE_MODEL_ID = "SM-S936B"
+$env:WA_DEVICE_RAM = "11.55"
+wa registration --request-code 919634847671 --debug
+```
+
+The variables last until that terminal is closed. On Linux, macOS and Termux,
+`env | grep WA_` shows what is set, and `unset` with the names clears them. A
+variable already set in the terminal wins over the same one in `.env`.
 
 ### Setting the Device from Node.js
 
@@ -248,8 +301,8 @@ node your-app.js
 ```
 
 Unlike the option, a misspelt `WA_DEVICE` is not an error: it falls back to the
-default phone. Check `store.device.model`, or the `User-Agent` line in the `--debug`
-output, the first time.
+default phone. Check `store.device.model`, or the `DEVICE_IDENTITY` line in the
+`--debug` output, the first time.
 
 **The phone is fixed when the session is created.** Neither the option nor the
 variables change a number that already has a session: `loadStore()` brings back the
@@ -319,7 +372,7 @@ Available values for `WA_DEVICE` when `WA_OS=android`:
 | `oppo_find_x7` | OPPO Find X7 | 16 |
 | `realme_gt5` | realme GT 5 Pro | 16 |
 
-Android User-Agent format: `WhatsApp/<version> Android/<osVersion> Device/<manufacturer>-<modelId>`
+Android User-Agent format: `WhatsApp/<version> Android/<osVersion> Device/<manufacturer>-<modelId>`, with spaces as underscores (`Google-Pixel_8_Pro`)
 
 The WhatsApp version for Android comes from the APK the token material was read from. Without that material it is looked up on the Google Play Store and cached in memory, and if the lookup fails `ANDROID_VERSION_FALLBACK` is used.
 
@@ -360,7 +413,7 @@ const store = createNewStore('40712345678', { simMcc: '226', simMnc: '01' })
 |---|---|
 | `WA_SIM_MCC` | Mobile country code of the SIM (e.g. `226`) |
 | `WA_SIM_MNC` | Mobile network code. **Width matters** — `10` and `010` are different networks to the server, so write it exactly as your operator does. (An Android `/code` or `/register` writes it in three digits, as the app does.) |
-| `WA_SIM_OPERATOR` | The operator name the phone shows (e.g. `Vodafone RO`), or `simOperator` on `createNewStore`. Android sends it on `/register`. Without it the name comes from a table, or stays empty for a network the table does not know. |
+| `WA_SIM_OPERATOR` | The operator name the phone shows (e.g. `Vodafone RO`, in quotes when a shell sets it), or `simOperator` on `createNewStore`. Android sends it on `/register`. Without it the name comes from a table, or stays empty for a network the table does not know. |
 
 Either half can be given on its own; the other keeps the table's value, and the
 country's language and locale are unaffected either way. Leave both unset and
@@ -472,7 +525,9 @@ outcome that makes a 405 more likely:
 
 ```
 +40756218532  android       2.26.30.3  (kept — newer than the 2.26.29.73 available)
-``` `--all` does every session in the
+```
+
+`--all` does every session in the
 session directory, which is what belongs in a monthly cron for a bot that is
 meant to stay up:
 
