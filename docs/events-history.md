@@ -39,7 +39,7 @@ async function main() {
   // ban) is one the client reconnects from on its own.
   client.on('auth_failure', ({ reason, loggedOut }) => {
     if (!loggedOut) return console.error('login refused for now:', reason)
-    console.error('session revoked:', reason)
+    console.error('session refused:', reason)
     process.exit(1)   // re-register the number, or link it again
   })
 
@@ -167,7 +167,7 @@ The `decoded` object shape per message type:
 { type: 'sticker', url: string, mimetype: string, mediaKey: Buffer, directPath: string }
 
 // Reaction
-{ type: 'reaction', emoji: string }
+{ type: 'reaction', emoji: string, key: { remoteJid, fromMe, id, participant }, senderTimestampMs: number }
 
 // Location
 { type: 'location', latitude: number, longitude: number, name: string, address: string, url: string }
@@ -209,7 +209,7 @@ The `decoded` object shape per message type:
 | `keepalive_restored` | `{ missed }` | The first ping answered after one or more were missed |
 | `offline_sync_preview` | `{ total, appDataChanges, messages, notifications, receipts }` | What the server is about to replay from while you were away |
 | `offline_sync_completed` | `{ count }` | The replay is done; what arrives from here on is live |
-| `temporary_ban` | `{ code, expireSecs, expiresAt }` | The account is temporarily banned. The session survives; the server refuses it until the ban runs out |
+| `temporary_ban` | `{ code, expireSecs, expiresAt }` | The account is temporarily banned. The session survives; the server refuses it until the ban runs out. `message`, `url` and `appealToken` are there when the server sent them |
 | `qr_scanned_without_multidevice` | `{}` | The QR was scanned by a phone with multi-device off. The same QR still works once it is on |
 | `picture_update` | `{ jid, author, removed, pictureId, ts }` | A contact or group changed or removed its picture |
 | `about_update` | `{ jid, about, ts }` | A contact changed its "about" text |

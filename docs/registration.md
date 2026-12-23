@@ -190,7 +190,7 @@ passed in is the one that is now registered, so that is the one to save.
 **Optional — let the code arrive by itself.** The two steps above are the whole flow, and nothing about them changes if you do nothing else. But because a registration sends a push token (see [The Push Token](push-token.md#the-push-token)), WhatsApp *may* also deliver the six-digit code as a silent push. Open a listener for it before requesting the code, and the code can come back with nothing typed — on an Android profile over Firebase, on an iOS one over APNs:
 
 ```js
-const { receivePushCode } = require('whalibmob')
+const { receivePushCode, checkIfRegistered } = require('whalibmob')
 
 // open the listener FIRST, so the push has somewhere to land
 let codePromise
@@ -198,6 +198,9 @@ await new Promise(ready => {
   codePromise = receivePushCode(store, store.device, { timeoutMs: 180000, onReady: ready })
   codePromise.then(ready)   // the listener gave up: carry on without it
 })
+
+// an iPhone hands its push token over on the number check
+if (store.device.os === 'ios') await checkIfRegistered(store)
 
 await requestSmsCode(store, 'sms')        // any method; the push is a copy of the code
 const code = await codePromise            // the six digits, or null if no push came

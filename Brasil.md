@@ -2486,7 +2486,7 @@ você passou é a que agora está registrada, e é ela que deve ser salva.
 **Opcional — deixe o código chegar sozinho.** Os dois passos acima são o fluxo inteiro, e nada neles muda se você não fizer mais nada. Mas como um registro envia um push token (veja [O Push Token](#o-push-token)), o WhatsApp *pode* também entregar o código de seis dígitos como um push silencioso. Abra um listener para ele antes de solicitar o código, e o código pode voltar sem que nada seja digitado — em um perfil Android pelo Firebase, em um iOS pelo APNs:
 
 ```js
-const { receivePushCode } = require('whalibmob')
+const { receivePushCode, checkIfRegistered } = require('whalibmob')
 
 // open the listener FIRST, so the push has somewhere to land
 let codePromise
@@ -2494,6 +2494,9 @@ await new Promise(ready => {
   codePromise = receivePushCode(store, store.device, { timeoutMs: 180000, onReady: ready })
   codePromise.then(ready)   // the listener gave up: carry on without it
 })
+
+// an iPhone hands its push token over on the number check
+if (store.device.os === 'ios') await checkIfRegistered(store)
 
 await requestSmsCode(store, 'sms')        // any method; the push is a copy of the code
 const code = await codePromise            // the six digits, or null if no push came
@@ -3316,7 +3319,7 @@ Todo evento da API do principal por SMS dispara aqui também — `message`, `rec
 | `pair_device` | `{ refs }` | o caminho do QR produziu strings de referência |
 | `history_sync` | `{ syncTypeName, chats, contacts, pushNames, conversations, merged }` | um pedaço do histórico chegou; `conversations` traz todas as mensagens com o seu conteúdo |
 | `history_sync_error` | `{ err, notification }` | um pedaço não pôde ser buscado ou descriptografado |
-| `media_retry` | `{ messageId, chatJid, fromMe, participant, ciphertext, iv, error }` | o celular do remetente respondeu a um `requestMediaRetry()`. Leia com `decryptMediaRetry()` e a chave de mídia original; um `error` em vez de um payload significa que o celular também não tem mais o arquivo |
+| `media_retry` | `{ messageId, chatJid, fromMe, participant, ciphertext, iv, error, timestamp }` | o celular do remetente respondeu a um `requestMediaRetry()`. Leia com `decryptMediaRetry()` e a chave de mídia original; um `error` em vez de um payload significa que o celular também não tem mais o arquivo |
 | `client_rejected` | `{ reason, location, message }` | o servidor recusou o cliente em si, não a sessão — `405` significa que a versão anunciada não é aceita. Dispara tanto se a recusa chega durante o handshake quanto depois que o stream está aberto, e o cliente para de tentar de qualquer forma. Diferente do `auth_failure`, e não há nada para reparear. |
 | `version_update` | `{ from, to, source }` | Só em sessões primárias, nunca num companion: a versão anunciada foi atualizada a partir da loja da plataforma antes de um handshake. Dispara em reconexões assim como na primeira conexão |
 | `apk_material_stale` | `{ materialVersion, liveVersion, hint }` | somente em sessões primárias Android: a listagem da Play Store avançou além do APK de onde veio o material de token em cache. Dispara a cada conexão até o material ser renovado. Nada está quebrado — quem lê esse material é o registro — mas o próximo número registrado a partir desta instalação sairia sob uma build mais antiga |
@@ -4707,7 +4710,7 @@ async function main() {
   // ban) is one the client reconnects from on its own.
   client.on('auth_failure', ({ reason, loggedOut }) => {
     if (!loggedOut) return console.error('login refused for now:', reason)
-    console.error('session revoked:', reason)
+    console.error('session refused:', reason)
     process.exit(1)   // re-register the number, or link it again
   })
 
@@ -4835,7 +4838,7 @@ O formato do objeto `decoded` por tipo de mensagem:
 { type: 'sticker', url: string, mimetype: string, mediaKey: Buffer, directPath: string }
 
 // Reaction
-{ type: 'reaction', emoji: string }
+{ type: 'reaction', emoji: string, key: { remoteJid, fromMe, id, participant }, senderTimestampMs: number }
 
 // Location
 { type: 'location', latitude: number, longitude: number, name: string, address: string, url: string }
@@ -4879,7 +4882,7 @@ O formato do objeto `decoded` por tipo de mensagem:
 | `keepalive_restored` | `{ missed }` | O primeiro ping respondido depois de um ou mais perdidos |
 | `offline_sync_preview` | `{ total, appDataChanges, messages, notifications, receipts }` | O que o servidor vai reenviar do período em que você esteve fora |
 | `offline_sync_completed` | `{ count }` | O reenvio terminou; o que chega daqui em diante é ao vivo |
-| `temporary_ban` | `{ code, expireSecs, expiresAt }` | A conta está temporariamente banida. A sessão sobrevive; o servidor a recusa até o banimento acabar |
+| `temporary_ban` | `{ code, expireSecs, expiresAt }` | A conta está temporariamente banida. A sessão sobrevive; o servidor a recusa até o banimento acabar. `message`, `url` e `appealToken` aparecem quando o servidor os enviou |
 | `qr_scanned_without_multidevice` | `{}` | O QR foi escaneado por um celular com multi-dispositivo desligado. O mesmo QR funciona depois de ligado |
 | `picture_update` | `{ jid, author, removed, pictureId, ts }` | Um contato ou grupo trocou ou removeu a foto |
 | `about_update` | `{ jid, about, ts }` | Um contato mudou o texto do "recado" |

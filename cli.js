@@ -315,6 +315,21 @@ function messageOwner(whose) {
   return { fromMe: false, participant: normalizeJid(whose) };
 }
 
+// A refused login: what it means, and the step that helps, if there is one.
+function printLoginRefused(f, web) {
+  if (f.loggedOut === false) {
+    fail('login refused for now (' + f.reason + ')' + (f.message ? ': ' + f.message : ''));
+    out('  the session is still good — reconnecting');
+    return;
+  }
+  fail('session refused (' + f.reason + ')' + (f.message ? ': ' + f.message : ''));
+  if (f.violationReason) out('  reason given: ' + f.violationReason);
+  if (f.url)             out('  ' + f.url);
+  if (web)                                      out('  link again with /pair');
+  else if (['403', '416'].includes(f.reason))   out('  WhatsApp blocked the account itself, so registering it again is not the way back');
+  else                                          out('  register it again with /reg code');
+}
+
 function printGroupChange(u) {
   if (u.subject)                   kv('subject', u.subject);
   if (u.description !== undefined) kv('description', u.description || '(removed)');
@@ -331,7 +346,10 @@ function refuseFlashOnIos(ph, method) {
   const device = (stored && stored.device) || getDeviceConfig();
   if (device.os === 'android') return false;
   fail('flash works only as an Android phone');
-  if (stored) {
+  if (stored && stored.registered) {
+    out('  +' + ph + ' is already registered, as an iPhone, and its session is in use.');
+    out('  Nothing was changed. Keep the session file: deleting it loses the account here.');
+  } else if (stored) {
     out('  the session of +' + ph + ' was started as an iPhone. Delete it to start over:');
     out('    ' + storeFileFor(_sessDir, ph));
     out('  or use another method:  sms, voice, email_otp');
@@ -962,7 +980,7 @@ function attachEvents(client) {
     if (r.source !== 'notification' && (_askingRestriction || r.source !== 'query' || !r.active || told)) return;
     _rl && _rl.pause();
     if (r.active) {
-      out('  ACCOUNT RESTRICTED — ' + r.reason + ', ' + r.remaining + ' remaining');
+      out('  ACCOUNT RESTRICTED — ' + r.reason + (r.expiryUnknown ? ', end not given' : ', ' + r.remaining + ' remaining'));
       out('  run /restriction to watch the countdown');
     } else {
       out('  account restriction lifted — you can start new chats again');
@@ -1033,12 +1051,11 @@ function attachEvents(client) {
 
   client.on('auth_failure', (f) => {
     _rl && _rl.pause();
-    const how = client._mode === 'web'
-      ? 'link again with /pair'
-      : 're-register with /reg code';
-    fail('session revoked: ' + f.reason + ' — ' + how);
+    printLoginRefused(f, client._mode === 'web');
     _rl && _rl.resume();
-    notConnected();
+    // A passing refusal is one the client reconnects from by itself.
+    if (f.loggedOut !== false) notConnected();
+    else _rl && _rl.prompt(true);
   });
 
   // Someone else opened a session for this number. Reconnecting would fight
@@ -1368,12 +1385,6 @@ async function doConnect(phone) {
     out('connected as +' + phone);
     _rl.setPrompt('wa +' + phone + '> ');
     _rl.prompt();
-  });
-
-  client.once('auth_failure', () => {
-    fail('auth failed — session revoked');
-    out('use /reg code ' + phone + ' to re-register');
-    notConnected();
   });
 
   try {
@@ -3878,7 +3889,10 @@ async function main() {
 
     client.on('reconnecting', ({ delay }) => out('  reconnecting in ' + delay / 1000 + 's...'));
     client.on('reconnected',  ()   => out('  reconnected'));
-    client.on('auth_failure', (f)  => { fail('session revoked: ' + f.reason); process.exit(1); });
+    client.on('auth_failure', (f)  => {
+      printLoginRefused(f, false);
+      if (f.loggedOut !== false) process.exit(1);
+    });
     client.on('primary_message_store_error', (e) => {
       const shown = storeErrors(e && e.code);
       if (shown) storeErrorEvent(e, shown.held, 'listen');
@@ -3888,7 +3902,7 @@ async function main() {
     process.on('SIGINT', () => { out('\nstopping...'); client.disconnect(); process.exit(0); });
 
     const keepAlive = setInterval(() => {}, 60000);
-    client.on('auth_failure', () => { clearInterval(keepAlive); });
+    client.on('auth_failure', (f) => { if (f.loggedOut !== false) clearInterval(keepAlive); });
 
     try {
       await client.init(phone);

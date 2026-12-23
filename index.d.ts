@@ -797,9 +797,22 @@ export interface DecodedMedia extends DecodedBase {
   fileName?: string;
 }
 
+/** What the server said beside the number when it refused a login. Only what it sent is there. */
+export interface LoginRefusalDetails {
+  message?: string;
+  violationType?: string;
+  violationReason?: string;
+  appealToken?: string;
+  url?: string;
+}
+
 export interface DecodedReaction extends DecodedBase {
   type: 'reaction';
+  /** Empty when the reaction was taken back. */
   emoji: string;
+  /** The message reacted to. */
+  key?: { remoteJid: Jid; fromMe: boolean; id: string; participant?: Jid };
+  senderTimestampMs?: number;
 }
 
 export interface DecodedLocation extends DecodedBase {
@@ -1360,7 +1373,7 @@ export interface WhalibmobEvents {
   close: () => void;
   error: (err: Error) => void;
   /** `loggedOut` false is a passing refusal: the client reconnects on its own. */
-  auth_failure: (info: { reason: string; loggedOut: boolean; location: string | null; node?: any; message?: string }) => void;
+  auth_failure: (info: { reason: string; loggedOut: boolean; location: string | null; node?: any } & LoginRefusalDetails) => void;
   stream_error: (info: { reason: string; code: string | null; conflictType: string | null; childTag: string | null; node: any }) => void;
   /** Another client took the session over; this one has stopped. */
   connection_replaced: (info: { message: string }) => void;
@@ -1450,7 +1463,7 @@ export interface WhalibmobEvents {
   /** The replay is done; what arrives from here on is live. */
   offline_sync_completed: (o: { count: number }) => void;
   /** The account is temporarily banned; the session survives. */
-  temporary_ban: (b: { code: string | null; expireSecs: number | null; expiresAt: number | null }) => void;
+  temporary_ban: (b: { code: string | null; expireSecs: number | null; expiresAt: number | null } & LoginRefusalDetails) => void;
   /** The QR was scanned by a phone with multi-device turned off. */
   qr_scanned_without_multidevice: (e: Record<string, never>) => void;
   picture_update: (p: { jid: Jid; author: Jid | null; removed: boolean; pictureId: string | null; ts: number }) => void;
@@ -1868,7 +1881,8 @@ export declare class WhalibmobClient extends EventEmitter {
     opts?: SendOptions & { quoted?: { decoded?: any } | DecodedMessage | string | Buffer }): Promise<SendResult>;
   forwardMessage(to: Jid, msg: IncomingMessage | string, contextInfo?: ContextInfo): Promise<SendResult>;
   editMessage(origMsgId: string, chatJid: Jid, newText: string, opts?: SendOptions): Promise<SendResult>;
-  deleteMessage(origMsgId: string, chatJid: Jid, fromMe: boolean, forEveryone: boolean, opts?: SendOptions): Promise<SendResult>;
+  /** `participant`: who sent it, when a group admin deletes somebody else's message. */
+  deleteMessage(origMsgId: string, chatJid: Jid, fromMe: boolean, forEveryone: boolean, opts?: SendOptions & { participant?: Jid }): Promise<SendResult>;
   sendStatus(content: string | StatusContent, opts?: StatusOptions): Promise<SendResult>;
   sendCallLink(to: Jid, type?: 'audio' | 'video', opts?: SendOptions & { text?: string }): Promise<SendResult & { link: string }>;
   createCallLink(type?: 'audio' | 'video', opts?: { startTime?: number }): Promise<CallLink>;
@@ -2303,7 +2317,8 @@ export declare function createNewStore(phoneNumber: string, opts?: {
   device?: string | DeviceProfile;
 }): WhalibmobStore;
 /** What the CLI uses for every new SMS session; prefer it over `createNewStore`. */
-export declare function initAuthCreds(phoneNumber: string, opts?: { name?: string; device?: string | DeviceProfile; registered?: boolean }): WhalibmobStore;
+export declare function initAuthCreds(phoneNumber: string, opts?: { name?: string; device?: string | DeviceProfile; registered?: boolean;
+  simMcc?: string; simMnc?: string; simOperator?: string }): WhalibmobStore;
 export declare function saveStore(store: WhalibmobStore, filePath: string): void;
 export declare function loadStore(filePath: string): WhalibmobStore | null;
 /** A plain object, ready for `JSON.stringify`. */

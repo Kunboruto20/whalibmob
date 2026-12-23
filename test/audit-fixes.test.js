@@ -66,6 +66,23 @@ test('presence.from is a string', t => {
   assert.deepEqual(got, [{ from: A, available: true }]);
 });
 
+test('media_retry names the chat and the sender by string', t => {
+  const c = client(t), got = events(c, 'media_retry');
+  c._processNotification(new Node('notification', { from: jid(A), type: 'mediaretry', id: 'n', t: '1' },
+    [new Node('rmr', { jid: jid(GROUP), from_me: 'false', participant: jid(A) }, null)]));
+  assert.equal(got[0].chatJid, GROUP);
+  assert.equal(got[0].participant, A);
+});
+
+test('a temporary ban passes on what the server said, refused at login or later', t => {
+  const c = client(t), got = events(c, 'temporary_ban');
+  c.disconnect = () => {};
+  c._handleFailure(new Node('failure', { reason: '402', code: '101', expire: '60', message: 'spam', url: 'https://x' }, null));
+  c._onSocketError(Object.assign(new Error('x'), { code: '402', banCode: '101', banExpireSecs: 60, details: { message: 'spam', url: 'https://x' } }));
+  for (const { code, message, url } of got) assert.deepEqual([code, message, url], ['101', 'spam', 'https://x']);
+  assert.equal(got.length, 2);
+});
+
 test('group_update names the group by string, keeps a demoted member and drops the cached metadata', t => {
   const c = client(t), got = events(c, 'group_update');
   c._groupMetaCache.set(GROUP, { stale: true });
@@ -173,6 +190,24 @@ test('reactions and admin deletes name the sender in a group, and are read back'
   assert.equal(s.out[s.out.length - 1].opts.edit, '8');
 });
 
+test('a sender is named the way the group names its members', async () => {
+  const s = sender(), LID = '123456789@lid';
+  s._client._pnToLid = new Map([['40722222222', '123456789']]);
+  s._client._lidToPn = new Map([['123456789', '40722222222']]);
+  s._client._groupAddressingMode = new Map([[GROUP, 'lid']]);
+  const named = async who => {
+    await s.sendReaction(GROUP, 'M1', '👍', { participant: who });
+    return decodeMessageContainer(last(s)).key.participant;
+  };
+  assert.equal(await named(A), LID);
+  assert.equal(await named(LID), LID);
+  assert.equal(await named(B), B, 'no pairing known: as it was given');
+  await s.sendReply(GROUP, 'X', '40722222222', 'answer');
+  assert.equal(decodeFields(decodeFields(decodeFields(last(s))[6])[17])[2].toString(), LID);
+  s._client._groupAddressingMode.set(GROUP, 'pn');
+  assert.equal(await named(LID), A);
+});
+
 test('a reply carries what it quotes', async () => {
   const own = sender();
   await own.sendText(A, 'mine');
@@ -205,6 +240,8 @@ test('documents and audio take their type from the file name', async () => {
   assert.equal(await mime(() => s.sendAudio(A, './s.mp3')), 'audio/mpeg');
   assert.equal(await mime(() => s.sendAudio(A, './s.mp3', { ptt: true })), 'audio/ogg; codecs=opus');
   assert.equal(await mime(() => s.sendAudio(A, './s.mp3', { mimetype: 'audio/x' })), 'audio/x');
+  assert.equal(await mime(() => s.sendAudio(A, './s.mp4')), 'audio/mp4', 'sent as audio, never announced as a video');
+  assert.equal(await mime(() => s.sendAudio(A, './s.webm')), 'audio/mp4');
 });
 
 test('markMessagePlayed takes a bare number and a group member', t => {
@@ -364,6 +401,47 @@ test('asking for flash as an iPhone saves no session', t => {
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout + r.stderr, /WA_OS=android/);
   assert.equal(loadStore(path.join(dir, 's', ME, ME + '.json')), null);
+});
+
+test('flash never suggests deleting a session that is registered', t => {
+  const dir = tmp(t), at = path.join(dir, 's', ME);
+  const env = { PATH: process.env.PATH, HOME: dir, USERPROFILE: dir, WA_SESSION_DIR: path.join(dir, 's'), WA_NO_DONATE: '1' };
+  const store = createNewStore(ME, { device: 'iphone18pro' });
+  fs.mkdirSync(at, { recursive: true });
+  const ask = () => { const r = spawnSync(process.execPath, [CLI, 'registration', '--request-code', ME, '--method', 'flash', '--no-debug'],
+    { encoding: 'utf8', cwd: dir, timeout: 20000, env }); return r.stdout + r.stderr; };
+  saveStore(store, path.join(at, ME + '.json'));
+  assert.match(ask(), /Delete it to start over/);
+  store.registered = true;
+  saveStore(store, path.join(at, ME + '.json'));
+  const text = ask();
+  assert.match(text, /already registered[\s\S]*Keep the session file/);
+  assert.doesNotMatch(text, /Delete it/);
+});
+
+test('wa listen stays on after a passing refusal and says what a final one means', async t => {
+  const run = async (failure, wait) => {
+    const dir = tmp(t), file = path.join(dir, 'scenario.json'), at = path.join(dir, 's', ME);
+    fs.mkdirSync(at, { recursive: true });
+    fs.writeFileSync(path.join(at, ME + '.json'), JSON.stringify({ registered: true, phoneNumber: ME }));
+    fs.writeFileSync(file, JSON.stringify({ log: path.join(dir, 'calls.jsonl'), onConnect: [['auth_failure', failure]] }));
+    const child = spawn(process.execPath, ['-r', FAKE, CLI, 'listen', ME, '--no-debug'], { cwd: dir, stdio: 'pipe',
+      env: { PATH: process.env.PATH, HOME: dir, USERPROFILE: dir, WA_SESSION_DIR: path.join(dir, 's'), WA_NO_DONATE: '1', WA_FAKE_CLIENT: file } });
+    t.after(() => { if (child.exitCode === null) child.kill(); });
+    let text = '';
+    child.stdout.on('data', d => { text += d; });
+    child.stderr.on('data', d => { text += d; });
+    for (let i = 0; i < 300 && !wait.test(text); i++) await new Promise(r => setTimeout(r, 50));
+    await new Promise(r => setTimeout(r, 300));
+    return { text, exit: child.exitCode };
+  };
+  const passing = await run({ reason: '503', loggedOut: false, message: 'busy' }, /reconnecting/);
+  assert.match(passing.text, /still good/);
+  assert.equal(passing.exit, null, 'still running');
+  const final = await run({ reason: '403', loggedOut: true, message: 'blocked', violationReason: 'spam' }, /not the way back/);
+  assert.match(final.text, /reason given: spam/);
+  assert.doesNotMatch(final.text, /register it again with/);
+  assert.equal(final.exit, 1);
 });
 
 test('/react, /delete, /vcard, /autoread and a restriction found by a send', async t => {
