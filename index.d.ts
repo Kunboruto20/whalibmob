@@ -2059,16 +2059,18 @@ export declare class WhalibmobClient extends EventEmitter {
   unmuteChat(jid: Jid): Promise<boolean>;
   pinChat(jid: Jid): Promise<boolean>;
   unpinChat(jid: Jid): Promise<boolean>;
+  /** Unpins the chat too. */
   archiveChat(jid: Jid): Promise<boolean>;
   unarchiveChat(jid: Jid): Promise<boolean>;
-  starMessage(msgId: string, chatJid: Jid, fromMe: boolean): Promise<boolean>;
+  /** `participant`: who sent it, for somebody else's message in a group. */
+  starMessage(msgId: string, chatJid: Jid, fromMe: boolean, participant?: Jid): Promise<boolean>;
   /** Create, rename or recolour a label, or delete it with `{ deleted: true }`. Needs app-state sync. */
   editLabel(labelId: string | number, opts?: { name?: string; color?: number; deleted?: boolean }): Promise<void>;
   labelChat(jid: Jid, labelId: string | number, labeled?: boolean): Promise<void>;
   labelMessage(jid: Jid, labelId: string | number, msgId: string, labeled?: boolean): Promise<void>;
   /** Delete one message on this account's devices only. Needs app-state sync. */
-  deleteMessageForMe(jid: Jid, msgId: string, fromMe: boolean, opts?: { timestamp?: number; deleteMedia?: boolean }): Promise<void>;
-  unstarMessage(msgId: string, chatJid: Jid, fromMe: boolean): Promise<boolean>;
+  deleteMessageForMe(jid: Jid, msgId: string, fromMe: boolean, opts?: { timestamp?: number; deleteMedia?: boolean; participant?: Jid }): Promise<void>;
+  unstarMessage(msgId: string, chatJid: Jid, fromMe: boolean, participant?: Jid): Promise<boolean>;
   changeEphemeralTimer(jid: Jid, seconds: number): Promise<any>;
   changeNewChatsEphemeralTimer(seconds: number): Promise<any>;
 

@@ -16,6 +16,13 @@ const C = require('../lib/PrimaryLinkCrypto');
 const { configureSuccessfulPairing } = require('../lib/CompanionPairing');
 const { AppStateStore } = require('../lib/appstate/AppStateStore');
 const Sync = require('../lib/appstate/AppStateSync');
+// What buildPatch makes, as the server hands it out: with the version it put on.
+const served = (desc, keyId, keyData, state) => {
+    const built = Sync.buildPatch(desc, keyId, keyData, state);
+    const { field, varint, WIRE_LEN, WIRE_VARINT } = require('../lib/proto/MessageProto');
+    const version = field(1, WIRE_LEN, field(1, WIRE_VARINT, varint(built.state.version)));
+    return { ...built, patch: Buffer.concat([version, built.patch]) };
+};
 const { pushNamePatch } = require('../lib/appstate/Mutations');
 const { newState } = require('../lib/appstate/LTHash');
 const { PrimaryMessageStore } = require('../lib/primary/MessageStore');
@@ -459,13 +466,13 @@ function previousLink(f, { rawId = 4321, source = 'primary_bootstrap' } = {}) {
     fs.writeFileSync(f.keyFile, JSON.stringify({ a1b2c3d4e5f6: { keyData: keyData.toString('base64'), timestamp: NOW,
         fingerprint: { rawId, currentIndex: 5, deviceIndexes: [0, 5] }, source } }), { mode: 0o600 });
     fs.chmodSync(f.keyFile, 0o600);
-    const built = Sync.buildPatch(pushNamePatch('Local Primary'), keyId, keyData, f.client._appState.get('critical_block'));
+    const built = served(pushNamePatch('Local Primary'), keyId, keyData, f.client._appState.get('critical_block'));
     f.client._appState.set('critical_block', built.state);
     f.server.version = 1;
     f.server.patches = [built.patch];
     return { keyId, keyData, built };
 }
-const foreignPatch = (name = 'Someone Else') => Sync.buildPatch(pushNamePatch(name), Buffer.from('0f0e0d0c0b0a', 'hex'), crypto.randomBytes(32), newState()).patch;
+const foreignPatch = (name = 'Someone Else') => served(pushNamePatch(name), Buffer.from('0f0e0d0c0b0a', 'hex'), crypto.randomBytes(32), newState()).patch;
 function hold(f, phase, ageMs) {
     f.linking().journal.update(s => {
         s.transaction = { id: crypto.randomUUID(), method: 'code', phase, startedAt: Date.now() - ageMs,
@@ -537,8 +544,8 @@ test('getPrimaryLinkReadiness detects a re-link when our key wrote what the serv
 const UNVERIFIABLE = {
     'written with a key we do not hold': () => [foreignPatch('Local Primary')],
     'a MAC that does not verify': ours => { const p = Buffer.from(ours.built.patch); p[p.length - 20] ^= 1; return [p]; },
-    'our key, but not our state': ours => [Sync.buildPatch(pushNamePatch('Someone Else'), ours.keyId, ours.keyData, newState()).patch],
-    'ahead of our version': ours => [ours.built.patch, Sync.buildPatch(pushNamePatch('Later'), ours.keyId, ours.keyData, ours.built.state).patch]
+    'our key, but not our state': ours => [served(pushNamePatch('Someone Else'), ours.keyId, ours.keyData, newState()).patch],
+    'ahead of our version': ours => [ours.built.patch, served(pushNamePatch('Later'), ours.keyId, ours.keyData, ours.built.state).patch]
 };
 
 test('getPrimaryLinkReadiness refuses a server state that is not the one we hold', async t => {

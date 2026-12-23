@@ -2217,8 +2217,8 @@ Cada passo, com a saída completa, está em [Vinculando o WhatsApp Web pela CLI]
 | `/unpin <jid>` | Desafixa uma conversa |
 | `/archive <jid>` | Arquiva uma conversa |
 | `/unarchive <jid>` | Desarquiva uma conversa |
-| `/star <jid> <msgId> [me]` | Favorita uma mensagem (`me` se foi você quem enviou) |
-| `/unstar <jid> <msgId> [me]` | Desfavorita uma mensagem |
+| `/star <jid> <msgId> [me\|sender]` | Favorita uma mensagem (`me` se foi você quem enviou, o remetente para a de outra pessoa em um grupo) |
+| `/unstar <jid> <msgId> [me\|sender]` | Desfavorita uma mensagem |
 | `/appstate [collection...]` | Puxa fixados/arquivados/silenciados/favoritos do seu celular |
 | `/appstate --snapshot` | Relê todo o app state do zero |
 | `/restriction` | Status de restrição da conta com contagem regressiva ao vivo |
@@ -6175,7 +6175,7 @@ if (!synced) console.log('pinned here, but your phone will not know')
 ### Arquivar / Desarquivar uma Conversa
 
 ```js
-await client.archiveChat('919634847671')
+await client.archiveChat('919634847671')     // unpins it too, as the phone does
 await client.unarchiveChat('919634847671')
 ```
 
@@ -6212,6 +6212,7 @@ parte de como o favorito é arquivado, então errar isso favorita outra mensagem
 ```js
 await client.starMessage('MSGID123', '919634847671', true)   // yours
 await client.unstarMessage('MSGID123', '919634847671', false) // theirs
+await client.starMessage('MSGID123', '120363000000000000@g.us', false, msg.participant) // in a group, whose it is
 ```
 
 ### Etiquetas

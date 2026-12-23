@@ -1283,8 +1283,8 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/unpin <jid>` | Unpin a chat |
 | `/archive <jid>` | Archive a chat |
 | `/unarchive <jid>` | Unarchive a chat |
-| `/star <jid> <msgId> [me]` | Star a message (`me` if you sent it) |
-| `/unstar <jid> <msgId> [me]` | Unstar a message |
+| `/star <jid> <msgId> [me\|sender]` | Star a message (`me` if you sent it, the sender for somebody else's in a group) |
+| `/unstar <jid> <msgId> [me\|sender]` | Unstar a message |
 | `/appstate [collection...]` | Pull pins/archives/mutes/stars from your phone |
 | `/appstate --snapshot` | Re-read all app state from scratch |
 | `/restriction` | Account restriction status with a live countdown |

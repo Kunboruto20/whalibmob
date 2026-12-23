@@ -747,7 +747,7 @@ if (!synced) console.log('pinned here, but your phone will not know')
 ### Archive / Unarchive a Chat
 
 ```js
-await client.archiveChat('919634847671')
+await client.archiveChat('919634847671')     // unpins it too, as the phone does
 await client.unarchiveChat('919634847671')
 ```
 
@@ -784,6 +784,7 @@ part of how the star is filed, so getting it wrong stars a different message.
 ```js
 await client.starMessage('MSGID123', '919634847671', true)   // yours
 await client.unstarMessage('MSGID123', '919634847671', false) // theirs
+await client.starMessage('MSGID123', '120363000000000000@g.us', false, msg.participant) // in a group, whose it is
 ```
 
 ### Labels

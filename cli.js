@@ -746,8 +746,8 @@ const HELP = `
     /unpin     <jid>                         unpin chat
     /archive   <jid>                         archive chat
     /unarchive <jid>                         unarchive chat
-    /star      <jid> <msgId> [me]            star a message ("me" if you sent it)
-    /unstar    <jid> <msgId> [me]            unstar a message
+    /star      <jid> <msgId> [me|sender]     star a message ("me" if you sent it, the sender in a group)
+    /unstar    <jid> <msgId> [me|sender]     unstar a message
     /appstate  [collection...]               pull pins/archives/mutes/stars from your phone
     /appstate  --snapshot                    re-read all of it from scratch
     /restriction                             account restriction + live countdown
@@ -2536,17 +2536,19 @@ async function handleLine(line) {
 
       case '/star': {
         requireConn();
-        const [, jR, msgId, mine] = p;
-        if (!jR || !msgId) { fail('usage: /star <jid> <msgId> [me]'); break; }
-        out(chatResult('starred', await _client.starMessage(msgId, normalizeJid(jR), mine === 'me')));
+        const [, jR, msgId, whose] = p;
+        if (!jR || !msgId) { fail('usage: /star <jid> <msgId> [me|sender]'); break; }
+        const owner = messageOwner(whose);
+        out(chatResult('starred', await _client.starMessage(msgId, normalizeJid(jR), owner.fromMe, owner.participant)));
         break;
       }
 
       case '/unstar': {
         requireConn();
-        const [, jR, msgId, mine] = p;
-        if (!jR || !msgId) { fail('usage: /unstar <jid> <msgId> [me]'); break; }
-        out(chatResult('unstarred', await _client.unstarMessage(msgId, normalizeJid(jR), mine === 'me')));
+        const [, jR, msgId, whose] = p;
+        if (!jR || !msgId) { fail('usage: /unstar <jid> <msgId> [me|sender]'); break; }
+        const owner = messageOwner(whose);
+        out(chatResult('unstarred', await _client.unstarMessage(msgId, normalizeJid(jR), owner.fromMe, owner.participant)));
         break;
       }
 
