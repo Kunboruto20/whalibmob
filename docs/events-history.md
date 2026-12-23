@@ -62,11 +62,11 @@ main().catch(err => { console.error(err.message || err); process.exit(1) })
 | `disconnected` | — | Connection closed |
 | `reconnecting` | `{ attempt, delay }` | Lost connection, will retry |
 | `reconnected` | — | Connection restored |
-| `auth_failure` | `{ reason, loggedOut, location }` | The server refused the login. `loggedOut: true` means the session is gone and the client stops; `false` means a passing refusal, and the client reconnects |
+| `auth_failure` | `{ reason, loggedOut, location, message }` | The server refused the login. `message` says what the code means; `violationType`, `violationReason`, `appealToken` and `url` are there when the server sent them. `loggedOut: true` means the session is gone and the client stops; `false` means a passing refusal, and the client reconnects |
 | `message` | message object | Incoming message received |
-| `receipt` | `{ type, id, from }` | Delivery / read / played receipt. `type` is `''` for a delivery, else `read`, `played`, `retry`, … as the server sent it |
+| `receipt` | `{ type, id, ids, from, participant }` | Delivery / read / played receipt. One receipt can cover several messages: `ids` holds them all, `id` is the first. `participant` is who sent it in a group, else `null`. `type` is `''` for a delivery, else `read`, `played`, `retry`, … as the server sent it |
 | `presence` | `{ from, available }` | Contact came online or went offline |
-| `group_update` | `{ type, groupJid, actor, participants, subject, timestamp }` | Member added / removed / promoted / demoted, subject or settings changed |
+| `group_update` | `{ type, groupJid, actor, timestamp, … }` | Something changed in a group. `add`, `remove`, `promote` and `demote` carry `participants`; `subject` carries `subject`; `description` carries `description`; `announce`, `restrict` and `membership_approval_mode` carry `enabled`; `ephemeral` carries `expiration` in seconds, 0 for off; `member_add_mode` carries `mode` |
 | `notification` | `{ type, attrs, node }` | Every notification the server pushes, raw; `node` is the stanza |
 | `call` | `{ from, id, status, tag, creator, creatorAlt, groupJid, platform, version, reason, ts, node }` | A call stanza. `id` is what `rejectCall()` needs, `creator` is who placed the call (it differs from `from` in a group), and `status` is the stage: `offer`, `offer_notice`, `ringing`, `accept`, `preaccept`, `transport`, `terminate`, `reject` or `unknown` |
 | `chat_read` | `{ jid, read, remote?, synced? }` | Chat marked read (`read: true`) or unread (`read: false`) |
@@ -90,7 +90,7 @@ main().catch(err => { console.error(err.message || err); process.exit(1) })
 | `connection_replaced` | `{ message }` | Another client connected with this session and took it over. The client stops and does not reconnect |
 | `decrypt_error` | `{ id, from, participant, err }` | Failed to decrypt an incoming message |
 | `skdm_error` | `{ group, sender, err }` | A group sender key could not be read, so messages from that sender may not decrypt |
-| `identity_change` | `{ jid, ts }` | A contact's identity key changed; every session and identity kept for them was dropped and the next message builds a fresh session. When the server says it with an `identity` notification the payload is `{ jid, user }`, with no `ts` |
+| `identity_change` | `{ jid, user, ts }` | A contact's identity key changed; every session and identity kept for them was dropped and the next message builds a fresh session. |
 | `session_refresh` | `{ node }` | The server sent another `<success>` on a connection that was already open |
 | `media_conn_error` | Error | The server refused the media connection, so uploads have nowhere to go |
 | `node_error` | `{ tag, node?, err }` | Handling one incoming stanza threw; the connection carries on |
@@ -405,7 +405,7 @@ The receipt goes to your own account as a peer message, the same way a media re-
 
 ### Persistent Files Written to Disk
 
-The library automatically writes these files to `sessionDir` per account. You do not need to create or manage them. A companion session writes them with `.web` after the number (`<phone>.web.history.json`), except `<phone>.appStateKeys.json`.
+The library automatically writes these files to `sessionDir` per account. You do not need to create or manage them. A companion session writes them with `.web` after the number (`<phone>.web.history.json`).
 
 | File | Contents |
 |---|---|
@@ -553,7 +553,7 @@ whalibmob implements the full lifecycle to prevent this:
 | **Issuing ours** | After a DM has gone out, the library sends `<iq type='set' xmlns='privacy'>` issuing our token to the contact, on their LID — the first time, then once per 7-day bucket, deduplicated in-flight and fire-and-forget. Only the issuance time is recorded; the answer carries no token. |
 | **Incoming notification** | When a contact issues us a token, WhatsApp pushes a `<notification type='privacy_token'>`. The library stores it under the contact's LID (`sender_lid`, else the LID of `from`), never replacing a newer one. |
 | **Identity change re-issue** | When the server reports that a contact's identity key changed (an `encrypt` notification with `<identity>`), the library drops every session and identity kept for that contact, re-issues our token with the timestamp of the last issuance, and emits `identity_change`. |
-| **Error 463 recovery** | If a send fails with error 463, the library issues our token, waits for the server's answer and, if a token from that contact is on file, sends the same stanza once more under a new id. With none on file, or if it is refused again, the send rejects with status `463`. |
+| **Error 463 recovery** | If a send fails with error 463, the library issues our token, waits for the server's answer and, if a token from that contact is on file, sends the same stanza once more under a new id, with that token attached. With none on file, or if it is refused again, the send rejects with status `463`. |
 | **Expiry** | Tokens use a 4-bucket rolling window (4 × 7 days = 28-day TTL). An expired token is no longer attached; the daily prune removes the entry once our own issuance to that contact has expired too. |
 
 Token storage uses the **LID JID** of the contact (e.g. `112345678901234@lid`) as the key — never the phone-number JID — matching WhatsApp's internal convention.
@@ -598,7 +598,8 @@ if (r.active) {
   endsAtDate:      Date,
   enforcementType: 'BIZ_QUALITY',
   reason:          'too many people you messaged blocked or reported you',
-  expiryUnknown:   false,        // true when the server withheld the end time; endsAt is then a guess, one minute ahead
+  expiryUnknown:   false,        // true when the server withheld the end time; endsAt is then a guess, one minute ahead, and
+                                 // active stays true until the server says otherwise
   checkedAt:       1800000040000
 }
 ```

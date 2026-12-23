@@ -70,7 +70,7 @@ Either way the call resolves with the code the moment a push carrying it arrives
 The order matters. Open the listener **first**, so the line is live before the code is requested; then request the code by whatever method; then await it.
 
 ```js
-const { receivePushCode, requestSmsCode, verifyCode } = require('whalibmob')
+const { receivePushCode, checkIfRegistered, requestSmsCode, verifyCode } = require('whalibmob')
 
 // 1. open the listener first, so the push has somewhere to land
 let codePromise
@@ -79,10 +79,13 @@ await new Promise(ready => {
   codePromise.then(ready)   // the listener gave up: carry on without it
 })
 
-// 2. request the code — any method. The push, if it comes, is a copy of it.
+// 2. on an iPhone profile, the number check is what hands the push token over
+if (store.device.os === 'ios') await checkIfRegistered(store)
+
+// 3. request the code — any method. The push, if it comes, is a copy of it.
 await requestSmsCode(store, 'sms')          // or 'voice', 'wa_old', …
 
-// 3. if the push arrives, the code is here with nothing typed
+// 4. if the push arrives, the code is here with nothing typed
 const code = await codePromise
 if (code) await verifyCode(store, code)   // then set store.registered = true and saveStore()
 else      { /* no push — read the code from SMS / the existing WhatsApp, then verifyCode */ }

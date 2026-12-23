@@ -150,7 +150,7 @@ Set `{ refreshVersion: false }` on the client to turn it off.
 > registration token is signed over that build. Only the *announced* version on
 > an already-registered session follows the Play Store listing — no token
 > travels in the handshake, so there is nothing there for it to fall out of step
-> with. When a connect raises the session to a version newer than the cached
+> with. When a connect finds the store ahead of the cached
 > material, the client emits `apk_material_stale`, which is the cue to run `wa apk-material --download`
 > before registering the next number.
 
@@ -577,7 +577,7 @@ const store = initAuthCreds(phone)
 saveStore(store, sessFile)
 ```
 
-This is the function the CLI uses for every new SMS session. Prefer it over `createNewStore` for forward compatibility. Its second argument takes `name`, `device` and `registered`; `simMcc`, `simMnc` and `simOperator` are options of `createNewStore` only and are ignored here (the `WA_SIM_*` variables work with both).
+This is the function the CLI uses for every new SMS session. Prefer it over `createNewStore` for forward compatibility. Its second argument takes `name`, `device`, `registered`, `simMcc`, `simMnc` and `simOperator`.
 
 > [!NOTE]
 > `initAuthCreds` and `createNewStore` produce equivalent stores for every current library operation, and identical files on disk. Use `createNewWebStore` instead when the device will be linked as a companion rather than registered by SMS — that one adds the pairing fields, and its own serialiser persists them.

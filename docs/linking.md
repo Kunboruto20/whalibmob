@@ -232,11 +232,11 @@ History arrives in chunks over the first minute or so after linking, largest fir
 | `<phone>.web.sk.json` | group SenderKeys |
 | `<phone>.web.tctoken.json` | privacy tokens |
 | `<phone>.web.appState.json` | app-state version and hash per collection |
-| `<phone>.appStateKeys.json` | app-state sync keys shared by the phone |
+| `<phone>.web.appStateKeys.json` | app-state sync keys shared by the phone |
 | `<phone>.web.history.json` | synced chats, contacts, push names, LID↔PN mappings |
 | `<phone>.web.messages.json` | flat map of message id → message metadata and content (thumbnails and other byte strings over 1 KiB are left out) |
 
-They all sit in the number's own folder, `<sessionDir>/<phone>/`; a session from an old flat layout stays loose in `<sessionDir>`. The `.web.` prefix keeps a linked session separate from an SMS-registered one for the same number. The one file without it, `<phone>.appStateKeys.json`, is the same file for both.
+They all sit in the number's own folder, `<sessionDir>/<phone>/`; a session from an old flat layout stays loose in `<sessionDir>`. The `.web.` prefix keeps a linked session separate from an SMS-registered one for the same number. Older versions kept the app-state keys in `<phone>.appStateKeys.json`; they are moved over on the next connect.
 
 ### Media in Companion Mode
 
@@ -354,7 +354,7 @@ Run it once, type the code into the phone, and it is linked. Run it again and it
 | `client.sendPasskeyResponse(assertion)` | Answer a `passkey_request` with the assertion an authenticator produced. Resolves once the server has taken it. |
 | `client.sendPasskeyConfirmation()` | Finish a passkey link once the owner has confirmed the code. Not needed when `passkey_confirmation` says `autoConfirmed`. |
 | `client.disconnect()` | Close the connection. The link survives — reconnect with `connectWeb()`. |
-| `client.logout()` | Unlink this device from the account, the way the Linked Devices screen does, then disconnect. The link does **not** survive, but nothing on disk is deleted or changed: the saved session still says it is linked, so the next `connectWeb()` tries to log in with it. Delete `<phone>.web.json` (or all the `<phone>.web.*` files) before pairing again. Resolves to whether the server accepted the removal. A primary session throws `405`. |
+| `client.logout()` | Unlink this device from the account, the way the Linked Devices screen does, then disconnect. The link does **not** survive, and once the server has accepted the removal the saved session says so: the next `connectWeb()` pairs again. No file is deleted. Resolves to whether the server accepted the removal. A primary session throws `405`. |
 
 `connectWeb(phone, opts)` options:
 
@@ -417,7 +417,7 @@ Every event from the SMS primary API fires here too — `message`, `receipt`, `p
 | `media_retry` | `{ messageId, chatJid, fromMe, participant, ciphertext, iv, error }` | the sender's phone answered a `requestMediaRetry()`. Read it with `decryptMediaRetry()` and the original media key; an `error` instead of a payload means the phone no longer has the file either |
 | `client_rejected` | `{ reason, location, message }` | the server refused the client itself, not the session — `405` means the announced version is not accepted. Fires whether the refusal arrives during the handshake or once the stream is open, and the client stops retrying either way. Distinct from `auth_failure`, and there is nothing to re-pair. |
 | `version_update` | `{ from, to, source }` | Primary sessions only, never a companion: the announced version was refreshed from the platform's store before a handshake. Fires on reconnects as well as the first connect |
-| `apk_material_stale` | `{ materialVersion, liveVersion, hint }` | Android primary sessions only: the Play Store listing has moved past the APK the cached token material came from. Nothing is broken — registration is what reads that material — but the next number registered from this install would go out under an older build |
+| `apk_material_stale` | `{ materialVersion, liveVersion, hint }` | Android primary sessions only: the Play Store listing has moved past the APK the cached token material came from. Fires on every connect until the material is renewed. Nothing is broken — registration is what reads that material — but the next number registered from this install would go out under an older build |
 
 ### Reading What the Phone Sent
 

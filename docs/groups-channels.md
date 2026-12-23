@@ -121,9 +121,8 @@ await client.setGroupMemberAddMode(g, 'admin_add')   // 'admin_add' | 'all_membe
 Each throws when the server refuses (for example when you are not an admin).
 
 `changeGroupSubject()`, `changeGroupDescription()`, `leaveGroup()` and
-`changeEphemeralTimer()` on a group do not throw on a refusal: they resolve to
-the server's raw answer (`attrs.type` is `'error'` when it refused), or to
-`null` when none came.
+`changeEphemeralTimer()` on a group throw too, with the server's code in
+`err.output.statusCode`, or `408` when no answer came.
 
 ### Leave a Group
 
@@ -266,7 +265,7 @@ The metadata is cached for a few minutes. To read past the cache:
 ```js
 await client.getGroupMetadata(groupJid, { force: true })   // ask the server now
 client.invalidateGroupMetadata(groupJid)                   // the next read asks the server
-const members = await client.refreshGroupMembers(groupJid) // just the participants array; comes from the cache when it is there
+const members = await client.refreshGroupMembers(groupJid) // asks the server now; just the participants array
 ```
 
 ### Get Request Join List
@@ -421,6 +420,7 @@ const linked = await client.linkGroupsToCommunity(
   ['120363000000000002@g.us',         // group JIDs to link
    '120363000000000003@g.us']
 )
+// the groups that were linked; throws when the server refuses the request
 ```
 
 ### Unlink a Group from a Community

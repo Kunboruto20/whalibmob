@@ -135,7 +135,7 @@ test('an identity change drops the contact under both addresses, re-issues our t
   assert.deepEqual(Object.keys(st._sessions), [`${ME_LID}.2`], 'only the contact was dropped');
   assert.deepEqual(st._identities, {});
   assert.deepEqual(issued, [[`${PEER_LID}@lid`, senderTs]], 'our token re-issued with the last issuance time');
-  assert.deepEqual(events, [{ jid: `${PEER_PN}@s.whatsapp.net`, ts: 1797000000 }]);
+  assert.deepEqual(events, [{ jid: `${PEER_PN}@s.whatsapp.net`, user: PEER_PN, ts: 1797000000 }]);
   assert.equal(replenished, 0);
 });
 

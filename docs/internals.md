@@ -603,9 +603,10 @@ what this library sends           ok — LOGIN ACCEPTED
   without the locale (en/US)      ok — LOGIN ACCEPTED
 ```
 
-Five more rows follow: without `osBuildNumber`, the model id as the device, a
-lowercase `phoneId`, all three `without` changes together, and announced as iOS.
-`--session` is the folder that holds the number's own files.
+Five more rows follow: without `osBuildNumber`, the model id as the device, the
+`phoneId` in the other case, all three `without` changes together, and announced
+as the other platform. `--session` is the session folder or the number's own
+inside it; left out, it is the one the CLI uses.
 
 `405` means that row was refused, `401` means the client was accepted and only
 the credentials failed, `ok` means the login went through. The first row is what
@@ -617,7 +618,7 @@ registered, no code is requested, and the session is never written to.
 
 **If the first row is accepted while `wa connect` is refused, the payload is not
 the problem.** The difference is then in what the CLI reads and this tool does
-not — `WA_VERSION`, from `.env`. Go back to the top of this section.
+not — `WA_VERSION`, when it comes from `.env`. Go back to the top of this section.
 
 
 ---

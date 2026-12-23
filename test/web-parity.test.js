@@ -384,9 +384,11 @@ test('logout refuses when there is no connection to ask over', async () => {
 });
 
 test('logout asks the server to remove this companion, then drops the connection', async () => {
-  let asked = null, disconnected = false;
+  let asked = null, disconnected = false, saved = 0;
   const c = Object.assign(Object.create(WhalibmobClient.prototype), {
     _mode: 'web', _connected: true, _socket: { sendNode() {} },
+    _store: { phoneNumber: '40711111111', registered: true, me: { id: 'x' }, deviceIndex: 3 },
+    _saveWebStore() { saved++; },
     _genMsgId: () => 'ID1',
     _ownDeviceJid: () => '40711111111:3@s.whatsapp.net',
     _sendIq: async (node) => { asked = node; return new BinaryNode('iq', { type: 'result' }, null); },
@@ -398,15 +400,20 @@ test('logout asks the server to remove this companion, then drops the connection
   assert.equal(asked.attrs.type, 'set');
   const child = asked.content[0];
   assert.equal(child.description, 'remove-companion-device');
-  assert.equal(String(child.attrs.jid), '40711111111@s.whatsapp.net', 'named without the device');
+  assert.equal(String(child.attrs.jid), '40711111111:3@s.whatsapp.net', 'the device is named: without it the JID is the phone');
   assert.equal(child.attrs.reason, 'user_initiated');
   assert.equal(disconnected, true);
+  assert.equal(c._store.registered, false, 'the next connectWeb pairs again');
+  assert.equal(c._store.me, null);
+  assert.equal(saved, 1);
 });
 
 test('a refused logout still drops the connection', async () => {
-  let disconnected = false;
+  let disconnected = false, saved = 0;
   const c = Object.assign(Object.create(WhalibmobClient.prototype), {
     _mode: 'web', _connected: true, _socket: { sendNode() {} },
+    _store: { phoneNumber: '40711111111', registered: true, me: { id: 'x' }, deviceIndex: 3 },
+    _saveWebStore() { saved++; },
     _genMsgId: () => 'ID1',
     _ownDeviceJid: () => '40711111111:3@s.whatsapp.net',
     _sendIq: async () => new BinaryNode('iq', { type: 'error' }, null),
@@ -415,4 +422,6 @@ test('a refused logout still drops the connection', async () => {
 
   assert.equal(await c.logout(), false);
   assert.equal(disconnected, true, 'we asked to be forgotten; staying on is worse');
+  assert.equal(c._store.registered, true, 'a refused removal leaves the link');
+  assert.equal(saved, 0);
 });

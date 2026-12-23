@@ -240,6 +240,9 @@ await client.sendReaction('919634847671', 'MSGID123', '')
 
 // react to a message you sent yourself
 await client.sendReaction('919634847671', 'MSGID123', '👍', { fromMe: true })
+
+// in a group, name who sent the message
+await client.sendReaction('120363000000000000@g.us', 'MSGID123', '👍', { participant: msg.participant })
 ```
 
 ### Edit Message
@@ -264,6 +267,9 @@ await client.deleteMessage('MSGID123', '919634847671', true, false)
 
 // delete for everyone (revoke)
 await client.deleteMessage('MSGID123', '919634847671', true, true)
+
+// as a group admin, somebody else's message: name who sent it
+await client.deleteMessage('MSGID123', '120363000000000000@g.us', false, true, { participant: msg.participant })
 ```
 
 ### Forward Message
@@ -455,7 +461,8 @@ await client.sendReply(
   '919634847671@s.whatsapp.net',  // chat JID
   '3EB0XXXXXXXX',                 // ID of the quoted message
   '919634847671@s.whatsapp.net',  // sender of the quoted message (same as chat for DMs)
-  'Got it, thanks!'               // your reply text
+  'Got it, thanks!',              // your reply text
+  { quoted: msg }                 // the message event: what the quote shows
 )
 
 // Group: senderJid is the group member who sent the quoted message
@@ -468,6 +475,9 @@ await client.sendReply(
 ```
 
 You can get the `id` of a received message from `msg.id` inside the `message` event.
+`quoted` takes the event, its `decoded`, a plain text or an encoded `Message`. A
+recent message of yours is found by its id; for anything else, leaving `quoted` out
+sends the quote with no content.
 
 ### Location Message
 
@@ -570,8 +580,9 @@ await client.sendVideo('919634847671', './clip.mp4', { gifPlayback: true })
 ### Audio Message
 
 ```js
-// the default mimetype is audio/mp4, whatever the file's extension
-await client.sendAudio('919634847671', './song.mp3', { mimetype: 'audio/mpeg' })
+// the mimetype comes from the file's extension; audio/mp4 when it says nothing
+await client.sendAudio('919634847671', './song.mp3')
+await client.sendAudio('919634847671', buffer, { mimetype: 'audio/mpeg' })
 ```
 
 ### Voice Note
@@ -586,7 +597,7 @@ await client.sendAudio('919634847671', './voice.ogg', { ptt: true })
 ```js
 await client.sendDocument('919634847671', './report.pdf', {
   fileName: 'Q1 Report.pdf',
-  mimetype: 'application/pdf'   // application/octet-stream when left out
+  mimetype: 'application/pdf'   // left out: taken from the file's extension
 })
 ```
 
@@ -675,6 +686,9 @@ Send a `played` receipt for a received voice note (push-to-talk audio). This tel
 ```js
 // msgId: ID of the audio message, from: full JID of the sender (msg.from)
 client.markMessagePlayed('3EB0ABCDEF123456', '919634847671@s.whatsapp.net')
+
+// in a group: the group, then who sent it
+client.markMessagePlayed(msg.id, msg.from, msg.participant)
 ```
 
 ### Update Presence

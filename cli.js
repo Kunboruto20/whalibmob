@@ -299,10 +299,54 @@ function participantLine(p) {
   return p.jid + pn + role;
 }
 
+// The restriction the shell last told the user about, and whether /restriction
+// is asking right now.
+let _restrictionTold   = false;
+let _askingRestriction = false;
+
+// What /autoread was last set to, for the next connection as well.
+let _autoRead = true;
+const readOption = () => (_autoRead ? {} : { autoRead: false });
+
+// Whose message a command is about: "me", or the member of a group who sent it.
+function messageOwner(whose) {
+  if (!whose) return { fromMe: false };
+  if (whose.toLowerCase() === 'me') return { fromMe: true };
+  return { fromMe: false, participant: normalizeJid(whose) };
+}
+
+function printGroupChange(u) {
+  if (u.subject)                   kv('subject', u.subject);
+  if (u.description !== undefined) kv('description', u.description || '(removed)');
+  if (u.enabled !== undefined)     kv('enabled', u.enabled ? 'yes' : 'no');
+  if (u.expiration !== undefined)  kv('expires after', u.expiration ? u.expiration + 's' : 'off');
+  if (u.mode)                      kv('mode', u.mode);
+}
+
+// iOS has no flash call, and a session stays on the platform it began with, so
+// this has to be said before one is written.
+function refuseFlashOnIos(ph, method) {
+  if (method !== 'flash') return false;
+  const stored = loadStore(storeFileFor(_sessDir, ph));
+  const device = (stored && stored.device) || getDeviceConfig();
+  if (device.os === 'android') return false;
+  fail('flash works only as an Android phone');
+  if (stored) {
+    out('  the session of +' + ph + ' was started as an iPhone. Delete it to start over:');
+    out('    ' + storeFileFor(_sessDir, ph));
+    out('  or use another method:  sms, voice, email_otp');
+  } else {
+    out('  nothing was saved. Ask again as Android:');
+    out('    WA_OS=android wa registration --request-code ' + ph + ' --method flash');
+  }
+  return true;
+}
+
 // A chat setting either reached app state — and so every other device — or it
 // did not, and stayed here.
 function countdown(client, initial) {
   return new Promise((resolve) => {
+    let asked = Date.now();
     const tty = process.stdout.isTTY;
     let done  = false;
 
@@ -326,6 +370,12 @@ function countdown(client, initial) {
         (s.expiryUnknown ? '  (server did not give an end time; re-checking)' : '');
       if (tty) process.stdout.write('\r\x1b[2K' + line);
       else     out(line);
+      // No end time to count to: only the server can say it is over.
+      if (s.expiryUnknown && client.connected && Date.now() - asked >= 60000) {
+        asked = Date.now();
+        _askingRestriction = true;
+        client.fetchReachoutTimelock().catch(() => {}).finally(() => { _askingRestriction = false; });
+      }
     };
 
     // Any keypress stops the countdown; the restriction is unaffected either
@@ -343,8 +393,10 @@ function countdown(client, initial) {
   });
 }
 
-function chatResult(label, synced) {
-  return label + (synced ? '' : '  (this session only — no app state key)');
+function chatResult(label, synced, asked) {
+  // Mute and read are asked of the server by a registered number itself.
+  if (synced || (asked && _client && _client._mode !== 'web')) return label;
+  return label + '  (this session only — no app state key)';
 }
 
 function printParticipantResults(verb, results) {
@@ -615,15 +667,15 @@ const HELP = `
     /ptt      <jid> <file>                    send voice note
     /doc      <jid> <file> [name]             send document
     /sticker  <jid> <file>                    send sticker (.webp)
-    /react    <jid> <msgId> <emoji>           react to a message
+    /react    <jid> <msgId> <emoji>|remove [me|sender]  react to a message, or take it back
     /edit     <jid> <msgId> <text>            edit a sent message
-    /delete   <jid> <msgId> [all]             delete message (add 'all' for everyone)
+    /delete   <jid> <msgId> [all [sender]]    delete message (all: for everyone; sender: as group admin)
     /status   <text>                          post a text Status/Story
     /status   image|video|audio <file> [caption]  post a media Status/Story
     /forward  <jid> <text|msgObj>             forward text (or decoded msg) with forwarded flag
     /poll     <jid> <question> | <opt1> | <opt2> [selectable=N]  send a poll
     /location <jid> <lat> <lon> [name] [| address]              send a location pin
-    /vcard    <jid> <name> <vcard-string>                        send a contact card (vCard)
+    /vcard    <jid> <name> <vcard-string>                        send a contact card (\\n in the vCard starts a new line)
 
   Presence
     /online                                  set yourself as online
@@ -679,7 +731,7 @@ const HELP = `
     /appstate  [collection...]               pull pins/archives/mutes/stars from your phone
     /appstate  --snapshot                    re-read all of it from scratch
     /restriction                             account restriction + live countdown
-    /restriction --once                      just the numbers, no countdown
+    /restriction --once                      just the numbers, no countdown  (/limit is the same command)
     /restriction --demo [seconds]            fake countdown to check the display
     /ephemeral         <jid> <seconds>        set disappearing timer for chat
     /ephemeral-default <seconds>             set default timer for ALL new chats
@@ -742,11 +794,12 @@ const HELP = `
     /reg code    <phone> [sms|voice|wa_old|flash|email_otp]  request verification code
     /reg push    <phone> [sms|voice]                  request code and receive it over push
     /reg confirm <phone> <code>                       complete registration
+               add --name "Your Name" to code, push or confirm to set the display name
 
   Connection
     /connect    <phone> [sms|pair]           connect to WhatsApp (asks which if unset)
-    /pair       <phone> [code]               link to an existing account by 8-digit code
-    /qrcode     <phone>                       link to an existing account by scanning a QR
+    /pair       <phone> [code]               link to an existing account by 8-character code
+    /qrcode     <phone>                       link to an existing account by scanning a QR  (or /qr)
     /fixnumber                               re-file a session under the number WhatsApp uses
     /disconnect                              disconnect
     /reconnect                              force reconnection
@@ -863,7 +916,7 @@ function attachEvents(client) {
     kv('type',         u.type);
     if (u.actor)        kv('by',      u.actor);
     if (u.participants && u.participants.length) kv('members', u.participants.join(', '));
-    if (u.subject)      kv('subject', u.subject);
+    printGroupChange(u);
     kv('time',         new Date(u.timestamp * 1000).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ''));
     out('');
     _rl && (_rl.resume(), _rl.prompt(true));
@@ -902,7 +955,11 @@ function attachEvents(client) {
   // The server announces a restriction starting and being lifted, so a session
   // that is just sitting there still finds out.
   client.on('account_restriction', (r) => {
-    if (r.source !== 'notification') return;
+    // The answer to a check that a refused send set off is news too. One that
+    // /restriction asked for is printed there.
+    const told = _restrictionTold;
+    if (r.source !== 'demo') _restrictionTold = !!r.active;
+    if (r.source !== 'notification' && (_askingRestriction || r.source !== 'query' || !r.active || told)) return;
     _rl && _rl.pause();
     if (r.active) {
       out('  ACCOUNT RESTRICTED — ' + r.reason + ', ' + r.remaining + ' remaining');
@@ -1147,7 +1204,7 @@ function registrationPrompts() {
 async function doConnectWeb(phone, opts) {
   opts  = opts || {};
   phone = normalizePhone(phone);
-  const client = new WhalibmobClient({ sessionDir: _sessDir, messageStore: messageStoreOption() });
+  const client = new WhalibmobClient({ sessionDir: _sessDir, ...readOption(), messageStore: messageStoreOption() });
   attachEvents(client);
 
   client.on('pair_device', () => { /* QR path — nothing to draw in a terminal */ });
@@ -1207,7 +1264,7 @@ async function doConnectWeb(phone, opts) {
 // ref into a QR, and this draws it in the terminal for the phone to scan.
 async function doConnectWebQr(phone) {
   phone = normalizePhone(phone);
-  const client = new WhalibmobClient({ sessionDir: _sessDir, messageStore: messageStoreOption() });
+  const client = new WhalibmobClient({ sessionDir: _sessDir, ...readOption(), messageStore: messageStoreOption() });
   attachEvents(client);
 
   let renderQr = null;
@@ -1294,7 +1351,7 @@ async function doConnect(phone) {
   // Before the client, so before the store it opens at login.
   if (_messageStoreUnlock) await unlockMessageStore(sessionDirFor(_sessDir, phone), phone, askYesNo);
 
-  const client = new WhalibmobClient({ sessionDir: _sessDir, messageStore: messageStoreOption() });
+  const client = new WhalibmobClient({ sessionDir: _sessDir, ...readOption(), messageStore: messageStoreOption() });
   attachEvents(client);
 
   // The session may be re-filed mid-connect when WhatsApp turns out to keep the
@@ -1874,10 +1931,15 @@ async function handleLine(line) {
 
       case '/react': {
         requireConn();
-        const [, jR, msgId, emoji] = p;
+        const [, jR, msgId, emoji, whose] = p;
         const jid = normalizeJid(jR);
-        if (!jid || !msgId || !emoji) { fail('usage: /react <jid> <msgId> <emoji>'); break; }
-        _client.sendReaction(jid, msgId, emoji)
+        if (!jid || !msgId || !emoji) {
+          fail('usage: /react <jid> <msgId> <emoji>|remove [me|sender]');
+          out('  me      the message is one you sent');
+          out('  sender  in a group, who sent the message');
+          break;
+        }
+        _client.sendReaction(jid, msgId, emoji.toLowerCase() === 'remove' ? '' : emoji.trim(), messageOwner(whose))
           .then(r => out('sent  ' + (r && r.id ? r.id : r)))
           .catch(e => fail('react error: ' + e.message));
         break;
@@ -1896,10 +1958,16 @@ async function handleLine(line) {
 
       case '/delete': {
         requireConn();
-        const [, jR, msgId, scope] = p;
+        const [, jR, msgId, scopeRaw, sender] = p;
         const jid = normalizeJid(jR);
-        if (!jid || !msgId) { fail('usage: /delete <jid> <msgId> [all]'); break; }
-        _client.deleteMessage(msgId, jid, true, scope === 'all')
+        const scope = (scopeRaw || '').toLowerCase();
+        if (!jid || !msgId || (scope && scope !== 'all')) {
+          fail('usage: /delete <jid> <msgId> [all [sender]]');
+          out("  sender  who sent it, when you are a group admin deleting somebody else's message");
+          break;
+        }
+        const owner = sender ? messageOwner(sender) : { fromMe: true };
+        _client.deleteMessage(msgId, jid, owner.fromMe, scope === 'all', { participant: owner.participant })
           .then(() => out('deleted  ' + (scope === 'all' ? 'for everyone' : 'for me')))
           .catch(e => fail('delete error: ' + e.message));
         break;
@@ -1989,7 +2057,8 @@ async function handleLine(line) {
           fail('usage: /vcard <jid> <displayName> <vcard-string>');
           break;
         }
-        const vcard = vcardParts.join(' ');
+        // A line typed in the shell has no line breaks; \n stands for one.
+        const vcard = vcardParts.join(' ').replace(/\\r?\\n|\\n/g, '\n');
         const r = await _client.sendContact(jid, dName, vcard);
         out('sent  ' + (r && r.id ? r.id : r));
         break;
@@ -2275,7 +2344,8 @@ async function handleLine(line) {
       case '/autoread': {
         const val = (p[1] || '').toLowerCase();
         if (val !== 'on' && val !== 'off') { fail('usage: /autoread on|off'); break; }
-        if (_client) _client.autoRead = (val === 'on');
+        _autoRead = val === 'on';
+        if (_client) _client.autoRead = _autoRead;
         out('auto read receipts  ' + val);
         break;
       }
@@ -2331,7 +2401,8 @@ async function handleLine(line) {
         out('checking account restriction...');
         let st;
         try {
-          st = await _client.fetchReachoutTimelock();
+          _askingRestriction = true;
+          st = await _client.fetchReachoutTimelock().finally(() => { _askingRestriction = false; });
         } catch (e) {
           fail(e.message);
           if (e.mexDecoded !== undefined) {
@@ -2361,8 +2432,8 @@ async function handleLine(line) {
         kv('status',    'RESTRICTED');
         kv('reason',    st.reason);
         kv('type',      st.enforcementType);
-        kv('ends at',   st.endsAtDate ? st.endsAtDate.toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC') : 'unknown');
-        kv('remaining', st.remaining);
+        kv('ends at',   st.endsAtDate && !st.expiryUnknown ? st.endsAtDate.toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC') : 'unknown');
+        kv('remaining', st.expiryUnknown ? 'the server did not say' : st.remaining);
         hr();
         out('  New chats with people you have never messaged are refused with');
         out('  error 463 until this expires. Existing conversations keep working,');
@@ -2413,15 +2484,17 @@ async function handleLine(line) {
         requireConn();
         const jid = normalizeJid(p[1]);
         if (!jid) { fail('usage: /mute <jid> [minutes]'); break; }
-        const ms = p[2] ? parseInt(p[2], 10) * 60000 : 0;
-        out(chatResult('muted  ' + jid, await _client.muteChat(jid, ms)));
+        const minutes = p[2] === undefined ? 0 : Number(p[2]);
+        if (!Number.isFinite(minutes) || minutes < 0) { fail('usage: /mute <jid> [minutes]'); break; }
+        const ms = Math.round(minutes * 60000);
+        out(chatResult('muted  ' + jid, await _client.muteChat(jid, ms), true));
         break;
       }
 
       case '/unmute':
         requireConn();
         if (!p[1]) { fail('usage: /unmute <jid>'); break; }
-        out(chatResult('unmuted', await _client.unmuteChat(normalizeJid(p[1]))));
+        out(chatResult('unmuted', await _client.unmuteChat(normalizeJid(p[1])), true));
         break;
 
       case '/pin':
@@ -2808,6 +2881,7 @@ async function handleLine(line) {
             out('  who have not saved your number see. It can be changed later with /name.');
             break;
           }
+          if (refuseFlashOnIos(ph, method)) break;
           sessionDirFor(_sessDir, ph, { create: true });
           const sessFile = storeFileFor(_sessDir, ph);
           let store = loadStore(sessFile);
@@ -2930,6 +3004,16 @@ async function handleLine(line) {
           await waitReady();
           if (!ready) out('  listener not ready yet — requesting code anyway (SMS fallback stands)');
 
+          // An iPhone hands its push token over on the number check, so without
+          // one the server has nowhere to push the code. Android sends it with
+          // the code request itself.
+          if (pushClient.platform === 'ios') {
+            out('checking the number, which carries the push token...');
+            const fresh = await assertRegistrationKeys(store, await fetchWaVersion(store.device));
+            if (!fresh) out('  these keys are already registered on WhatsApp — carrying on with them');
+            saveStore(store, sessFile);
+          }
+
           out('requesting ' + method + ' code for +' + ph + '...');
           const r = await requestSmsCode(store, method, { onProgress: out, name: regName });
           store.codePending = true;
@@ -3043,7 +3127,8 @@ async function handleLine(line) {
           if (!cJid || !gJid) { fail('usage: /community link <communityJid> <groupJid>'); break; }
           out('linking ' + gJid + ' to community ' + cJid + '...');
           const linked = await _client.linkGroupsToCommunity(cJid, gJid);
-          out('linked: ' + linked.join(', '));
+          if (linked.length) out('linked: ' + linked.join(', '));
+          else               fail('not linked — the server refused that group');
         }
         else if (sub === 'unlink') {
           const cJid = makeJid(p[2]);
@@ -3205,11 +3290,12 @@ whalibmob v${VERSION}
 usage:
   wa                                        open interactive shell
   wa connect <phone>                        connect and open interactive shell
-  wa pair    <phone> [code]                 link to an existing account (8-digit code)
+  wa pair    <phone> [code]                 link to an existing account (8-character code)
   wa listen  <phone>                        connect and listen (stay-alive)
   wa registration --request-code <phone> [--name "Your Name"]
   wa registration --register <phone> --code <code> [--name "Your Name"]
   wa registration --check <phone>
+                                            (wa reg is short for wa registration)
   wa apk-material <base.apk> [split.apk ...]  read the Android token material
   wa apk-material --download                  fetch that APK from Google Play
   wa refresh-version <phone>                  update the version a session announces
@@ -3226,7 +3312,7 @@ options:  before or after the command; --session <dir> and --session=<dir> are t
                     break it on a y — for a wa that is gone (wa listen cannot ask, and refuses)
   --out <file>      where apk-material writes  (default: <session dir>/android-apk-material.json)
   --sms             connect by registering this number over SMS
-  --pair            connect by linking to an existing account (8-digit code)
+  --pair            connect by linking to an existing account (8-character code)
   --method          sms | voice | wa_old | flash | email_otp  (default: sms)
                     flash: WhatsApp rings the number and hangs up; the code is
                     read from the calling number automatically (Android only)
@@ -3572,6 +3658,8 @@ async function main() {
       const ph        = phone || normalizePhone(pos[0] || '');
       const method    = (flags.method || 'sms').toLowerCase();
       if (!ph) { fail('phone number required'); process.exit(1); }
+      // Before anything is saved: a session keeps the platform it began with.
+      if (refuseFlashOnIos(ph, method)) process.exit(1);
       if (!fs.existsSync(_sessDir)) fs.mkdirSync(_sessDir, { recursive: true });
       // Same file the shell's /reg code writes: a number already filed loose in
       // the base directory stays there, a new one gets a directory of its own.
@@ -3708,7 +3796,7 @@ async function main() {
       if (unlock.status === 'refused') process.exit(1);
     }
 
-    const client = new WhalibmobClient({ sessionDir: _sessDir, messageStore: messageStoreOption() });
+    const client = new WhalibmobClient({ sessionDir: _sessDir, ...readOption(), messageStore: messageStoreOption() });
 
     client.on('connected', () => {
       _client = client;
@@ -3757,7 +3845,7 @@ async function main() {
       kv('type',         u.type);
       if (u.actor)        kv('by',      u.actor);
       if (u.participants && u.participants.length) kv('members', u.participants.join(', '));
-      if (u.subject)      kv('subject', u.subject);
+      printGroupChange(u);
       kv('time',         new Date(u.timestamp * 1000).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ''));
       out('');
     });

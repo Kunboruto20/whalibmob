@@ -1036,8 +1036,14 @@ wa> /poll 120363000000000000@g.us Pick your favourites | Red | Green | Blue
 ```sh
 wa> /react 919634847671 3EB0ABCDEF123456 👍
 
-# send a blank reaction: a quoted space (an empty "" is refused with the usage line)
-wa> /react 919634847671 3EB0ABCDEF123456 " "
+# take your reaction back
+wa> /react 919634847671 3EB0ABCDEF123456 remove
+
+# a message you sent yourself
+wa> /react 919634847671 3EB0ABCDEF123456 👍 me
+
+# in a group, name who sent the message
+wa> /react 120363000000000000@g.us 3EB0ABCDEF123456 👍 919634847671
 ```
 
 O ID da mensagem aparece na exibição da mensagem recebida como `id`.
@@ -1059,6 +1065,9 @@ wa> /delete 919634847671 3EB0ABCDEF123456
 
 # delete for everyone (revoke), for a message you sent
 wa> /delete 919634847671 3EB0ABCDEF123456 all
+
+# as a group admin, somebody else's message: name who sent it
+wa> /delete 120363000000000000@g.us 3EB0ABCDEF123456 all 919634847671
 ```
 
 #### Publicar um Status / Story
@@ -1124,9 +1133,8 @@ Envia um cartão de contato. A string do vCard precisa seguir o formato vCard v3
 wa> /vcard 919634847671 "Alice Smith" "BEGIN:VCARD\nVERSION:3.0\nFN:Alice Smith\nTEL;TYPE=CELL:+919634847671\nEND:VCARD"
 ```
 
-O texto sai exatamente como digitado: o prompt `wa>` não transforma `\n` em quebras
-de linha, e não expande variáveis do shell como `$VCARD`. Um vCard precisa de quebras
-de linha reais, então envie-o pelo Node.js com
+Cada `\n` vira uma quebra de linha, de que um vCard precisa. Variáveis do shell como
+`$VCARD` não são expandidas no prompt `wa>`. Pelo Node.js é o
 [`client.sendContact()`](#mensagem-de-contato-vcard).
 
 #### Enviar Mensagens Interativas (CLI)
@@ -2002,6 +2010,9 @@ registered  session saved to /home/user/.waSession/919634847671/919634847671.jso
 now run: /connect 919634847671
 ```
 
+Em um perfil de iPhone, o `/reg push` primeiro verifica o número, porque é nessa
+requisição que um iPhone entrega o seu token de push.
+
 **Escolhendo o celular.** Um número novo se registra como um **iPhone 18 Pro Max**,
 a menos que você diga outra coisa. Defina `WA_OS` e `WA_DEVICE` antes de iniciar o `wa`:
 
@@ -2155,9 +2166,9 @@ Cada passo, com a saída completa, está em [Vinculando o WhatsApp Web pela CLI]
 | `/doc <jid> <file> [name]` | Envia um documento |
 | `/sticker <jid> <file>` | Envia uma figurinha (.webp) |
 | `/poll <jid> <question> \| <opt1> \| <opt2> [selectable=N]` | Envia uma enquete |
-| `/react <jid> <msgId> <emoji>` | Reage a uma mensagem |
+| `/react <jid> <msgId> <emoji>\|remove [me\|sender]` | Reage a uma mensagem, ou retira a reação. `me` para uma mensagem sua; `sender` para dizer de quem ela é em um grupo |
 | `/edit <jid> <msgId> <text>` | Edita uma mensagem enviada |
-| `/delete <jid> <msgId> [all]` | Apaga uma mensagem (use `all` para todos) |
+| `/delete <jid> <msgId> [all [sender]]` | Apaga uma mensagem (use `all` para todos; `sender` para apagar a de outra pessoa como administrador do grupo) |
 | `/status <text>` | Publica um Status / Story |
 | `/status image\|video\|audio <file> [caption]` | Publica um Status / Story de mídia |
 | `/forward <jid> <text>` | Envia com a marcação de encaminhada |
@@ -3123,11 +3134,11 @@ O histórico chega em pedaços ao longo do primeiro minuto após a vinculação,
 | `<phone>.web.sk.json` | SenderKeys de grupo |
 | `<phone>.web.tctoken.json` | tokens de privacidade |
 | `<phone>.web.appState.json` | versão e hash do app-state por coleção |
-| `<phone>.appStateKeys.json` | chaves de sincronização do app-state compartilhadas pelo celular |
+| `<phone>.web.appStateKeys.json` | chaves de sincronização do app-state compartilhadas pelo celular |
 | `<phone>.web.history.json` | conversas, contatos, nomes de exibição e mapeamentos LID↔PN sincronizados |
 | `<phone>.web.messages.json` | mapa simples de id de mensagem → metadados e conteúdo da mensagem (miniaturas e outras sequências de bytes acima de 1 KiB ficam de fora) |
 
-Todos ficam na pasta do próprio número, `<sessionDir>/<phone>/`; uma sessão do layout plano antigo continua solta em `<sessionDir>`. O prefixo `.web.` mantém uma sessão vinculada separada de uma registrada por SMS para o mesmo número. O único arquivo sem ele, `<phone>.appStateKeys.json`, é o mesmo arquivo para as duas.
+Todos ficam na pasta do próprio número, `<sessionDir>/<phone>/`; uma sessão do layout plano antigo continua solta em `<sessionDir>`. O prefixo `.web.` mantém uma sessão vinculada separada de uma registrada por SMS para o mesmo número. Versões antigas guardavam as chaves do app-state em `<phone>.appStateKeys.json`; elas são movidas na próxima conexão.
 
 ### Mídia no Modo Companion
 
@@ -3245,7 +3256,7 @@ Rode uma vez, digite o código no celular, e ele estará vinculado. Rode de novo
 | `client.sendPasskeyResponse(assertion)` | Responde a um `passkey_request` com a asserção que um autenticador produziu. Resolve quando o servidor a recebe. |
 | `client.sendPasskeyConfirmation()` | Conclui um vínculo por passkey depois que o dono confirmou o código. Desnecessário quando o `passkey_confirmation` diz `autoConfirmed`. |
 | `client.disconnect()` | Fecha a conexão. O vínculo sobrevive — reconecte com `connectWeb()`. |
-| `client.logout()` | Desvincula este aparelho da conta, do jeito que a tela de Aparelhos Conectados faz, e então desconecta. O vínculo **não** sobrevive, mas nada em disco é apagado nem alterado: a sessão salva ainda diz que está vinculada, então o próximo `connectWeb()` tenta entrar com ela. Apague o `<phone>.web.json` (ou todos os arquivos `<phone>.web.*`) antes de parear de novo. Resolve dizendo se o servidor aceitou a remoção. Uma sessão primária lança `405`. |
+| `client.logout()` | Desvincula este aparelho da conta, do jeito que a tela de Aparelhos Conectados faz, e então desconecta. O vínculo **não** sobrevive, e quando o servidor aceita a remoção a sessão salva passa a dizer isso: o próximo `connectWeb()` pareia de novo. Nenhum arquivo é apagado. Resolve dizendo se o servidor aceitou a remoção. Uma sessão primária lança `405`. |
 
 Opções do `connectWeb(phone, opts)`:
 
@@ -3308,7 +3319,7 @@ Todo evento da API do principal por SMS dispara aqui também — `message`, `rec
 | `media_retry` | `{ messageId, chatJid, fromMe, participant, ciphertext, iv, error }` | o celular do remetente respondeu a um `requestMediaRetry()`. Leia com `decryptMediaRetry()` e a chave de mídia original; um `error` em vez de um payload significa que o celular também não tem mais o arquivo |
 | `client_rejected` | `{ reason, location, message }` | o servidor recusou o cliente em si, não a sessão — `405` significa que a versão anunciada não é aceita. Dispara tanto se a recusa chega durante o handshake quanto depois que o stream está aberto, e o cliente para de tentar de qualquer forma. Diferente do `auth_failure`, e não há nada para reparear. |
 | `version_update` | `{ from, to, source }` | Só em sessões primárias, nunca num companion: a versão anunciada foi atualizada a partir da loja da plataforma antes de um handshake. Dispara em reconexões assim como na primeira conexão |
-| `apk_material_stale` | `{ materialVersion, liveVersion, hint }` | somente em sessões primárias Android: a listagem da Play Store avançou além do APK de onde veio o material de token em cache. Nada está quebrado — quem lê esse material é o registro — mas o próximo número registrado a partir desta instalação sairia sob uma build mais antiga |
+| `apk_material_stale` | `{ materialVersion, liveVersion, hint }` | somente em sessões primárias Android: a listagem da Play Store avançou além do APK de onde veio o material de token em cache. Dispara a cada conexão até o material ser renovado. Nada está quebrado — quem lê esse material é o registro — mas o próximo número registrado a partir desta instalação sairia sob uma build mais antiga |
 
 ### Lendo o que o Celular Enviou
 
@@ -3908,7 +3919,7 @@ De um jeito ou de outro, a chamada resolve com o código no momento em que um pu
 A ordem importa. Abra o listener **primeiro**, para que a linha esteja ativa antes de o código ser solicitado; depois solicite o código por qualquer método; depois aguarde por ele.
 
 ```js
-const { receivePushCode, requestSmsCode, verifyCode } = require('whalibmob')
+const { receivePushCode, checkIfRegistered, requestSmsCode, verifyCode } = require('whalibmob')
 
 // 1. open the listener first, so the push has somewhere to land
 let codePromise
@@ -3917,10 +3928,13 @@ await new Promise(ready => {
   codePromise.then(ready)   // the listener gave up: carry on without it
 })
 
-// 2. request the code — any method. The push, if it comes, is a copy of it.
+// 2. on an iPhone profile, the number check is what hands the push token over
+if (store.device.os === 'ios') await checkIfRegistered(store)
+
+// 3. request the code — any method. The push, if it comes, is a copy of it.
 await requestSmsCode(store, 'sms')          // or 'voice', 'wa_old', …
 
-// 3. if the push arrives, the code is here with nothing typed
+// 4. if the push arrives, the code is here with nothing typed
 const code = await codePromise
 if (code) await verifyCode(store, code)   // then set store.registered = true and saveStore()
 else      { /* no push — read the code from SMS / the existing WhatsApp, then verifyCode */ }
@@ -4140,7 +4154,7 @@ Defina `{ refreshVersion: false }` no cliente para desligar isso.
 > registro Android é assinado sobre aquela build. Só a versão *anunciada* em
 > uma sessão já registrada segue a listagem da Play Store — nenhum token
 > viaja no handshake, então não há nada ali para ficar fora de sincronia.
-> Quando uma conexão leva a sessão a uma versão mais nova que a do material em
+> Quando uma conexão encontra a loja à frente do material em
 > cache, o cliente emite `apk_material_stale`, que é a deixa para rodar `wa apk-material --download`
 > antes de registrar o próximo número.
 
@@ -4571,7 +4585,7 @@ const store = initAuthCreds(phone)
 saveStore(store, sessFile)
 ```
 
-Esta é a função que a CLI usa para toda nova sessão por SMS. Prefira-a ao `createNewStore` por compatibilidade futura. O segundo argumento aceita `name`, `device` e `registered`; `simMcc`, `simMnc` e `simOperator` são opções só do `createNewStore` e são ignoradas aqui (as variáveis `WA_SIM_*` funcionam com os dois).
+Esta é a função que a CLI usa para toda nova sessão por SMS. Prefira-a ao `createNewStore` por compatibilidade futura. O segundo argumento aceita `name`, `device`, `registered`, `simMcc`, `simMnc` e `simOperator`.
 
 > [!NOTE]
 > `initAuthCreds` e `createNewStore` produzem stores equivalentes para toda operação atual da biblioteca, e arquivos idênticos em disco. Use `createNewWebStore` quando o dispositivo for vinculado como companion em vez de registrado por SMS — esse adiciona os campos de pareamento, e o serializador dele os persiste.
@@ -4716,11 +4730,11 @@ main().catch(err => { console.error(err.message || err); process.exit(1) })
 | `disconnected` | — | Conexão fechada |
 | `reconnecting` | `{ attempt, delay }` | Conexão perdida, vai tentar de novo |
 | `reconnected` | — | Conexão restaurada |
-| `auth_failure` | `{ reason, loggedOut, location }` | O servidor recusou o login. `loggedOut: true` significa que a sessão acabou e o cliente para; `false` é uma recusa passageira, e o cliente reconecta |
+| `auth_failure` | `{ reason, loggedOut, location, message }` | O servidor recusou o login. `message` diz o que o código significa; `violationType`, `violationReason`, `appealToken` e `url` aparecem quando o servidor os enviou. `loggedOut: true` significa que a sessão acabou e o cliente para; `false` é uma recusa passageira, e o cliente reconecta |
 | `message` | objeto de mensagem | Mensagem recebida |
-| `receipt` | `{ type, id, from }` | Recibo de entrega / leitura / reprodução. `type` é `''` para uma entrega; nos demais, `read`, `played`, `retry`, … como o servidor enviou |
+| `receipt` | `{ type, id, ids, from, participant }` | Recibo de entrega / leitura / reprodução. Um recibo pode cobrir várias mensagens: `ids` traz todas, `id` é a primeira. `participant` é quem o enviou em um grupo, senão `null`. `type` é `''` para uma entrega; nos demais, `read`, `played`, `retry`, … como o servidor enviou |
 | `presence` | `{ from, available }` | Contato ficou online ou saiu |
-| `group_update` | `{ type, groupJid, actor, participants, subject, timestamp }` | Membro adicionado / removido / promovido / rebaixado, assunto ou configurações alterados |
+| `group_update` | `{ type, groupJid, actor, timestamp, … }` | Algo mudou em um grupo. `add`, `remove`, `promote` e `demote` trazem `participants`; `subject` traz `subject`; `description` traz `description`; `announce`, `restrict` e `membership_approval_mode` trazem `enabled`; `ephemeral` traz `expiration` em segundos, 0 para desligado; `member_add_mode` traz `mode` |
 | `notification` | `{ type, attrs, node }` | Toda notificação que o servidor envia, crua; `node` é a stanza |
 | `call` | `{ from, id, status, tag, creator, creatorAlt, groupJid, platform, version, reason, ts, node }` | Uma stanza de chamada. `id` é o que `rejectCall()` precisa, `creator` é quem fez a chamada (difere de `from` em um grupo) e `status` é o estágio: `offer`, `offer_notice`, `ringing`, `accept`, `preaccept`, `transport`, `terminate`, `reject` ou `unknown` |
 | `chat_read` | `{ jid, read, remote?, synced? }` | Conversa marcada como lida (`read: true`) ou não lida (`read: false`) |
@@ -4744,7 +4758,7 @@ main().catch(err => { console.error(err.message || err); process.exit(1) })
 | `connection_replaced` | `{ message }` | Outro cliente conectou com esta sessão e a tomou. O cliente para e não reconecta |
 | `decrypt_error` | `{ id, from, participant, err }` | Falha ao descriptografar uma mensagem recebida |
 | `skdm_error` | `{ group, sender, err }` | Uma sender key de grupo não pôde ser lida, então mensagens desse remetente podem não ser descriptografadas |
-| `identity_change` | `{ jid, ts }` | A chave de identidade de um contato mudou; todas as sessões e identidades guardadas dele foram descartadas e a próxima mensagem cria uma sessão nova. Quando o servidor avisa com uma notificação `identity`, o payload é `{ jid, user }`, sem `ts` |
+| `identity_change` | `{ jid, user, ts }` | A chave de identidade de um contato mudou; todas as sessões e identidades guardadas dele foram descartadas e a próxima mensagem cria uma sessão nova. |
 | `session_refresh` | `{ node }` | O servidor enviou outro `<success>` em uma conexão que já estava aberta |
 | `media_conn_error` | Error | O servidor recusou a conexão de mídia, então os envios não têm para onde ir |
 | `node_error` | `{ tag, node?, err }` | O tratamento de uma stanza recebida lançou um erro; a conexão continua |
@@ -5057,7 +5071,7 @@ O recibo vai para a sua própria conta como mensagem entre pares, do mesmo jeito
 
 ### Arquivos Persistentes Gravados em Disco
 
-A biblioteca grava automaticamente estes arquivos no `sessionDir`, por conta. Você não precisa criá-los nem gerenciá-los. Uma sessão companion os grava com `.web` depois do número (`<phone>.web.history.json`), exceto `<phone>.appStateKeys.json`.
+A biblioteca grava automaticamente estes arquivos no `sessionDir`, por conta. Você não precisa criá-los nem gerenciá-los. Uma sessão companion os grava com `.web` depois do número (`<phone>.web.history.json`).
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -5195,7 +5209,7 @@ O whalibmob implementa o ciclo de vida completo para evitar isso:
 | **Emitindo o nosso** | Depois que uma DM sai, a biblioteca envia `<iq type='set' xmlns='privacy'>` emitindo o nosso token para o contato, no LID dele — na primeira vez, e depois uma vez por janela de 7 dias, com deduplicação em voo e sem esperar resposta. Só o horário da emissão é guardado; a resposta não traz token. |
 | **Notificação recebida** | Quando um contato emite um token para nós, o WhatsApp envia um `<notification type='privacy_token'>`. A biblioteca o guarda sob o LID do contato (`sender_lid`, ou o LID de `from`), sem nunca substituir um mais novo. |
 | **Reemissão por mudança de identidade** | Quando o servidor avisa que a chave de identidade de um contato mudou (uma notificação `encrypt` com `<identity>`), a biblioteca descarta todas as sessões e identidades guardadas daquele contato, reemite o nosso token com o horário da última emissão e dispara `identity_change`. |
-| **Recuperação do erro 463** | Se um envio falha com o erro 463, a biblioteca emite o nosso token, espera a resposta do servidor e, se houver um token daquele contato registrado, envia a mesma stanza mais uma vez com um id novo. Sem nenhum registrado, ou se for recusado de novo, o envio rejeita com status `463`. |
+| **Recuperação do erro 463** | Se um envio falha com o erro 463, a biblioteca emite o nosso token, espera a resposta do servidor e, se houver um token daquele contato registrado, envia a mesma stanza mais uma vez com um id novo e com esse token. Sem nenhum registrado, ou se for recusado de novo, o envio rejeita com status `463`. |
 | **Expiração** | Os tokens usam uma janela deslizante de 4 buckets (4 × 7 dias = TTL de 28 dias). Um token expirado não é mais anexado; a limpeza diária remove a entrada quando a nossa própria emissão para aquele contato também expirou. |
 
 O armazenamento do token usa o **JID LID** do contato (ex.: `112345678901234@lid`) como chave — nunca o JID do número de telefone — seguindo a convenção interna do WhatsApp.
@@ -5240,7 +5254,8 @@ if (r.active) {
   endsAtDate:      Date,
   enforcementType: 'BIZ_QUALITY',
   reason:          'too many people you messaged blocked or reported you',
-  expiryUnknown:   false,        // true when the server withheld the end time; endsAt is then a guess, one minute ahead
+  expiryUnknown:   false,        // true when the server withheld the end time; endsAt is then a guess, one minute ahead, and
+                                 // active stays true until the server says otherwise
   checkedAt:       1800000040000
 }
 ```
@@ -5606,6 +5621,9 @@ await client.sendReaction('919634847671', 'MSGID123', '')
 
 // react to a message you sent yourself
 await client.sendReaction('919634847671', 'MSGID123', '👍', { fromMe: true })
+
+// in a group, name who sent the message
+await client.sendReaction('120363000000000000@g.us', 'MSGID123', '👍', { participant: msg.participant })
 ```
 
 ### Editar Mensagem
@@ -5630,6 +5648,9 @@ await client.deleteMessage('MSGID123', '919634847671', true, false)
 
 // delete for everyone (revoke)
 await client.deleteMessage('MSGID123', '919634847671', true, true)
+
+// as a group admin, somebody else's message: name who sent it
+await client.deleteMessage('MSGID123', '120363000000000000@g.us', false, true, { participant: msg.participant })
 ```
 
 ### Encaminhar Mensagem
@@ -5822,7 +5843,8 @@ await client.sendReply(
   '919634847671@s.whatsapp.net',  // chat JID
   '3EB0XXXXXXXX',                 // ID of the quoted message
   '919634847671@s.whatsapp.net',  // sender of the quoted message (same as chat for DMs)
-  'Got it, thanks!'               // your reply text
+  'Got it, thanks!',              // your reply text
+  { quoted: msg }                 // the message event: what the quote shows
 )
 
 // Group: senderJid is the group member who sent the quoted message
@@ -5835,6 +5857,9 @@ await client.sendReply(
 ```
 
 Você pode obter o `id` de uma mensagem recebida em `msg.id` dentro do evento `message`.
+`quoted` aceita o evento, o `decoded` dele, um texto ou uma `Message` codificada. Uma
+mensagem sua recente é encontrada pelo id; para as demais, sem o `quoted` a citação
+vai sem conteúdo.
 
 ### Mensagem de Localização
 
@@ -5979,8 +6004,9 @@ await client.sendVideo('919634847671', './clip.mp4', { gifPlayback: true })
 ### Mensagem de Áudio
 
 ```js
-// the default mimetype is audio/mp4, whatever the file's extension
-await client.sendAudio('919634847671', './song.mp3', { mimetype: 'audio/mpeg' })
+// the mimetype comes from the file's extension; audio/mp4 when it says nothing
+await client.sendAudio('919634847671', './song.mp3')
+await client.sendAudio('919634847671', buffer, { mimetype: 'audio/mpeg' })
 ```
 
 ### Mensagem de Voz (PTT)
@@ -5995,7 +6021,7 @@ await client.sendAudio('919634847671', './voice.ogg', { ptt: true })
 ```js
 await client.sendDocument('919634847671', './report.pdf', {
   fileName: 'Q1 Report.pdf',
-  mimetype: 'application/pdf'   // application/octet-stream when left out
+  mimetype: 'application/pdf'   // left out: taken from the file's extension
 })
 ```
 
@@ -6085,6 +6111,9 @@ Envia um recibo `played` para uma mensagem de voz recebida (áudio push-to-talk)
 ```js
 // msgId: ID of the audio message, from: full JID of the sender (msg.from)
 client.markMessagePlayed('3EB0ABCDEF123456', '919634847671@s.whatsapp.net')
+
+// in a group: the group, then who sent it
+client.markMessagePlayed(msg.id, msg.from, msg.participant)
 ```
 
 ### Atualizar Presença
@@ -6958,9 +6987,8 @@ await client.setGroupMemberAddMode(g, 'admin_add')   // 'admin_add' | 'all_membe
 Cada uma lança um erro quando o servidor recusa (por exemplo, quando você não é administrador).
 
 `changeGroupSubject()`, `changeGroupDescription()`, `leaveGroup()` e
-`changeEphemeralTimer()` em um grupo não lançam erro em uma recusa: elas
-resolvem para a resposta crua do servidor (`attrs.type` é `'error'` quando ele
-recusou), ou para `null` quando não veio nenhuma.
+`changeEphemeralTimer()` em um grupo também lançam, com o código do servidor em
+`err.output.statusCode`, ou `408` quando não veio resposta.
 
 ### Sair de um Grupo
 
@@ -7103,7 +7131,7 @@ Os metadados ficam em cache por alguns minutos. Para passar por cima do cache:
 ```js
 await client.getGroupMetadata(groupJid, { force: true })   // ask the server now
 client.invalidateGroupMetadata(groupJid)                   // the next read asks the server
-const members = await client.refreshGroupMembers(groupJid) // just the participants array; comes from the cache when it is there
+const members = await client.refreshGroupMembers(groupJid) // asks the server now; just the participants array
 ```
 
 ### Obter a Lista de Solicitações de Entrada
@@ -7257,6 +7285,7 @@ const linked = await client.linkGroupsToCommunity(
   ['120363000000000002@g.us',         // group JIDs to link
    '120363000000000003@g.us']
 )
+// the groups that were linked; throws when the server refuses the request
 ```
 
 ### Desvincular um Grupo de uma Comunidade
@@ -8020,9 +8049,10 @@ what this library sends           ok — LOGIN ACCEPTED
   without the locale (en/US)      ok — LOGIN ACCEPTED
 ```
 
-Seguem mais cinco linhas: sem `osBuildNumber`, o id do modelo como dispositivo, um
-`phoneId` em minúsculas, as três mudanças `without` juntas, e anunciado como iOS.
-`--session` é a pasta que contém os arquivos do próprio número.
+Seguem mais cinco linhas: sem `osBuildNumber`, o id do modelo como dispositivo, o
+`phoneId` na outra caixa de letras, as três mudanças `without` juntas, e anunciado
+como a outra plataforma. `--session` é a pasta das sessões ou a do próprio número
+dentro dela; sem ele, é a que a CLI usa.
 
 `405` significa que aquela linha foi recusada, `401` significa que o cliente foi aceito e só
 as credenciais falharam, `ok` significa que o login passou. A primeira linha é o que
@@ -8034,7 +8064,7 @@ O `--dry-run` imprime os tamanhos do payload sem abrir um socket.
 
 **Se a primeira linha é aceita enquanto o `wa connect` é recusado, o payload não é
 o problema.** A diferença está então no que a CLI lê e esta ferramenta não —
-o `WA_VERSION`, do `.env`. Volte para o início desta seção.
+o `WA_VERSION`, quando ele vem do `.env`. Volte para o início desta seção.
 
 ## Apoie este projeto
 

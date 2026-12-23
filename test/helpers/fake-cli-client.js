@@ -59,6 +59,9 @@ function install(file) {
     async connectWeb(phone) { log('connectWeb', [phone]); this._open('web', phone); }
     disconnect() { log('disconnect', []); this.connected = false; }
 
+    async sendReaction(...args) { return answer(this, 'sendReaction', args); }
+    async deleteMessage(...args) { return answer(this, 'deleteMessage', args); }
+    async sendContact(...args) { return answer(this, 'sendContact', args); }
     getPrimaryLinkInvitations() { log('getPrimaryLinkInvitations', []); return invitations; }
     async getPrimaryLinkReadiness() { return answer(this, 'getPrimaryLinkReadiness', []); }
     async approveCompanionCode(code, options) { return answer(this, 'approveCompanionCode', [code, options]); }

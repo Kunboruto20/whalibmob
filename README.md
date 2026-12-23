@@ -11,8 +11,8 @@ code, and bring the account into being. Both transports, one API.
 ---
 
 **✅ Stable release — v5.41.30.** By default, whalibmob registers with an **iPhone profile**
-(iPhone 18 Pro Max, iOS) — the iOS `/exist`, `/code` and `/register` requests match a real
-device byte-for-byte.
+(iPhone 18 Pro Max, iOS) — the iOS `/exist`, `/code` and `/register` requests follow the
+fields, order and encoding captured from a real device.
 
 **Use the iPhone profile:** leave `WA_OS` unset (iOS is the default), or set `WA_OS=ios`
 explicitly. For a specific model use `WA_DEVICE` (e.g. `WA_DEVICE=iphone_18_pro`), or in your

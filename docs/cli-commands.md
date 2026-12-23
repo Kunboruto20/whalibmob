@@ -90,8 +90,14 @@ wa> /poll 120363000000000000@g.us Pick your favourites | Red | Green | Blue
 ```sh
 wa> /react 919634847671 3EB0ABCDEF123456 👍
 
-# send a blank reaction: a quoted space (an empty "" is refused with the usage line)
-wa> /react 919634847671 3EB0ABCDEF123456 " "
+# take your reaction back
+wa> /react 919634847671 3EB0ABCDEF123456 remove
+
+# a message you sent yourself
+wa> /react 919634847671 3EB0ABCDEF123456 👍 me
+
+# in a group, name who sent the message
+wa> /react 120363000000000000@g.us 3EB0ABCDEF123456 👍 919634847671
 ```
 
 The message ID is shown in the incoming message display as `id`.
@@ -113,6 +119,9 @@ wa> /delete 919634847671 3EB0ABCDEF123456
 
 # delete for everyone (revoke), for a message you sent
 wa> /delete 919634847671 3EB0ABCDEF123456 all
+
+# as a group admin, somebody else's message: name who sent it
+wa> /delete 120363000000000000@g.us 3EB0ABCDEF123456 all 919634847671
 ```
 
 #### Post a Status / Story
@@ -178,9 +187,8 @@ Send a contact card. The vCard string must follow the vCard v3 format. Wrap it i
 wa> /vcard 919634847671 "Alice Smith" "BEGIN:VCARD\nVERSION:3.0\nFN:Alice Smith\nTEL;TYPE=CELL:+919634847671\nEND:VCARD"
 ```
 
-The text goes out exactly as typed: the `wa>` prompt does not turn `\n` into line
-breaks, and it does not expand shell variables such as `$VCARD`. A vCard needs
-real line breaks, so send it from Node.js with
+Each `\n` becomes a line break, which a vCard needs. Shell variables such as
+`$VCARD` are not expanded at the `wa>` prompt. From Node.js it is
 [`client.sendContact()`](messaging.md#contact-message-vcard).
 
 #### Send Interactive Messages (CLI)
@@ -479,7 +487,8 @@ auto read receipts  off
 wa> /autoread on
 ```
 
-The library option behind it is `new WhalibmobClient({ autoRead: false })`.
+The choice holds for later connections of the same shell too. The library option
+behind it is `new WhalibmobClient({ autoRead: false })`.
 
 #### Mute / Unmute
 
@@ -1066,6 +1075,9 @@ registered  session saved to /home/user/.waSession/919634847671/919634847671.jso
 now run: /connect 919634847671
 ```
 
+On an iPhone profile `/reg push` first checks the number, because that is the
+request an iPhone hands its push token over with.
+
 **Choosing the phone.** A new number registers as an **iPhone 18 Pro Max**
 unless you say otherwise. Set `WA_OS` and `WA_DEVICE` before starting `wa`:
 
@@ -1220,9 +1232,9 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/doc <jid> <file> [name]` | Send a document |
 | `/sticker <jid> <file>` | Send a sticker (.webp) |
 | `/poll <jid> <question> \| <opt1> \| <opt2> [selectable=N]` | Send a poll |
-| `/react <jid> <msgId> <emoji>` | React to a message |
+| `/react <jid> <msgId> <emoji>\|remove [me\|sender]` | React to a message, or take it back. `me` for a message you sent; `sender` for whose it is in a group |
 | `/edit <jid> <msgId> <text>` | Edit a sent message |
-| `/delete <jid> <msgId> [all]` | Delete a message (add `all` for everyone) |
+| `/delete <jid> <msgId> [all [sender]]` | Delete a message (add `all` for everyone; `sender` to delete somebody else's as a group admin) |
 | `/status <text>` | Post a Status / Story |
 | `/status image\|video\|audio <file> [caption]` | Post a media Status / Story |
 | `/forward <jid> <text>` | Send with forwarded flag |

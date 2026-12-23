@@ -1366,13 +1366,14 @@ export interface WhalibmobEvents {
   connection_replaced: (info: { message: string }) => void;
 
   message: (msg: IncomingMessage) => void;
-  receipt: (r: { type: string; id: string; from: Jid }) => void;
+  /** `ids` holds every message the receipt covers; `id` is the first of them. */
+  receipt: (r: { type: string; id: string; ids: string[]; from: Jid; participant: Jid | null }) => void;
   presence: (p: { from: Jid; available: boolean }) => void;
   call: (c: CallEvent) => void;
   notification: (n: { type: string; attrs: any; node: any }) => void;
   decrypt_error: (e: { id: string; from: Jid; participant?: Jid; err: Error }) => void;
   /** A contact's identity key changed; their sessions were dropped and will be rebuilt. */
-  identity_change: (e: { jid: Jid; ts?: number; user?: string }) => void;
+  identity_change: (e: { jid: Jid; user: string; ts: number }) => void;
   session_refresh: (e: { node: any }) => void;
 
   group_update: (u: {
@@ -1381,6 +1382,13 @@ export interface WhalibmobEvents {
     actor?: Jid;
     participants?: Jid[];
     subject?: string | null;
+    description?: string | null;
+    /** For `announce`, `restrict` and `membership_approval_mode`. */
+    enabled?: boolean;
+    /** Seconds, for `ephemeral`; 0 when turned off. */
+    expiration?: number;
+    /** `all_member_add` or `admin_add`, for `member_add_mode`. */
+    mode?: string | null;
     timestamp?: number;
   }) => void;
 
@@ -1704,11 +1712,11 @@ export declare class WhalibmobClient extends EventEmitter {
   autoRead: boolean;
 
   /** `checkIfRegistered(store)`. Takes a session, not a phone number. */
-  static register(store: WhalibmobStore): Promise<RegistrationResult>;
+  static register(storeOrPhone: WhalibmobStore | string, opts?: { sessionDir?: string }): Promise<RegistrationResult>;
   /** `requestSmsCode(store, method, opts)`. Takes a session, not a phone number. */
-  static requestCode(store: WhalibmobStore, method?: CodeMethod, opts?: RegistrationOptions): Promise<RegistrationResult>;
+  static requestCode(storeOrPhone: WhalibmobStore | string, method?: CodeMethod, opts?: RegistrationOptions & { sessionDir?: string }): Promise<RegistrationResult>;
   /** `verifyCode(store, code, opts)`. Takes a session, not a phone number. */
-  static confirmCode(store: WhalibmobStore, code: string, opts?: RegistrationOptions): Promise<RegistrationResult>;
+  static confirmCode(storeOrPhone: WhalibmobStore | string, code: string, opts?: RegistrationOptions & { sessionDir?: string }): Promise<RegistrationResult>;
   /** The terms notice checked, and accepted if outstanding, on the first connect. */
   static readonly FIRST_LOGIN_TOS_NOTICE: string;
 
@@ -1850,11 +1858,14 @@ export declare class WhalibmobClient extends EventEmitter {
   sendAudio(to: Jid, data: MediaSource, opts?: AudioSendOptions): Promise<SendResult>;
   sendDocument(to: Jid, data: MediaSource, opts?: DocumentSendOptions): Promise<SendResult>;
   sendSticker(to: Jid, data: MediaSource, opts?: SendOptions): Promise<SendResult>;
-  sendReaction(to: Jid, messageId: string, emoji: string, opts?: SendOptions): Promise<SendResult>;
+  /** An empty `emoji` takes the reaction back. In a group, name the sender in `participant` unless `fromMe`. */
+  sendReaction(to: Jid, messageId: string, emoji: string, opts?: SendOptions & { fromMe?: boolean; participant?: Jid }): Promise<SendResult>;
   sendPoll(to: Jid, question: string, options: string[], selectableCount?: number, opts?: SendOptions): Promise<PollSendResult>;
   sendLocation(to: Jid, latitude: number, longitude: number, opts?: LocationSendOptions): Promise<SendResult>;
   sendContact(to: Jid, displayName: string, vcard: string, opts?: SendOptions): Promise<SendResult>;
-  sendReply(to: Jid, quotedMsgId: string, senderJid: Jid, text: string, opts?: SendOptions): Promise<SendResult>;
+  sendReply(to: Jid, quotedMsgId: string, senderJid: Jid, text: string,
+    /** What was quoted: the message received, its text, or an encoded Message. Found by id for a message of ours. */
+    opts?: SendOptions & { quoted?: { decoded?: any } | DecodedMessage | string | Buffer }): Promise<SendResult>;
   forwardMessage(to: Jid, msg: IncomingMessage | string, contextInfo?: ContextInfo): Promise<SendResult>;
   editMessage(origMsgId: string, chatJid: Jid, newText: string, opts?: SendOptions): Promise<SendResult>;
   deleteMessage(origMsgId: string, chatJid: Jid, fromMe: boolean, forEveryone: boolean, opts?: SendOptions): Promise<SendResult>;
@@ -1915,7 +1926,8 @@ export declare class WhalibmobClient extends EventEmitter {
     opts?: { type?: 'read' | 'played' }
   ): { receipts: number; messages: number };
   setGroupMemberLabel(groupJid: Jid, label: string, opts?: object): Promise<{ label: string } & Record<string, unknown>>;
-  markMessagePlayed(msgId: string, from: Jid): void;
+  /** `participant`: who sent it, in a group. */
+  markMessagePlayed(msgId: string, from: Jid, participant?: Jid): void;
   setOnline(available: boolean): boolean;
   setPresence(available: boolean): boolean;
   setChatPresence(chatJid: Jid, presence: 'composing' | 'recording' | 'paused' | 'available' | 'unavailable'): void;
@@ -2681,6 +2693,7 @@ export interface LibModule {
  * backend has to honour, and the checks that go with them. The implementations
  * are {@link FileBackend} and {@link MemoryBackend}, declared above.
  */
+export declare const LoginFailure: any;
 export declare const StoreBackend: {
   /** Every key that is a fixed name rather than one generated per record. */
   KEYS: readonly string[];

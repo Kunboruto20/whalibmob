@@ -4,13 +4,13 @@
 
 const path = require('path');
 const os   = require('os');
+const fs   = require('fs');
 
 const LIB = path.join(__dirname, '..', 'lib');
-const { loadStore }              = require(path.join(LIB, 'Store.js'));
-const { encodeClientPayload }    = require(path.join(LIB, 'proto.js'));
-const { NoiseSocket }            = require(path.join(LIB, 'noise.js'));
-const { parsePhone, getCountryMeta } = require(path.join(LIB, 'Registration.js'));
-const { platformForOs, PLATFORM }    = require(path.join(LIB, 'constants.js'));
+const { loadStore }           = require(path.join(LIB, 'Store.js'));
+const { NoiseSocket, buildLoginPayload } = require(path.join(LIB, 'noise.js'));
+const { platformForOs }       = require(path.join(LIB, 'constants.js'));
+const { sessionDirFor }       = require(path.join(LIB, 'SessionPaths.js'));
 
 // Keep the whole <failure> node, not just the reason the library keeps.
 const BinaryNode = require(path.join(LIB, 'BinaryNode.js'));
@@ -24,62 +24,54 @@ BinaryNode.decodeNode = function () {
 const args    = process.argv.slice(2);
 const phone   = String(args[0] || '').replace(/\D/g, '');
 const sessArg = args.indexOf('--session');
-const sessDir = sessArg !== -1 ? args[sessArg + 1] : path.join(os.homedir(), '.waSession');
+// The same folder the CLI uses: --session, WA_SESSION_DIR, the one it remembers,
+// then ~/.waSession. Either the base folder or the number's own will do.
+function rememberedDir() {
+  try { return JSON.parse(fs.readFileSync(path.join(os.homedir(), '.whalibmob.json'), 'utf8')).sessionDir; }
+  catch (_) { return null; }
+}
+const baseDir = (sessArg !== -1 && args[sessArg + 1]) || process.env.WA_SESSION_DIR || rememberedDir() ||
+  path.join(os.homedir(), '.waSession');
 
 if (!phone) {
   console.error('usage: node tools/diagnose-405.js <phone> [--session <dir>]');
   process.exit(2);
 }
 
-const store = loadStore(path.join(sessDir, phone + '.json'));
+const file  = [baseDir, sessionDirFor(baseDir, phone)].map(d => path.join(d, phone + '.json'))
+  .find(f => fs.existsSync(f));
+const store = file && loadStore(file);
 if (!store) {
-  console.error('no session for ' + phone + ' in ' + sessDir);
+  console.error('no session for ' + phone + ' in ' + baseDir);
   process.exit(2);
 }
 
-const meta   = getCountryMeta(parsePhone(store.phoneNumber).cc);
 const device = store.device || {};
 const isAndroid = String(device.os).toLowerCase() === 'android';
 
-// With no overrides this is exactly what a connect puts on the wire. Each
-// override changes one field, so a row that behaves differently from the first
-// one names the field responsible.
+// The payload a connect builds, from a copy of the session with one thing
+// changed, so a row that behaves differently from the first one names the
+// field responsible.
 function payloadFor(over) {
   over = over || {};
-  const ua = {
-    platform:        over.platform !== undefined ? over.platform : platformForOs(device.os),
-    version:         over.version  || store.version,
-    mcc:             over.noCarrier ? '000' : meta.mcc,
-    mnc:             over.noCarrier ? '000' : meta.mnc,
-    osVersion:       device.osVersion,
-    manufacturer:    device.manufacturer,
-    device:          over.useModelId ? device.modelId : device.model,
-    osBuildNumber:   over.noBuild ? null : device.osBuildNumber,
-    phoneId:         over.lowerPhoneId ? store.fdid.toLowerCase() : store.fdid.toUpperCase(),
-    releaseChannel:  0,
-    localeLanguage:  over.noLocale ? 'en' : meta.lg,
-    localeCountry:   over.noLocale ? 'US' : meta.lc,
-    deviceType:      0,
-    deviceModelType: device.modelId
-  };
-  return encodeClientPayload({
-    username:            BigInt(store.phoneNumber),
-    passive:             false,
-    pushName:            store.registered ? (store.name || null) : null,
-    shortConnect:        false,
-    connectType:         1,
-    connectReason:       1,
-    connectAttemptCount: 0,
-    device:              0,
-    oc:                  false,
-    userAgent:           ua
-  });
+  const s = Object.assign({}, store, { device: Object.assign({}, device) });
+  if (over.noCarrier) { s.simMcc = '000'; s.simMnc = '000'; }
+  if (over.noLocale)  { s.lg = 'en'; s.lc = 'US'; }
+  if (over.noBuild)   { s.device.osBuildNumber = null; s.device.osBuildIncremental = null; }
+  if (over.useModelId) { s.device.model = device.modelId; if (device.codename) s.device.codename = device.modelId; }
+  if (over.flipPhoneId) {
+    const id = isAndroid ? store.fdid.toUpperCase() : store.fdid.toLowerCase();
+    s.fdid = { toUpperCase: () => id, toLowerCase: () => id };
+  }
+  if (over.os) s.device.os = over.os;
+  return buildLoginPayload(s, process.env.WA_VERSION || store.version, false);
 }
 
 function attempt(over) {
   return new Promise(resolve => {
     lastNode = null;
-    const sock = new NoiseSocket(store, { buildPayload: () => payloadFor(over) });
+    const sock = new NoiseSocket(store,
+      Object.keys(over).length ? { buildPayload: () => payloadFor(over) } : {});
     let settled = false;
     const finish = (verdict) => {
       if (settled) return;
@@ -105,9 +97,9 @@ const ROWS = [
   ['  without the locale (en/US)',   { noLocale: true }],
   ['  without osBuildNumber',        { noBuild: true }],
   ['  model id as the device',       { useModelId: true }],
-  ['  lowercase phoneId',            { lowerPhoneId: true }],
+  ['  phoneId in the other case',    { flipPhoneId: true }],
   ['  none of the above',            { noCarrier: true, noLocale: true, noBuild: true }],
-  ['announced as iOS',               { platform: PLATFORM.IOS }]
+  isAndroid ? ['announced as iOS', { os: 'ios' }] : ['announced as Android', { os: 'android' }]
 ];
 
 // --dry-run builds every row's payload and prints its size without opening a
