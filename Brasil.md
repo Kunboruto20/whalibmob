@@ -3390,12 +3390,11 @@ client.on('disconnected',  ()      => console.log('dropped'))
 client.on('reconnecting',  ({ delay }) => console.log('retry in', delay / 1000, 's'))
 client.on('reconnected',   ()      => console.log('back'))
 
-// The owner removed this device under Linked Devices. The session is dead —
-// delete it and pair again.
+// The owner removed this device under Linked Devices. The library has already
+// dropped the dead session, so the next connectWeb() pairs again.
 client.on('auth_failure', ({ reason, loggedOut }) => {
   if (!loggedOut) return   // a temporary refusal (a 503, a ban): the session is still good
   console.error('link revoked:', reason)
-  fs.rmSync(webStoreFileFor(SESS_DIR, PHONE), { force: true })
   process.exit(1)
 })
 ```
@@ -7602,7 +7601,7 @@ significa que as variáveis nunca chegaram, ou que o número já tem uma sessão
 Ou coloque as variáveis em um arquivo `.env`. Ao usar a **CLI** (comando `wa`) o arquivo é carregado automaticamente. Ao usar a **biblioteca diretamente**, carregue-o antes do `require('whalibmob')`:
 
 ```js
-require('dotenv').config()          // must be first; npm install dotenv
+require('dotenv').config()          // must be first
 const { WhalibmobClient } = require('whalibmob')
 ```
 

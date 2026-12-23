@@ -77,10 +77,44 @@ test('being dropped before the answer is a logout too, and no failure', async t 
   assert.equal(await c.logout(), true);
   assert.deepEqual(failures, []);
 
-  const other = linked(t, () => null);
-  other.c._onNode(gone);                            // removed from the phone, not by us
-  assert.equal(other.failures.length, 1);
-  other.c._releaseSessionFiles();
+});
+
+// Each way the server says the link is over, on a live connection and at login.
+const WAYS = {
+  'removed on the phone':  [c => c._onNode(new Node('stream:error', { code: '401' }, [new Node('conflict', { type: 'device_removed' }, null)])), '401'],
+  'refused while online':  [c => c._handleFailure(new Node('failure', { reason: '403' }, null)), '403'],
+  'refused at login':      [c => c._onSocketError(Object.assign(new Error('WhatsApp auth failure 401'), { code: '401', loggedOut: true })), '401']
+};
+for (const [name, [happen, reason]] of Object.entries(WAYS)) {
+  test('a link ' + name + ' can be made again: the dead session is gone before anyone is told', t => {
+    const { c, dir, failures, has } = linked(t, () => null);
+    let atEvent = null;
+    c.on('error', () => {});
+    c.on('auth_failure', () => { atEvent = loadWebStore(path.join(dir, ME + '.web.json')).registered; });
+    happen(c);
+    assert.equal(failures.length, 1);
+    assert.equal(failures[0].reason, reason);
+    assert.equal(failures[0].loggedOut, true);
+    assert.equal(atEvent, false);
+    assert.deepEqual(DEAD.filter(has), []);
+    assert.deepEqual(KEPT.filter(s => !has(s)), []);
+  });
+}
+
+test('a passing refusal, or a registered number\'s 401, drops nothing', t => {
+  const busy = linked(t, () => null);
+  busy.c._scheduleReconnect = () => {};
+  busy.c._handleFailure(new Node('failure', { reason: '503' }, null));
+  assert.equal(busy.failures[0].loggedOut, false);
+  assert.equal(loadWebStore(path.join(busy.dir, ME + '.web.json')).registered, true);
+  busy.c._releaseSessionFiles();
+
+  const own = linked(t, () => null);
+  own.c._mode = 'mobile';
+  own.c.on('error', () => {});
+  own.c._handleFailure(new Node('failure', { reason: '401' }, null));
+  own.c._releaseSessionFiles();
+  assert.deepEqual([...DEAD, ...KEPT].filter(s => !own.has(s)), []);
 });
 
 // ─── /logout ─────────────────────────────────────────────────────────────────

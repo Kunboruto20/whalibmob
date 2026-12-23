@@ -148,7 +148,7 @@ means the variables never arrived, or that the number already has a session.
 Or put the variables in a `.env` file. When using the **CLI** (`wa` command) the file is loaded automatically. When using the **library directly**, load it before `require('whalibmob')`:
 
 ```js
-require('dotenv').config()          // must be first; npm install dotenv
+require('dotenv').config()          // must be first
 const { WhalibmobClient } = require('whalibmob')
 ```
 
