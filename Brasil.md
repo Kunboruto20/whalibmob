@@ -8,6 +8,19 @@ Todas as outras bibliotecas JavaScript se vinculam a uma conta que já existe no
 O whalibmob também faz isso — mas ele também consegue pegar um número de telefone puro, solicitar o
 código por SMS ou chamada de voz, e trazer a conta à existência. Os dois transportes, uma única API.
 
+</div>
+
+> [!IMPORTANT]
+> **Isto não é o WhatsApp, e este não é o registro oficial do WhatsApp.**
+>
+> - O whalibmob **não é afiliado, endossado, patrocinado nem apoiado pelo WhatsApp ou pela Meta** de nenhuma forma. "WhatsApp" e nomes relacionados são marcas registradas de seus respectivos proprietários.
+> - É um projeto independente, criado manualmente por meio de **engenharia reversa**, para demonstrar como funciona o registro do WhatsApp.
+> - **Seus números podem ser bloqueados pelo WhatsApp a qualquer momento**, especialmente se você usar números virtuais. Use por sua própria conta e risco.
+>
+> Para o registro oficial, use o aplicativo do WhatsApp e leia a Central de Ajuda do próprio WhatsApp: **[faq.whatsapp.com — ajuda oficial do WhatsApp](https://faq.whatsapp.com/684051319521343/?helpref=faq_content&cms_platform=android)**.
+
+<div align="center">
+
 [![npm](https://img.shields.io/npm/v/whalibmob?style=for-the-badge&color=25D366&label=npm)](https://www.npmjs.com/package/whalibmob)
 [![node](https://img.shields.io/node/v/whalibmob?style=for-the-badge&color=339933&label=node)](https://nodejs.org)
 [![license](https://img.shields.io/npm/l/whalibmob?style=for-the-badge&color=555555)](LICENSE)
@@ -37,19 +50,16 @@ código por SMS ou chamada de voz, e trazer a conta à existência. Os dois tran
 </div>
 
 > [!TIP]
-> **O registro não funciona em alguns números? Aqui está o caminho com 100% de sucesso.**
+> **O código por SMS não chega? Teste o `wa_old` — mas ele não é garantido.**
 >
-> Em alguns números, o código por **SMS** ou **voz** simplesmente nunca chega. Isso é o antiabuso / a atestação do WhatsApp recusando um cliente não oficial — **não é um bug do whalibmob**. Quando isso acontecer, você ainda consegue registrar **qualquer** número, logo na primeira tentativa:
->
-> 1. **Registre o número uma vez no aplicativo oficial do WhatsApp** (um celular ou um emulador). O app oficial passa pela atestação de forma nativa, então o número vira uma conta limpa e já atestada.
-> 2. **Depois rode o whalibmob com `--method wa_old`.** O código é entregue através dessa conta de WhatsApp já existente, o whalibmob confirma e assume o número na primeira tentativa. Isso funciona em qualquer número.
+> Em alguns números, o código por **SMS** ou **voz** nunca chega, geralmente porque as verificações antiabuso do WhatsApp recusam um cliente não oficial. Tente primeiro `--method sms` ou `--method voice`; se nada chegar, você pode testar `--method wa_old`, que pede ao WhatsApp para entregar o código pela conta de WhatsApp já ativa nesse número. Ele só funciona se o número **já estiver registrado no aplicativo oficial do WhatsApp** e você puder ler o código ali.
 >
 > ```bash
 > wa registration --request-code <número> --method wa_old
 > wa registration --register   <número> --code <código>
 > ```
 >
-> **Isso é opcional.** A maioria dos números registra normalmente com `--method sms` ou `--method voice` — tente esses primeiro. Use o caminho `wa_old` **apenas se** você quiser uma taxa de sucesso garantida de 100% em números onde SMS/voz estão bloqueados.
+> **Não existe taxa de sucesso de 100%, nem mesmo com o `wa_old`.** Se o WhatsApp tiver bloqueado o número, o registro pode falhar com qualquer método. Veja [Por que o registro pode ser bloqueado](#por-que-o-registro-pode-ser-bloqueado--o-cenário-de-antiabuso).
 
 ##
 
@@ -78,9 +88,6 @@ código por SMS ou chamada de voz, e trazer a conta à existência. Os dois tran
 
 > [!NOTE]
 > **Em desenvolvimento ativo.** O WhatsApp mudou o protocolo mobile recentemente, e o whalibmob está sendo mantido em dia com ele a cada versão. Contribuições são bem-vindas — pull requests são aceitos.
-
-> [!IMPORTANT]
-> Este projeto não é afiliado, associado, autorizado, endossado nem oficialmente conectado de qualquer forma ao WhatsApp ou a qualquer uma de suas subsidiárias ou afiliadas. "WhatsApp" e nomes relacionados são marcas registradas de seus respectivos proprietários. Use por sua própria conta e risco.
 
 - **Ele registra números.** Dê a ele um número de telefone que nunca esteve no WhatsApp, solicite o código por SMS, chamada de voz, flash call ou por uma conta antiga do WhatsApp, confirme, e a conta passa a existir — como um **dispositivo Android ou iOS**, na API Mobile. Sem celular, sem escanear nada, sem uma conta existente para pegar emprestada. Veja [Registrar um Novo Número](#registrar-um-novo-número).
 - **Ele também fala WhatsApp Web**, por WebSocket. Quando um número não consegue receber um SMS, ou já está ativo em um celular, o whalibmob se vincula àquela conta por **QR code**, por um **código de pareamento de 8 caracteres** ou, quando a conta tem uma, pela sua **passkey**, e roda como um dos dispositivos vinculados dela — com todo o histórico de mensagens e a agenda de contatos da conta. Veja [Vinculando a uma Conta Existente](#vinculando-a-uma-conta-existente-código-de-pareamento-ou-qr).
