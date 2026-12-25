@@ -23,7 +23,7 @@ code, and bring the account into being. Both transports, one API.
 
 ---
 
-**✅ Stable release — v5.42.1.** By default, whalibmob registers with an **iPhone profile**
+**✅ Stable release — v5.42.2.** By default, whalibmob registers with an **iPhone profile**
 (iPhone 18 Pro Max, iOS) — the iOS `/exist`, `/code` and `/register` requests follow the
 fields, order and encoding captured from a real device.
 
