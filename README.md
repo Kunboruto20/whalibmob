@@ -8,6 +8,19 @@ Every other JavaScript library links to an account that already exists on someon
 whalibmob does that too — but it can also take a bare phone number, request the SMS or voice
 code, and bring the account into being. Both transports, one API.
 
+</div>
+
+> [!IMPORTANT]
+> **This is not WhatsApp, and this is not the official WhatsApp registration.**
+>
+> - whalibmob is **not affiliated with, endorsed by, sponsored by or supported by WhatsApp or Meta** in any form. "WhatsApp" and related names are registered trademarks of their respective owners.
+> - It is an independent project, created manually through **reverse engineering**, to demonstrate how WhatsApp registration works.
+> - **Your numbers can be blocked by WhatsApp at any time**, especially if you use virtual numbers. Use it at your own discretion.
+>
+> For the official registration, use the WhatsApp app and read WhatsApp's own Help Center: **[faq.whatsapp.com — official WhatsApp help](https://faq.whatsapp.com/684051319521343/?helpref=faq_content&cms_platform=android)**.
+
+<div align="center">
+
 ---
 
 **✅ Stable release — v5.42.1.** By default, whalibmob registers with an **iPhone profile**
@@ -57,19 +70,16 @@ own script `createNewStore(phone, { device: 'iphone_18_pro' })`:
 </div>
 
 > [!TIP]
-> **Registration not working on some numbers? Here is the 100% success route.**
+> **SMS code not arriving? Test `wa_old` — but it is not guaranteed.**
 >
-> On a few numbers the **SMS** or **voice** code simply never arrives. That is WhatsApp's anti-abuse / attestation refusing an unofficial client — **not a bug in whalibmob**. When that happens, you can still register **any** number, first try:
->
-> 1. **Register the number once in the official WhatsApp app** (a phone or an emulator). The official app passes attestation natively, so the number becomes a clean, already-attested account.
-> 2. **Then run whalibmob with `--method wa_old`.** The code is delivered through that existing WhatsApp account, whalibmob confirms it and takes the number over on the first attempt. This works on any number.
+> On some numbers the **SMS** or **voice** code never arrives, usually because WhatsApp's anti-abuse checks refuse an unofficial client. Try `--method sms` or `--method voice` first; if nothing comes, you can test `--method wa_old`, which asks WhatsApp to deliver the code through the WhatsApp account already active on that number. It only works if the number **is already registered in the official WhatsApp app** and you can read the code there.
 >
 > ```bash
 > wa registration --request-code <number> --method wa_old
 > wa registration --register   <number> --code <code>
 > ```
-> 
-> **This is optional.** Most numbers register fine with `--method sms` or `--method voice` — try those first. Use the `wa_old` route **only if** you want a guaranteed, 100% success rate on numbers where SMS/voice are blocked.
+>
+> **There is no 100% success rate, not even with `wa_old`.** If WhatsApp has blocked the number, registration can fail with every method. See [Why registration can be blocked](https://github.com/Kunboruto20/whalibmob/blob/main/docs/accounts.md#why-registration-can-be-blocked--the-anti-abuse-landscape).
 
 ##
 
@@ -94,9 +104,6 @@ own script `createNewStore(phone, { device: 'iphone_18_pro' })`:
 
 > [!NOTE]
 > **Actively developed.** WhatsApp changed the mobile protocol recently, and whalibmob is being kept in step with it release by release. Contributions are welcome — pull requests are accepted.
-
-> [!IMPORTANT]
-> This project is not affiliated, associated, authorized, endorsed by, or in any way officially connected with WhatsApp or any of its subsidiaries or affiliates. "WhatsApp" and related names are registered trademarks of their respective owners. Use at your own discretion.
 
 - **It registers numbers.** Give it a phone number that has never been on WhatsApp, request the code over SMS, voice call, flash call or an old WhatsApp account, confirm it, and the account exists — as an **Android or iOS device**, on the Mobile API. No phone, no scanning, no existing account to borrow. See [Register a New Number](https://github.com/Kunboruto20/whalibmob/blob/main/docs/registration.md#register-a-new-number).
 - **It also speaks WhatsApp Web**, over a WebSocket. When a number cannot receive an SMS, or is already live on a phone, whalibmob links itself to that account by **QR code**, an **8-character pairing code** or, where the account has one, its **passkey**, and runs as one of its linked devices — with the full message history and the account's address book. See [Linking to an Existing Account](https://github.com/Kunboruto20/whalibmob/blob/main/docs/linking.md#linking-to-an-existing-account-pairing-code-or-qr).
