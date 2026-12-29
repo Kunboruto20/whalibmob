@@ -3330,7 +3330,7 @@ Todo evento da API do principal por SMS dispara aqui também — `message`, `rec
 | `qr_timeout` | nenhum | os refs do QR acabaram; reconecte para um conjunto novo |
 | `pair_device` | `{ refs }` | o caminho do QR produziu strings de referência |
 | `history_sync` | `{ syncTypeName, chats, contacts, pushNames, conversations, merged }` | um pedaço do histórico chegou; `conversations` traz todas as mensagens com o seu conteúdo |
-| `history_sync_error` | `{ err, notification }` | um pedaço não pôde ser buscado ou descriptografado |
+| `history_sync_error` | `{ err, notification, msgId }` | um pedaço não pôde ser buscado ou descriptografado |
 | `media_retry` | `{ messageId, chatJid, fromMe, participant, ciphertext, iv, error, timestamp }` | o celular do remetente respondeu a um `requestMediaRetry()`. Leia com `decryptMediaRetry()` e a chave de mídia original; um `error` em vez de um payload significa que o celular também não tem mais o arquivo |
 | `client_rejected` | `{ reason, location, message }` | o servidor recusou o cliente em si, não a sessão — `405` significa que a versão anunciada não é aceita. Dispara tanto se a recusa chega durante o handshake quanto depois que o stream está aberto, e o cliente para de tentar de qualquer forma. Diferente do `auth_failure`, e não há nada para reparear. |
 | `version_update` | `{ from, to, source }` | Só em sessões primárias, nunca num companion: a versão anunciada foi atualizada a partir da loja da plataforma antes de um handshake. Dispara em reconexões assim como na primeira conexão |
@@ -5022,10 +5022,10 @@ O fluxo interno completo:
 
 1. O servidor do WhatsApp envia um `ProtocolMessage` criptografado (tipo 5) contendo uma `HistorySyncNotification`.
 2. A biblioteca o descriptografa via Protocolo Signal.
-3. O `HistorySyncHandler` baixa o blob criptografado do CDN do WhatsApp (`mmg.whatsapp.net`), ou lê o payload embutido se o servidor o incorporou diretamente.
+3. O `HistorySyncHandler` baixa o blob criptografado do CDN do WhatsApp (`mmg.whatsapp.net`), ou lê o payload embutido se o servidor o incorporou diretamente. Um download que falha por causa da rede é tentado até cinco vezes em cada host de mídia, pelo proxy se houver um configurado. Os blocos são lidos um de cada vez, na ordem em que chegaram.
 4. O blob é descriptografado com **AES-256-CBC** usando uma chave HKDF derivada de `"WhatsApp History Keys"`.
 5. O resultado é descomprimido com **zlib** e decodificado de **protobuf** (WAProto v2.3000.x — números de campo verificados contra a definição proto oficial).
-6. Conversas, contatos, nomes de exibição, mapeamentos LID↔PN, **tcTokens** e todas as mensagens **com o conteúdo** são mesclados no store em disco.
+6. Conversas, contatos, nomes de exibição, mapeamentos LID↔PN, **tcTokens** e todas as mensagens **com o conteúdo** são mesclados no store em disco, junto com os status, o registro de chamadas e os antigos membros dos grupos.
 7. Os tcTokens do histórico são semeados no `TcTokenStore` para que a primeira DM de saída depois da reconexão já carregue um nó `<tctoken>` válido (evita o erro 463 na partida a frio). Entre dois tokens, vale o mais novo.
 8. O segredo que cada mensagem carrega (`messageSecret`) é guardado, para que votos, reações criptografadas e edições em mensagens anteriores ao vínculo ainda possam ser abertos. O salt NCT, o nonce meta do companion e o horário da migração LID do banco de conversas ficam na sessão.
 9. Um recibo `hist_sync` é enviado à sua própria conta, e o evento `history_sync` dispara com o que foi recebido.
@@ -5059,7 +5059,7 @@ client.on('history_sync', result => {
 })
 
 // history_sync_error fires if a chunk fails to download or decrypt
-client.on('history_sync_error', ({ err, notification }) => {
+client.on('history_sync_error', ({ err, notification, msgId }) => {
   console.error('History sync failed:', err.message)
   console.error('  syncType:', notification.syncType)
 })
@@ -5100,10 +5100,17 @@ O formato do objeto `result` emitido pelo `history_sync`:
   // `participant`, `pushName`, `status`, and `message` — its content, decoded the
   // same way as `decoded` on a live `message` event ({ type: 'text', text }, ...).
   // A conversation also carries archived, pinned, muteEndTime (-1: no end),
-  // markedAsUnread, participants [{ jid, rank }] and more.
+  // markedAsUnread, participants [{ jid, rank }] and more. A message can also carry
+  // `reactions` [{ key, text, senderTimestampMs }], and a poll its `pollVotes`
+  // [{ key, selected, selectedHashes, votedAt }]; `key` says whose each one is.
   conversations: Array,
   nctSalt:            Buffer|null,
   companionMetaNonce: string|null,
+  // The statuses the phone still had, in the shape of the messages above.
+  statuses:         Array,
+  calls:            Array,   // { callId, result: 'missed'|'connected'|..., callType, startTime, duration, isIncoming, isVideo, isCallLink, creatorJid, groupJid, participants }
+  pastParticipants: Array,   // { groupJid, participants: [{ jid, reason: 'left'|'removed', leftAt }] }
+  inlineContacts:   Array,   // { pnJid, lidJid, fullName, firstName, username }
   globalSettings:     object|null,  // { disappearingModeDuration, autoUnarchiveChats, chatDbLidMigrationTimestamp, ... }
   merged:        object|null  // raw merged history store (see Reading the History Store below)
 }
@@ -5127,9 +5134,10 @@ Valores do tipo de sincronização:
 Um bloco grande de histórico não vem embutido: o celular o envia para o servidor e manda um aviso com o local e a chave para abri-lo. Se esse arquivo já não existir quando você for buscá-lo, avise o celular, e ele envia o bloco de novo:
 
 ```js
-// msgId: the id of the message that carried the history notice
-// mediaKey: the key from that notice
-await client.sendHistorySyncServerErrorReceipt(msgId, mediaKey)
+client.on('history_sync_error', ({ err, notification, msgId }) => {
+  if (!notification.mediaKey) return
+  client.sendHistorySyncServerErrorReceipt(msgId, notification.mediaKey).catch(console.error)
+})
 ```
 
 O recibo vai para a sua própria conta como mensagem entre pares, do mesmo jeito que um pedido de reenvio de mídia.
@@ -5140,8 +5148,8 @@ A biblioteca grava automaticamente estes arquivos no `sessionDir`, por conta. Vo
 
 | Arquivo | Conteúdo |
 |---|---|
-| `<phone>.history.json` | Conversas, contatos, nomes de exibição, mapeamentos LID↔PN, tcTokens |
-| `<phone>.messages.json` | Mapa simples de `msgId → mensagem`: quem, quando, status e `message`, o conteúdo (Buffers em base64). Miniaturas e outros textos de bytes acima de 1 KiB ficam de fora — o evento `history_sync` ainda os traz — enquanto a `mediaKey`, os digests e o `directPath` de uma foto são mantidos, para que ela possa ser baixada |
+| `<phone>.history.json` | Conversas, contatos, nomes de exibição, mapeamentos LID↔PN, tcTokens; depois que o celular os enviar, `calls` por id da chamada, `pastParticipants` por grupo e `inlineContacts` por LID |
+| `<phone>.messages.json` | Mapa simples de `msgId → mensagem` (o mesmo id numa segunda conversa fica como `msgId\|conversa`; os status têm o `chatId` `status@broadcast`): quem, quando, status e `message`, o conteúdo (Buffers em base64). Miniaturas e outros textos de bytes acima de 1 KiB ficam de fora — o evento `history_sync` ainda os traz — enquanto a `mediaKey`, os digests e o `directPath` de uma foto são mantidos, para que ela possa ser baixada |
 | `<phone>.msgsecret.json` | Os segredos das mensagens recebidas, enviadas e sincronizadas, por conversa, remetente e id |
 | `<phone>.appStateKeys.json` | Chaves de sincronização do app-state, compartilhadas pelo seu dispositivo principal |
 | `<phone>.appState.json` | Versão, hash e mapa de índices do app-state por coleção |

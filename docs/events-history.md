@@ -339,10 +339,10 @@ The full internal flow:
 
 1. WhatsApp server sends an encrypted `ProtocolMessage` (type 5) containing a `HistorySyncNotification`.
 2. The library decrypts it via Signal Protocol.
-3. `HistorySyncHandler` downloads the encrypted blob from WhatsApp's CDN (`mmg.whatsapp.net`), or reads the inline payload if the server embedded it directly.
+3. `HistorySyncHandler` downloads the encrypted blob from WhatsApp's CDN (`mmg.whatsapp.net`), or reads the inline payload if the server embedded it directly. A download that fails for the network's sake is tried up to five times on each media host, through the proxy if one is set. Chunks are read one at a time, in the order they came.
 4. The blob is decrypted with **AES-256-CBC** using an HKDF key derived from `"WhatsApp History Keys"`.
 5. The result is decompressed with **zlib** and decoded from **protobuf** (WAProto v2.3000.x — field numbers verified against the official proto definition).
-6. Chats, contacts, push names, LID↔PN mappings, **tcTokens** and every message **with its content** are merged into the disk store.
+6. Chats, contacts, push names, LID↔PN mappings, **tcTokens** and every message **with its content** are merged into the disk store, along with the statuses, the call log and the past members of groups.
 7. tcTokens from history are seeded into `TcTokenStore` so the first outbound DM after reconnect already carries a valid `<tctoken>` node (prevents error 463 on cold start). The newer of two tokens wins.
 8. The secret each message carries (`messageSecret`) is kept, so votes, encrypted reactions and edits on messages from before the link can still be opened. The NCT salt, the companion meta nonce and the chat DB LID migration time are kept on the session.
 9. A `hist_sync` receipt is sent to your own account, and the `history_sync` event fires with what was received.
@@ -376,7 +376,7 @@ client.on('history_sync', result => {
 })
 
 // history_sync_error fires if a chunk fails to download or decrypt
-client.on('history_sync_error', ({ err, notification }) => {
+client.on('history_sync_error', ({ err, notification, msgId }) => {
   console.error('History sync failed:', err.message)
   console.error('  syncType:', notification.syncType)
 })
@@ -417,10 +417,17 @@ The `result` object shape emitted by `history_sync`:
   // `participant`, `pushName`, `status`, and `message` — its content, decoded the
   // same way as `decoded` on a live `message` event ({ type: 'text', text }, ...).
   // A conversation also carries archived, pinned, muteEndTime (-1: no end),
-  // markedAsUnread, participants [{ jid, rank }] and more.
+  // markedAsUnread, participants [{ jid, rank }] and more. A message can also carry
+  // `reactions` [{ key, text, senderTimestampMs }], and a poll its `pollVotes`
+  // [{ key, selected, selectedHashes, votedAt }]; `key` says whose each one is.
   conversations: Array,
   nctSalt:            Buffer|null,
   companionMetaNonce: string|null,
+  // The statuses the phone still had, in the shape of the messages above.
+  statuses:         Array,
+  calls:            Array,   // { callId, result: 'missed'|'connected'|..., callType, startTime, duration, isIncoming, isVideo, isCallLink, creatorJid, groupJid, participants }
+  pastParticipants: Array,   // { groupJid, participants: [{ jid, reason: 'left'|'removed', leftAt }] }
+  inlineContacts:   Array,   // { pnJid, lidJid, fullName, firstName, username }
   globalSettings:     object|null,  // { disappearingModeDuration, autoUnarchiveChats, chatDbLidMigrationTimestamp, ... }
   merged:        object|null  // raw merged history store (see Reading the History Store below)
 }
@@ -444,9 +451,10 @@ Sync type values:
 A large history chunk is not sent inline: the phone uploads it and sends a notice with where it is and the key to open it. If that file is gone by the time you fetch it, tell the phone, and it uploads the chunk again:
 
 ```js
-// msgId: the id of the message that carried the history notice
-// mediaKey: the key from that notice
-await client.sendHistorySyncServerErrorReceipt(msgId, mediaKey)
+client.on('history_sync_error', ({ err, notification, msgId }) => {
+  if (!notification.mediaKey) return
+  client.sendHistorySyncServerErrorReceipt(msgId, notification.mediaKey).catch(console.error)
+})
 ```
 
 The receipt goes to your own account as a peer message, the same way a media re-upload request does.
@@ -457,8 +465,8 @@ The library automatically writes these files to `sessionDir` per account. You do
 
 | File | Contents |
 |---|---|
-| `<phone>.history.json` | Chats, contacts, push names, LID↔PN mappings, tcTokens |
-| `<phone>.messages.json` | Flat map of `msgId → message`: who, when, status, and `message`, the content (Buffers as base64). Thumbnails and other byte strings over 1 KiB are left out — the `history_sync` event still has them — while a photo's `mediaKey`, digests and `directPath` are kept, so it can be downloaded |
+| `<phone>.history.json` | Chats, contacts, push names, LID↔PN mappings, tcTokens; once the phone has sent them, `calls` by call id, `pastParticipants` by group and `inlineContacts` by LID |
+| `<phone>.messages.json` | Flat map of `msgId → message` (the same id in a second chat is filed as `msgId\|chat`; statuses have the `chatId` `status@broadcast`): who, when, status, and `message`, the content (Buffers as base64). Thumbnails and other byte strings over 1 KiB are left out — the `history_sync` event still has them — while a photo's `mediaKey`, digests and `directPath` are kept, so it can be downloaded |
 | `<phone>.msgsecret.json` | The secrets of messages received, sent and synced, keyed by chat, sender and id |
 | `<phone>.appStateKeys.json` | App-state sync keys, shared by your primary device |
 | `<phone>.appState.json` | Per-collection app-state version, hash and index map |
