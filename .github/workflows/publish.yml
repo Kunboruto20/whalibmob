@@ -1,0 +1,72 @@
+name: Publish to npm
+
+# Started by hand: Actions, "Publish to npm", Run workflow. It publishes the
+# version that package.json on main names.
+#
+# npm trusts this file by its name (Trusted Publisher in the package's settings
+# on npmjs.com), so no npm token is stored anywhere. A new file name has to be
+# entered there too.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+
+      - name: A new version, from main
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Run this from main, not from $GITHUB_REF"
+            exit 1
+          fi
+          version=$(node -p "require('./package.json').version")
+          if [ -n "$(npm view "whalibmob@$version" version 2>/dev/null)" ]; then
+            echo "::error::$version is on npm already: raise the version in package.json first"
+            exit 1
+          fi
+          echo "to publish: $version"
+
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      - name: Tests and types
+        run: npm run test:all
+
+  publish:
+    name: publish
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Lets npm see that it is this workflow asking, and sign where the package
+      # was built. That signature is the check mark beside the version.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+
+      # Nothing is installed in this job, so no dependency runs beside the token.
+      # --provenance: without it npm would publish unsigned if signing failed.
+      - name: Publish
+        run: npm publish --provenance
