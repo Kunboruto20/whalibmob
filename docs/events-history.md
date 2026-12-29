@@ -309,6 +309,19 @@ Three things to know:
 
 A linked device waits up to 75 seconds for the server, for a request as for a sent message. When the connection drops in between, the same request or message goes out once more on the next connection, if it is back in time (5 seconds for a request, 15 for a message). An SMS session waits 15 seconds for a request and sends nothing twice.
 
+A send that a linked device gets no acknowledgement for rejects, so catch it: left uncaught, a rejected promise ends the Node process.
+
+```js
+try {
+  await client.sendText(jid, 'Hello!')
+} catch (err) {
+  // 408: no acknowledgement in time, 428: the connection did not come back
+  console.log('not confirmed:', err.message)
+}
+```
+
+After either of the two the message may still have been delivered, so sending it again can make it arrive twice. An SMS session resolves with `status: 'sent'` after 20 seconds without an acknowledgement.
+
 The ids of the messages a linked device sends start with `3EB0`, the mark of a web client. Do not read anything else into an id.
 
 ---

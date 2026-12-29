@@ -4991,6 +4991,19 @@ Três coisas para saber:
 
 Um dispositivo vinculado espera até 75 segundos pelo servidor, tanto por um pedido quanto por uma mensagem enviada. Quando a conexão cai nesse meio-tempo, o mesmo pedido ou mensagem sai mais uma vez na conexão seguinte, se ela voltar a tempo (5 segundos para um pedido, 15 para uma mensagem). Uma sessão por SMS espera 15 segundos por um pedido e não envia nada duas vezes.
 
+Um envio de um dispositivo vinculado que fica sem confirmação é rejeitado, então capture o erro: sem isso, uma promise rejeitada encerra o processo do Node.
+
+```js
+try {
+  await client.sendText(jid, 'Olá!')
+} catch (err) {
+  // 408: sem confirmação a tempo, 428: a conexão não voltou
+  console.log('não confirmado:', err.message)
+}
+```
+
+Depois de qualquer um dos dois a mensagem ainda pode ter sido entregue, então enviá-la de novo pode fazê-la chegar duas vezes. Uma sessão por SMS resolve com `status: 'sent'` depois de 20 segundos sem confirmação.
+
 Os ids das mensagens que um dispositivo vinculado envia começam com `3EB0`, a marca de um cliente web. Não leia mais nada num id.
 
 ---
