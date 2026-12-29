@@ -882,6 +882,15 @@ could not be decrypted — the incremental history is no longer trustworthy, so
 that collection is thrown away and re-read whole. This happens on its own, once
 per sync, and shows up as `snapshot: true` in the result.
 
+If even the whole collection cannot be verified (`macOk: false` beside
+`snapshot: true`), a linked device asks the phone for its own copy, once a day
+for each collection. The copy arrives as an `app_state_sync` with
+`recovery: true`. To ask for one yourself:
+
+```js
+await client.requestAppStateRecovery('regular_low')   // null when already asked today
+```
+
 **Events for anything not modelled here.** WhatsApp tracks more in app state than
 this library turns into methods. Rather than dropping those, they are emitted
 raw, so it is at least visible that something happened:

@@ -59,7 +59,7 @@ On the phone that owns the number:
 | `err.code` | Meaning |
 |---|---|
 | `PAIRING_CODE_REFUSED` | The server answered with an error. `err.serverCode` is its code: `400` means the request was not accepted (usually the number, or a `browser` name it does not recognise), `429` that too many codes were asked for and you should wait. |
-| `PAIRING_CODE_NO_RESPONSE` | No answer within 15 seconds, or the connection closed first. |
+| `PAIRING_CODE_NO_RESPONSE` | No answer within 75 seconds, or the connection closed first. |
 | `PAIRING_CODE_NO_REF` | The answer did not carry the reference a code is tied to. |
 
 ### Linking by QR Code

@@ -305,6 +305,12 @@ Three things to know:
 - **The same goes for the `error` event** and for every event that hands you an error (`decrypt_error`, `pair_error`, `history_sync_error`, …).
 - **The Signal protocol layer keeps its own classes.** `SignalError` and its subclass `UntrustedIdentityError` (both under `Signal.libsignal`) carry a stable string on `err.code`: `NO_SESSION`, `UNTRUSTED_IDENTITY`, `INVALID_MESSAGE`, … The usual ones (no session, a missing pre-key, a duplicate message) reach you as a Boom with that same `err.code` and the original on `err.cause`.
 
+### Requests, Acknowledgements and Lost Connections
+
+A linked device waits up to 75 seconds for the server, for a request as for a sent message. When the connection drops in between, the same request or message goes out once more on the next connection, if it is back in time (5 seconds for a request, 15 for a message). An SMS session waits 15 seconds for a request and sends nothing twice.
+
+The ids of the messages a linked device sends start with `3EB0`, the mark of a web client. Do not read anything else into an id.
+
 ---
 
 ## History Sync
@@ -327,6 +333,7 @@ The full internal flow:
 7. tcTokens from history are seeded into `TcTokenStore` so the first outbound DM after reconnect already carries a valid `<tctoken>` node (prevents error 463 on cold start). The newer of two tokens wins.
 8. The secret each message carries (`messageSecret`) is kept, so votes, encrypted reactions and edits on messages from before the link can still be opened. The NCT salt, the companion meta nonce and the chat DB LID migration time are kept on the session.
 9. A `hist_sync` receipt is sent to your own account, and the `history_sync` event fires with what was received.
+10. The chunk, read and stored, is deleted from the media server.
 
 A history sync, or an app state key share, is only acted on when it comes from your own account.
 

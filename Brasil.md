@@ -2977,7 +2977,7 @@ O `requestPairingCode()` espera a resposta do servidor antes de entregar o códi
 | `err.code` | Significado |
 |---|---|
 | `PAIRING_CODE_REFUSED` | O servidor respondeu com um erro. `err.serverCode` é o código dele: `400` significa que o pedido não foi aceito (em geral o número, ou um nome de `browser` que ele não reconhece), `429` que códigos demais foram pedidos e é preciso esperar. |
-| `PAIRING_CODE_NO_RESPONSE` | Nenhuma resposta em 15 segundos, ou a conexão fechou antes. |
+| `PAIRING_CODE_NO_RESPONSE` | Nenhuma resposta em 75 segundos, ou a conexão fechou antes. |
 | `PAIRING_CODE_NO_REF` | A resposta não trouxe a referência à qual um código fica preso. |
 
 ### Vinculando por QR Code
@@ -4987,6 +4987,14 @@ Três coisas para saber:
 - **O mesmo vale para o evento `error`** e para todo evento que entrega um erro (`decrypt_error`, `pair_error`, `history_sync_error`, …).
 - **A camada do protocolo Signal mantém as próprias classes.** `SignalError` e a subclasse `UntrustedIdentityError` (ambas em `Signal.libsignal`) trazem um texto estável em `err.code`: `NO_SESSION`, `UNTRUSTED_IDENTITY`, `INVALID_MESSAGE`, … Os comuns (sem sessão, pre-key ausente, mensagem duplicada) chegam como um Boom com o mesmo `err.code` e o original em `err.cause`.
 
+### Pedidos, Confirmações e Conexões Perdidas
+
+Um dispositivo vinculado espera até 75 segundos pelo servidor, tanto por um pedido quanto por uma mensagem enviada. Quando a conexão cai nesse meio-tempo, o mesmo pedido ou mensagem sai mais uma vez na conexão seguinte, se ela voltar a tempo (5 segundos para um pedido, 15 para uma mensagem). Uma sessão por SMS espera 15 segundos por um pedido e não envia nada duas vezes.
+
+Os ids das mensagens que um dispositivo vinculado envia começam com `3EB0`, a marca de um cliente web. Não leia mais nada num id.
+
+---
+
 ## Sincronização de Histórico
 
 ### Como a Sincronização de Histórico Funciona
@@ -5007,6 +5015,7 @@ O fluxo interno completo:
 7. Os tcTokens do histórico são semeados no `TcTokenStore` para que a primeira DM de saída depois da reconexão já carregue um nó `<tctoken>` válido (evita o erro 463 na partida a frio). Entre dois tokens, vale o mais novo.
 8. O segredo que cada mensagem carrega (`messageSecret`) é guardado, para que votos, reações criptografadas e edições em mensagens anteriores ao vínculo ainda possam ser abertos. O salt NCT, o nonce meta do companion e o horário da migração LID do banco de conversas ficam na sessão.
 9. Um recibo `hist_sync` é enviado à sua própria conta, e o evento `history_sync` dispara com o que foi recebido.
+10. O pedaço, lido e guardado, é apagado do servidor de mídia.
 
 Uma sincronização de histórico, ou um compartilhamento de chaves de app state, só é aceita quando vem da sua própria conta.
 
@@ -6345,6 +6354,15 @@ continuar batendo com o do servidor. Se parar de bater — um patch se perdeu, o
 não pôde ser descriptografado — o histórico incremental deixa de ser confiável, então
 aquela coleção é descartada e relida por inteiro. Isso acontece sozinho, uma vez
 por sincronização, e aparece como `snapshot: true` no resultado.
+
+Se nem a coleção inteira puder ser verificada (`macOk: false` ao lado de
+`snapshot: true`), um dispositivo vinculado pede ao celular a cópia dele, uma vez por dia
+para cada coleção. A cópia chega como um `app_state_sync` com
+`recovery: true`. Para pedir uma você mesmo:
+
+```js
+await client.requestAppStateRecovery('regular_low')   // null when already asked today
+```
 
 **Eventos para tudo o que não é modelado aqui.** O WhatsApp acompanha mais coisas no app state do que
 esta biblioteca transforma em métodos. Em vez de descartá-las, elas são emitidas
