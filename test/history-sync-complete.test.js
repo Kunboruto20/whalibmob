@@ -308,13 +308,16 @@ const groupMsg = (c, participant, plaintext) => c._decryptGroupMessage({
   skmsgNode: { content: plaintext }
 });
 
+// The delivery receipt goes out with every message that opened.
+const reads = c => c.receipts().filter(r => r.type === 'read');
+
 test('a group message we sent from the phone is fromMe and is not marked read', async () => {
   const c = groupClient();
   await groupMsg(c, '40712345678:0@s.whatsapp.net', text('mine'));
   const [m] = c.events('message');
   assert.equal(m.fromMe, true);
   assert.equal(m.decoded.text, 'mine');
-  assert.deepEqual(c.receipts(), []);
+  assert.deepEqual(reads(c), []);
 });
 
 test('a group message from somebody else is not fromMe and is marked read', async () => {
@@ -322,7 +325,7 @@ test('a group message from somebody else is not fromMe and is marked read', asyn
   await groupMsg(c, THEM, text('theirs'));
   const [m] = c.events('message');
   assert.equal(m.fromMe, false);
-  assert.equal(c.receipts().length, 1);
+  assert.equal(reads(c).length, 1);
 });
 
 test('a revoke in a group reaches the application instead of being dropped', async () => {
@@ -333,7 +336,7 @@ test('a revoke in a group reaches the application instead of being dropped', asy
   assert.equal(m.decoded.type, 'protocol');
   assert.equal(m.decoded.subtype, 'revoke');
   assert.equal(m.decoded.key.id, 'OLD');
-  assert.deepEqual(c.receipts(), []);
+  assert.deepEqual(reads(c), []);
 });
 
 test('our own account is recognised by the JID the pairing named, too', () => {

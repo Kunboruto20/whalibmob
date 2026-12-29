@@ -261,10 +261,10 @@ test('a keepalive that goes unanswered is announced, and its return too', async 
     if (mode === 'closed')  { const e = new Error('closed');   e.code = 'IQ_DISCONNECTED'; throw e; }
     return ok(node);
   };
-  c._keepAliveLastOk = 1234;
+  const last = c._keepAliveLastOk = Date.now() - 1000;
   c._keepAlivePing(); await flush();
   c._keepAlivePing(); await flush();
-  assert.deepEqual(c.events('keepalive_timeout'), [{ errorCount: 1, lastSuccess: 1234 }, { errorCount: 2, lastSuccess: 1234 }]);
+  assert.deepEqual(c.events('keepalive_timeout'), [{ errorCount: 1, lastSuccess: last }, { errorCount: 2, lastSuccess: last }]);
 
   mode = 'closed';
   c._keepAlivePing(); await flush();

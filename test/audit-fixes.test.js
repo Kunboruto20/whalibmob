@@ -63,7 +63,7 @@ const last = s => s.out[s.out.length - 1].buf;
 test('presence.from is a string', t => {
   const c = client(t), got = events(c, 'presence');
   c._handlePresence(new Node('presence', { from: jid(A) }, null));
-  assert.deepEqual(got, [{ from: A, available: true }]);
+  assert.deepEqual(got, [{ from: A, available: true, lastSeen: null }]);
 });
 
 test('media_retry names the chat and the sender by string', t => {
@@ -119,7 +119,7 @@ test('a receipt for several messages names them all', t => {
   const c = client(t), got = events(c, 'receipt');
   c._handleReceipt(new Node('receipt', { id: 'M1', from: jid(GROUP), participant: jid(A), type: 'read' },
     [new Node('list', {}, [new Node('item', { id: 'M2' }, null), new Node('item', { id: 'M3' }, null)])]));
-  assert.deepEqual(got[0], { id: 'M1', ids: ['M1', 'M2', 'M3'], from: GROUP, participant: A, type: 'read' });
+  assert.deepEqual(got[0], { id: 'M1', ids: ['M1', 'M2', 'M3'], from: GROUP, participant: A, type: 'read', ts: 0 });
 });
 
 test('both identity notifications give the same payload', t => {

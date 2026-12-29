@@ -133,6 +133,8 @@ const Noise                = require('./lib/noise');
 const WebSocketStream      = require('./lib/WebSocketStream');
 const Socks                = require('./lib/socks');
 const OfflineNodeProcessor = require('./lib/OfflineNodeProcessor');
+const AtomicWrite          = require('./lib/atomicWrite');
+const MessageKinds         = require('./lib/proto/MessageKinds');
 const Constants            = require('./lib/constants');
 const Logger               = require('./lib/logger');
 // lib/errors.js — what every error this library raises is made of. Boom is
@@ -400,6 +402,8 @@ module.exports = {
   WebSocketStream,
   Socks,
   OfflineNodeProcessor,
+  AtomicWrite,
+  MessageKinds,
   Constants,
   Logger,
   Errors,

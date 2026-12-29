@@ -3015,6 +3015,10 @@ export declare const Noise: LibModule;
 export declare const WebSocketStream: LibModule;
 export declare const Socks: LibModule;
 export declare const OfflineNodeProcessor: LibModule;
+export declare const MessageKinds: LibModule;
+export declare const AtomicWrite: LibModule & {
+  writeFileAtomic(file: string, data: string | Buffer, opts?: { sync?: boolean }): void;
+};
 export declare const Constants: LibModule;
 export declare const Logger: LibModule;
 /**
