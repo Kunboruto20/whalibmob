@@ -1385,6 +1385,22 @@ export interface HistoryContact {
   lidJid?: Jid;
 }
 
+/** A call from the phone's own call log. Times are in seconds. */
+export interface HistoryCall {
+  callId: string | null;
+  result: 'connected' | 'rejected' | 'cancelled' | 'accepted_elsewhere' | 'missed' | 'invalid'
+    | 'unavailable' | 'upcoming' | 'failed' | 'abandoned' | 'ongoing' | string;
+  callType: 'regular' | 'scheduled' | 'voice_chat' | string;
+  startTime: number;
+  duration: number;
+  isIncoming: boolean;
+  isVideo: boolean;
+  isCallLink: boolean;
+  creatorJid: Jid | null;
+  groupJid: Jid | null;
+  participants: Array<{ jid: Jid; result: string }>;
+}
+
 export interface HistorySyncResult {
   syncType: number;
   syncTypeName:
@@ -1403,6 +1419,11 @@ export interface HistorySyncResult {
   lidPnMappings: Array<{ lidJid: Jid; pnJid: Jid }>;
   /** Every conversation as decoded, its messages with their content. */
   conversations: any[];
+  /** The statuses the phone still had, in the shape of a conversation's messages. */
+  statuses: any[];
+  calls: HistoryCall[];
+  pastParticipants: Array<{ groupJid: Jid; participants: Array<{ jid: Jid; reason: 'left' | 'removed' | string; leftAt: number }> }>;
+  inlineContacts: Array<{ pnJid: Jid | null; lidJid: Jid | null; fullName: string | null; firstName: string | null; username: string | null }>;
   nctSalt: Buffer | null;
   companionMetaNonce: string | null;
   globalSettings: {
@@ -1555,7 +1576,8 @@ export interface WhalibmobEvents {
   linking_restriction: (r: LinkingRestrictionState) => void;
 
   history_sync: (r: HistorySyncResult) => void;
-  history_sync_error: (e: { err: Error; notification: any }) => void;
+  /** `msgId` names the message that announced the chunk, for `sendHistorySyncServerErrorReceipt`. */
+  history_sync_error: (e: { err: Error; notification: any; msgId: string }) => void;
   /**
    * The primary message store could not open, or could not take a record.
    * Messaging carries on; a store that did not open stays off until the next
