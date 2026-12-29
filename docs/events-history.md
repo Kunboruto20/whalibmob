@@ -35,10 +35,10 @@ async function main() {
     if (d && d.type === 'text') console.log('message from', msg.from, d.text)
   })
 
-  // loggedOut: the session itself is gone. Any other reason (a 503, a temporary
-  // ban) is one the client reconnects from on its own.
-  client.on('auth_failure', ({ reason, loggedOut }) => {
-    if (!loggedOut) return console.error('login refused for now:', reason)
+  // loggedOut: the session itself is gone. willReconnect: the refusal will pass
+  // (a 503) and the client comes back on its own.
+  client.on('auth_failure', ({ reason, loggedOut, willReconnect }) => {
+    if (!loggedOut) return console.error('login refused:', reason, willReconnect ? '(retrying)' : '')
     console.error('session refused:', reason)
     process.exit(1)   // re-register the number, or link it again
   })
@@ -62,11 +62,13 @@ main().catch(err => { console.error(err.message || err); process.exit(1) })
 | `disconnected` | — | Connection closed |
 | `reconnecting` | `{ attempt, delay }` | Lost connection, will retry |
 | `reconnected` | — | Connection restored |
-| `auth_failure` | `{ reason, loggedOut, location, message }` | The server refused the login. `message` says what the code means; `violationType`, `violationReason`, `appealToken` and `url` are there when the server sent them. `loggedOut: true` means the session is gone and the client stops; `false` means a passing refusal, and the client reconnects |
+| `auth_failure` | `{ reason, loggedOut, willReconnect, location, message }` | The server refused the login. `message` says what the code means; `violationType`, `violationReason`, `appealToken` and `url` are there when the server sent them. `loggedOut: true` means the session is gone. `willReconnect` says whether the client comes back on its own: a companion does after a server error (500, 503) or an expired login token (413, 414), and stops on any other refusal, a temporary ban included |
 | `message` | message object | Incoming message received |
-| `receipt` | `{ type, id, ids, from, participant }` | Delivery / read / played receipt. One receipt can cover several messages: `ids` holds them all, `id` is the first. `participant` is who sent it in a group, else `null`. `type` is `''` for a delivery, else `read`, `played`, `retry`, … as the server sent it |
-| `presence` | `{ from, available }` | Contact came online or went offline |
-| `group_update` | `{ type, groupJid, actor, timestamp, … }` | Something changed in a group. `add`, `remove`, `promote` and `demote` carry `participants`; `subject` carries `subject`; `description` carries `description`; `announce`, `restrict` and `membership_approval_mode` carry `enabled`; `ephemeral` carries `expiration` in seconds, 0 for off; `member_add_mode` carries `mode` |
+| `receipt` | `{ type, id, ids, from, participant, ts }` | Delivery / read / played receipt. One receipt can cover several messages: `ids` holds them all, `id` is the first. `participant` is who sent it in a group, else `null`. `type` is `''` for a delivery, else `read`, `played`, `retry`, … as the server sent it |
+| `message_unavailable` | `{ id, from, participant, chat, ts, type, viewOnce, fromMe, isGroup, pushName, node }` | Companion mode: the server holds a message back from linked devices. With `viewOnce: true` only the phone can open it; anything else is asked of the phone, and arrives as a `message` with `resentByPhone: true` if it answers |
+| `presence` | `{ from, available, lastSeen }` | Contact came online or went offline. `lastSeen` is in seconds, `null` when they hide it |
+| `chat_presence` | `{ chat, participant, isGroup, state, media }` | Somebody is typing (`state: 'composing'`), recording (`media: 'audio'`) or stopped (`'paused'`) |
+| `group_update` | `{ type, groupJid, actor, timestamp, … }` | Something changed in a group. `add`, `remove`, `promote` and `demote` carry `participants`; `subject` carries `subject`; `description` carries `description`; `announce`, `restrict` and `membership_approval_mode` carry `enabled`; `ephemeral` carries `expiration` in seconds, 0 for off; `member_add_mode` carries `mode`; `invite` carries the new `code` and `link`; `link` and `unlink` carry `linkType` and `linkedGroup` (a community's groups); `suspended` carries `enabled`; `create` — you are in a new group — carries `metadata` |
 | `notification` | `{ type, attrs, node }` | Every notification the server pushes, raw; `node` is the stanza |
 | `call` | `{ from, id, status, tag, creator, creatorAlt, groupJid, platform, version, reason, ts, node }` | A call stanza. `id` is what `rejectCall()` needs, `creator` is who placed the call (it differs from `from` in a group), and `status` is the stage: `offer`, `offer_notice`, `ringing`, `accept`, `preaccept`, `transport`, `terminate`, `reject` or `unknown` |
 | `chat_read` | `{ jid, read, remote?, synced? }` | Chat marked read (`read: true`) or unread (`read: false`) |
@@ -88,12 +90,13 @@ main().catch(err => { console.error(err.message || err); process.exit(1) })
 | `linking_restriction` | `{ active, endsAt, code, text, observedAt }` | Linking a companion was refused with 463, or is allowed again — see [Linking a companion while restricted](#linking-a-companion-while-restricted) |
 | `stream_error` | `{ reason, code, conflictType, childTag, node }` | Server sent a stream error; the client reconnects once the connection closes |
 | `connection_replaced` | `{ message }` | Another client connected with this session and took it over. The client stops and does not reconnect |
-| `decrypt_error` | `{ id, from, participant, err }` | Failed to decrypt an incoming message |
+| `decrypt_error` | `{ id, from, participant, err, hide, node }` | Failed to decrypt an incoming message; the sender is asked for it again. `hide: true` is one nobody would miss, such as a reaction |
+| `session_damaged` | `{ file, setAside }` | Companion mode: the session file could not be read. It was renamed, with the keys that go with it, and the device has to be linked again |
 | `skdm_error` | `{ group, sender, err }` | A group sender key could not be read, so messages from that sender may not decrypt |
 | `identity_change` | `{ jid, user, ts }` | A contact's identity key changed; every session and identity kept for them was dropped and the next message builds a fresh session. |
 | `session_refresh` | `{ node }` | The server sent another `<success>` on a connection that was already open |
 | `media_conn_error` | Error | The server refused the media connection, so uploads have nowhere to go |
-| `node_error` | `{ tag, node?, err }` | Handling one incoming stanza threw; the connection carries on |
+| `node_error` | `{ tag, node?, err }` | Handling one incoming stanza threw, or your own `message` listener did; the connection carries on |
 | `node`, `iq`, `ib` | the node, `{ id, type, xmlns, node }`, `{ node }` | Raw stanzas: a tag the library does not handle, an IQ nobody was waiting for, and every `<ib>` |
 | `close` | — | `disconnect()` ran, called by you or by the library. A connection that drops gives `disconnected` |
 | `error` | Error | A transport, login or pairing error. Always listen for it: with no listener Node throws the error and the process ends |
@@ -120,6 +123,7 @@ The message object contains:
   isGroup:     boolean,  // true on a group message, absent otherwise
   fromMe:      boolean,  // you sent this from another of your own devices
   chat:        string,   // the conversation, without a device number — answer here
+  pushName:    string,   // the name the sender goes by, or null
 }
 ```
 
@@ -210,21 +214,32 @@ The `decoded` object shape per message type:
 // Sealed under another message's secret: 'encReaction', 'encComment', 'encEventResponse', 'secretEncrypted'
 { type: 'encReaction', targetKey: object, encPayload: Buffer, encIv: Buffer }
 
-// Anything the decoder does not know
-{ type: 'unknown' }
+// Business messages
+{ type: 'buttons', title: string, text: string, footer: string, media: object, buttons: [{ id, text }] }
+{ type: 'list', title: string, text: string, buttonText: string, footer: string, sections: [{ title, rows: [{ id, title, description }] }] }
+{ type: 'template', title: string, text: string, footer: string, media: object, buttons: [{ type, index, text, id, url, phoneNumber }] }
+{ type: 'interactive', title: string, text: string, footer: string, media: object, buttons: [{ name, params, paramsJson }], cards: object[] }
+{ type: 'product', productId: string, title: string, priceAmount1000: number, currency: string, businessOwnerJid: string, media: object }
+{ type: 'order', orderId: string, itemCount: number, title: string, totalAmount1000: number, currency: string }
+
+// Also: 'stickerPack', 'pollResult', 'comment', 'callLog', 'newsletterInvite', 'eventInvite',
+// 'scheduledCall', 'scheduledCallEdit', 'requestPhoneNumber'
+
+// Anything else: what it is called, and the whole Message as it came
+{ type: 'unknown', name: string, raw: Buffer }
 ```
 
 ### Connection Health, Sync and Account Events
 
 | Event | Payload | Description |
 |---|---|---|
-| `keepalive_timeout` | `{ errorCount, lastSuccess }` | A keepalive ping went unanswered for 10 seconds. `errorCount` is how many in a row, `lastSuccess` when the last answer came (ms). The connection is not closed for you: decide whether to `disconnect({ reconnect: true })` |
+| `keepalive_timeout` | `{ errorCount, lastSuccess }` | A keepalive ping went unanswered for 10 seconds. `errorCount` is how many in a row, `lastSuccess` when the last answer came (ms). A companion's connection is dropped and dialled again after three minutes of silence; on an SMS session that is up to you, with `disconnect({ reconnect: true })` |
 | `keepalive_restored` | `{ missed }` | The first ping answered after one or more were missed |
 | `offline_sync_preview` | `{ total, appDataChanges, messages, notifications, receipts }` | What the server is about to replay from while you were away |
 | `offline_sync_completed` | `{ count }` | The replay is done; what arrives from here on is live |
-| `temporary_ban` | `{ code, expireSecs, expiresAt }` | The account is temporarily banned. The session survives; the server refuses it until the ban runs out. `message`, `url` and `appealToken` are there when the server sent them |
+| `temporary_ban` | `{ code, expireSecs, expiresAt }` | The account is temporarily banned. The session survives; the server refuses it until the ban runs out, and a companion does not try again by itself. `message`, `url` and `appealToken` are there when the server sent them |
 | `qr_scanned_without_multidevice` | `{}` | The QR was scanned by a phone with multi-device off. The same QR still works once it is on |
-| `picture_update` | `{ jid, author, removed, pictureId, ts }` | A contact or group changed or removed its picture |
+| `picture_update` | `{ jid, author, removed, pictureId, ts }` | A contact or group changed or removed its picture. Your own, changed on another device, comes with `pictureId: null` |
 | `about_update` | `{ jid, about, ts }` | A contact changed its "about" text |
 | `newsletter_live_update` | `{ jid, ts, messages }` | Count changes on a channel you subscribed to with `subscribeNewsletterLiveUpdates` |
 | `label_edit` | `{ labelId, name, color, deleted }` | A label was created, changed or deleted |

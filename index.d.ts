@@ -680,6 +680,11 @@ export interface LocationSendOptions extends SendOptions {
 }
 
 /** What every `send*` call resolves to once the server has acked the stanza. */
+/**
+ * What a send resolves with once the server has acknowledged it. A companion's
+ * send rejects when no acknowledgement comes within 75 seconds (status 408,
+ * with the id on `err.messageId`): it may or may not have been delivered.
+ */
 export interface SendResult {
   id: string;
   /** `'sent'` on a normal send; `'deleted_locally'` from a local-only delete. */
@@ -908,6 +913,13 @@ export interface DecodedProtocol extends DecodedBase {
   editedMessage?: DecodedMessage;
 }
 
+/** A message the decoder has no shape for: its name and the whole `Message` as it came. */
+export interface DecodedUnknown extends DecodedBase {
+  type: 'unknown';
+  name?: string;
+  raw?: Buffer;
+}
+
 export type DecodedMessage =
   | DecodedText
   | DecodedMedia
@@ -992,6 +1004,10 @@ export interface IncomingMessage {
    * is who we sent it to, which `from` cannot say.
    */
   chat?: Jid;
+  /** The name the sender goes by. */
+  pushName?: string | null;
+  /** The phone's copy of a message this device could not open. */
+  resentByPhone?: boolean;
   /** `true` on a channel post; the four fields below come only with it. */
   newsletter?: boolean;
   /** The post's number in the channel, which the newsletter methods take. */
@@ -1447,19 +1463,34 @@ export interface WhalibmobEvents {
   reconnected: () => void;
   close: () => void;
   error: (err: Error) => void;
-  /** `loggedOut` false is a passing refusal: the client reconnects on its own. */
-  auth_failure: (info: { reason: string; loggedOut: boolean; location: string | null; node?: any } & LoginRefusalDetails) => void;
+  /**
+   * `loggedOut` true: the session is gone. `willReconnect` false: the client has
+   * stopped, because the refusal would be the same the next time.
+   */
+  auth_failure: (info: { reason: string; loggedOut: boolean; willReconnect: boolean; location: string | null; node?: any } & LoginRefusalDetails) => void;
   stream_error: (info: { reason: string; code: string | null; conflictType: string | null; childTag: string | null; node: any }) => void;
   /** Another client took the session over; this one has stopped. */
   connection_replaced: (info: { message: string }) => void;
 
   message: (msg: IncomingMessage) => void;
   /** `ids` holds every message the receipt covers; `id` is the first of them. */
-  receipt: (r: { type: string; id: string; ids: string[]; from: Jid; participant: Jid | null }) => void;
-  presence: (p: { from: Jid; available: boolean }) => void;
+  receipt: (r: { type: string; id: string; ids: string[]; from: Jid; participant: Jid | null; ts: number }) => void;
+  /** `lastSeen` is in seconds, `null` when not told. */
+  presence: (p: { from: Jid; available: boolean; lastSeen: number | null }) => void;
+  /** Somebody is typing or recording, or stopped. */
+  chat_presence: (p: { chat: Jid; participant: Jid; isGroup: boolean; state: 'composing' | 'paused' | string; media: string | null }) => void;
+  /** Companion mode: the server holds this message back from linked devices. */
+  message_unavailable: (m: {
+    id: string; from: Jid; participant: Jid; chat: Jid; ts: number; fromMe: boolean; isGroup: boolean;
+    /** `view_once`, or another reason the server gave; `null` when it gave none. */
+    type: string | null; viewOnce: boolean; pushName: string | null; node: any;
+  }) => void;
+  /** Companion mode: the session file could not be read and was set aside; link again. */
+  session_damaged: (s: { file: string; setAside: string[] }) => void;
   call: (c: CallEvent) => void;
   notification: (n: { type: string; attrs: any; node: any }) => void;
-  decrypt_error: (e: { id: string; from: Jid; participant?: Jid; err: Error }) => void;
+  /** `hide`: nothing a user would miss, such as a reaction or an edit. */
+  decrypt_error: (e: { id: string; from: Jid; participant?: Jid; err: Error; hide?: boolean; node?: any }) => void;
   /** A contact's identity key changed; their sessions were dropped and will be rebuilt. */
   identity_change: (e: { jid: Jid; user: string; ts: number }) => void;
   session_refresh: (e: { node: any }) => void;
@@ -1471,8 +1502,18 @@ export interface WhalibmobEvents {
     participants?: Jid[];
     subject?: string | null;
     description?: string | null;
-    /** For `announce`, `restrict` and `membership_approval_mode`. */
+    /** For `announce`, `restrict`, `membership_approval_mode` and `suspended`. */
     enabled?: boolean;
+    /** For `invite`: the new invite code and link. */
+    code?: string | null;
+    link?: string | null;
+    /** For `link` and `unlink`: `parent_group`, `sub_group` or `sibling_group`. */
+    linkType?: string | null;
+    linkedGroup?: { jid: Jid; subject: string | null; isCommunityAnnounce: boolean } | null;
+    /** For `create`, `unlink` and `delete`. */
+    reason?: string | null;
+    /** For `create`: the group, as `getGroupMetadata` describes it. */
+    metadata?: any;
     /** Seconds, for `ephemeral`; 0 when turned off. */
     expiration?: number;
     /** `all_member_add` or `admin_add`, for `member_add_mode`. */
@@ -1529,7 +1570,7 @@ export interface WhalibmobEvents {
   /** Companion mode: a pair-success was turned down, here or by `prePair`. `error` fires too. */
   pair_error: (p: { jid: Jid | null; lid: Jid | null; platform: string | null; err: Error }) => void;
 
-  /** A keepalive ping went unanswered. The connection is not closed for you. */
+  /** A keepalive ping went unanswered. A companion dials again after three silent minutes. */
   keepalive_timeout: (k: { errorCount: number; lastSuccess: number | null }) => void;
   /** The first keepalive answered after one or more were missed. */
   keepalive_restored: (k: { missed: number }) => void;
@@ -1541,6 +1582,7 @@ export interface WhalibmobEvents {
   temporary_ban: (b: { code: string | null; expireSecs: number | null; expiresAt: number | null } & LoginRefusalDetails) => void;
   /** The QR was scanned by a phone with multi-device turned off. */
   qr_scanned_without_multidevice: (e: Record<string, never>) => void;
+  /** Our own picture, changed elsewhere, comes with no author and no `pictureId`. */
   picture_update: (p: { jid: Jid; author: Jid | null; removed: boolean; pictureId: string | null; ts: number }) => void;
   about_update: (a: { jid: Jid; about: string; ts: number }) => void;
   newsletter_live_update: (u: { jid: Jid; ts: number; messages: NewsletterMessage[] }) => void;

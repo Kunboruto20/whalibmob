@@ -3399,9 +3399,10 @@ client.on('reconnected',   ()      => console.log('back'))
 
 // The owner removed this device under Linked Devices. The library has already
 // dropped the dead session, so the next connectWeb() pairs again.
-client.on('auth_failure', ({ reason, loggedOut }) => {
-  if (!loggedOut) return   // a temporary refusal (a 503, a ban): the session is still good
-  console.error('link revoked:', reason)
+client.on('auth_failure', ({ reason, loggedOut, willReconnect }) => {
+  if (willReconnect) return   // a passing refusal (a 503): the client comes back by itself
+  // Not logged out: the link is still good, but the client has stopped (a ban).
+  console.error(loggedOut ? 'link revoked:' : 'login refused, try later:', reason)
   process.exit(1)
 })
 ```
@@ -4716,10 +4717,10 @@ async function main() {
     if (d && d.type === 'text') console.log('message from', msg.from, d.text)
   })
 
-  // loggedOut: the session itself is gone. Any other reason (a 503, a temporary
-  // ban) is one the client reconnects from on its own.
-  client.on('auth_failure', ({ reason, loggedOut }) => {
-    if (!loggedOut) return console.error('login refused for now:', reason)
+  // loggedOut: the session itself is gone. willReconnect: the refusal will pass
+  // (a 503) and the client comes back on its own.
+  client.on('auth_failure', ({ reason, loggedOut, willReconnect }) => {
+    if (!loggedOut) return console.error('login refused:', reason, willReconnect ? '(retrying)' : '')
     console.error('session refused:', reason)
     process.exit(1)   // re-register the number, or link it again
   })
@@ -4743,11 +4744,13 @@ main().catch(err => { console.error(err.message || err); process.exit(1) })
 | `disconnected` | — | Conexão fechada |
 | `reconnecting` | `{ attempt, delay }` | Conexão perdida, vai tentar de novo |
 | `reconnected` | — | Conexão restaurada |
-| `auth_failure` | `{ reason, loggedOut, location, message }` | O servidor recusou o login. `message` diz o que o código significa; `violationType`, `violationReason`, `appealToken` e `url` aparecem quando o servidor os enviou. `loggedOut: true` significa que a sessão acabou e o cliente para; `false` é uma recusa passageira, e o cliente reconecta |
+| `auth_failure` | `{ reason, loggedOut, willReconnect, location, message }` | O servidor recusou o login. `message` diz o que o código significa; `violationType`, `violationReason`, `appealToken` e `url` aparecem quando o servidor os enviou. `loggedOut: true` significa que a sessão acabou. `willReconnect` diz se o cliente volta sozinho: um companion volta depois de um erro do servidor (500, 503) ou de um token de login vencido (413, 414), e para em qualquer outra recusa, inclusive um banimento temporário |
 | `message` | objeto de mensagem | Mensagem recebida |
-| `receipt` | `{ type, id, ids, from, participant }` | Recibo de entrega / leitura / reprodução. Um recibo pode cobrir várias mensagens: `ids` traz todas, `id` é a primeira. `participant` é quem o enviou em um grupo, senão `null`. `type` é `''` para uma entrega; nos demais, `read`, `played`, `retry`, … como o servidor enviou |
-| `presence` | `{ from, available }` | Contato ficou online ou saiu |
-| `group_update` | `{ type, groupJid, actor, timestamp, … }` | Algo mudou em um grupo. `add`, `remove`, `promote` e `demote` trazem `participants`; `subject` traz `subject`; `description` traz `description`; `announce`, `restrict` e `membership_approval_mode` trazem `enabled`; `ephemeral` traz `expiration` em segundos, 0 para desligado; `member_add_mode` traz `mode` |
+| `receipt` | `{ type, id, ids, from, participant, ts }` | Recibo de entrega / leitura / reprodução. Um recibo pode cobrir várias mensagens: `ids` traz todas, `id` é a primeira. `participant` é quem o enviou em um grupo, senão `null`. `type` é `''` para uma entrega; nos demais, `read`, `played`, `retry`, … como o servidor enviou |
+| `message_unavailable` | `{ id, from, participant, chat, ts, type, viewOnce, fromMe, isGroup, pushName, node }` | Modo companion: o servidor retém uma mensagem dos aparelhos vinculados. Com `viewOnce: true` só o celular pode abri-la; as demais são pedidas ao celular e chegam como `message` com `resentByPhone: true` se ele responder |
+| `presence` | `{ from, available, lastSeen }` | Contato ficou online ou saiu. `lastSeen` vem em segundos, `null` quando ele oculta |
+| `chat_presence` | `{ chat, participant, isGroup, state, media }` | Alguém está digitando (`state: 'composing'`), gravando (`media: 'audio'`) ou parou (`'paused'`) |
+| `group_update` | `{ type, groupJid, actor, timestamp, … }` | Algo mudou em um grupo. `add`, `remove`, `promote` e `demote` trazem `participants`; `subject` traz `subject`; `description` traz `description`; `announce`, `restrict` e `membership_approval_mode` trazem `enabled`; `ephemeral` traz `expiration` em segundos, 0 para desligado; `member_add_mode` traz `mode`; `invite` traz o novo `code` e o `link`; `link` e `unlink` trazem `linkType` e `linkedGroup` (os grupos de uma comunidade); `suspended` traz `enabled`; `create` — você está em um grupo novo — traz `metadata` |
 | `notification` | `{ type, attrs, node }` | Toda notificação que o servidor envia, crua; `node` é a stanza |
 | `call` | `{ from, id, status, tag, creator, creatorAlt, groupJid, platform, version, reason, ts, node }` | Uma stanza de chamada. `id` é o que `rejectCall()` precisa, `creator` é quem fez a chamada (difere de `from` em um grupo) e `status` é o estágio: `offer`, `offer_notice`, `ringing`, `accept`, `preaccept`, `transport`, `terminate`, `reject` ou `unknown` |
 | `chat_read` | `{ jid, read, remote?, synced? }` | Conversa marcada como lida (`read: true`) ou não lida (`read: false`) |
@@ -4769,7 +4772,8 @@ main().catch(err => { console.error(err.message || err); process.exit(1) })
 | `linking_restriction` | `{ active, endsAt, code, text, observedAt }` | Vincular um companion foi recusado com 463, ou voltou a ser permitido — veja [Vinculando um companion com a conta restrita](#vinculando-um-companion-com-a-conta-restrita) |
 | `stream_error` | `{ reason, code, conflictType, childTag, node }` | O servidor enviou um erro de stream; o cliente reconecta quando a conexão fecha |
 | `connection_replaced` | `{ message }` | Outro cliente conectou com esta sessão e a tomou. O cliente para e não reconecta |
-| `decrypt_error` | `{ id, from, participant, err }` | Falha ao descriptografar uma mensagem recebida |
+| `decrypt_error` | `{ id, from, participant, err, hide, node }` | Falha ao descriptografar uma mensagem recebida; ela é pedida de novo a quem enviou. `hide: true` é uma que não faz falta, como uma reação |
+| `session_damaged` | `{ file, setAside }` | Modo companion: o arquivo da sessão não pôde ser lido. Ele foi renomeado, junto com as chaves dele, e o aparelho precisa ser vinculado de novo |
 | `skdm_error` | `{ group, sender, err }` | Uma sender key de grupo não pôde ser lida, então mensagens desse remetente podem não ser descriptografadas |
 | `identity_change` | `{ jid, user, ts }` | A chave de identidade de um contato mudou; todas as sessões e identidades guardadas dele foram descartadas e a próxima mensagem cria uma sessão nova. |
 | `session_refresh` | `{ node }` | O servidor enviou outro `<success>` em uma conexão que já estava aberta |
@@ -4801,6 +4805,7 @@ O objeto de mensagem contém:
   isGroup:     boolean,  // true em mensagem de grupo, ausente nas demais
   fromMe:      boolean,  // você enviou isto de outro dos seus próprios aparelhos
   chat:        string,   // a conversa, sem número de dispositivo — responda aqui
+  pushName:    string,   // o nome que o remetente usa, ou null
 }
 ```
 
@@ -4891,8 +4896,19 @@ O formato do objeto `decoded` por tipo de mensagem:
 // Sealed under another message's secret: 'encReaction', 'encComment', 'encEventResponse', 'secretEncrypted'
 { type: 'encReaction', targetKey: object, encPayload: Buffer, encIv: Buffer }
 
-// Anything the decoder does not know
-{ type: 'unknown' }
+// Business messages
+{ type: 'buttons', title: string, text: string, footer: string, media: object, buttons: [{ id, text }] }
+{ type: 'list', title: string, text: string, buttonText: string, footer: string, sections: [{ title, rows: [{ id, title, description }] }] }
+{ type: 'template', title: string, text: string, footer: string, media: object, buttons: [{ type, index, text, id, url, phoneNumber }] }
+{ type: 'interactive', title: string, text: string, footer: string, media: object, buttons: [{ name, params, paramsJson }], cards: object[] }
+{ type: 'product', productId: string, title: string, priceAmount1000: number, currency: string, businessOwnerJid: string, media: object }
+{ type: 'order', orderId: string, itemCount: number, title: string, totalAmount1000: number, currency: string }
+
+// Also: 'stickerPack', 'pollResult', 'comment', 'callLog', 'newsletterInvite', 'eventInvite',
+// 'scheduledCall', 'scheduledCallEdit', 'requestPhoneNumber'
+
+// Anything else: what it is called, and the whole Message as it came
+{ type: 'unknown', name: string, raw: Buffer }
 ```
 
 ---
@@ -4901,13 +4917,13 @@ O formato do objeto `decoded` por tipo de mensagem:
 
 | Evento | Payload | Descrição |
 |---|---|---|
-| `keepalive_timeout` | `{ errorCount, lastSuccess }` | Um ping de keepalive ficou 10 segundos sem resposta. `errorCount` é quantos seguidos, `lastSuccess` quando veio a última resposta (ms). A conexão não é fechada por você: decida se chama `disconnect({ reconnect: true })` |
+| `keepalive_timeout` | `{ errorCount, lastSuccess }` | Um ping de keepalive ficou 10 segundos sem resposta. `errorCount` é quantos seguidos, `lastSuccess` quando veio a última resposta (ms). A conexão de um companion é derrubada e refeita depois de três minutos sem resposta; numa sessão por SMS isso fica com você, com `disconnect({ reconnect: true })` |
 | `keepalive_restored` | `{ missed }` | O primeiro ping respondido depois de um ou mais perdidos |
 | `offline_sync_preview` | `{ total, appDataChanges, messages, notifications, receipts }` | O que o servidor vai reenviar do período em que você esteve fora |
 | `offline_sync_completed` | `{ count }` | O reenvio terminou; o que chega daqui em diante é ao vivo |
-| `temporary_ban` | `{ code, expireSecs, expiresAt }` | A conta está temporariamente banida. A sessão sobrevive; o servidor a recusa até o banimento acabar. `message`, `url` e `appealToken` aparecem quando o servidor os enviou |
+| `temporary_ban` | `{ code, expireSecs, expiresAt }` | A conta está temporariamente banida. A sessão sobrevive; o servidor a recusa até o banimento acabar, e um companion não tenta de novo sozinho. `message`, `url` e `appealToken` aparecem quando o servidor os enviou |
 | `qr_scanned_without_multidevice` | `{}` | O QR foi escaneado por um celular com multi-dispositivo desligado. O mesmo QR funciona depois de ligado |
-| `picture_update` | `{ jid, author, removed, pictureId, ts }` | Um contato ou grupo trocou ou removeu a foto |
+| `picture_update` | `{ jid, author, removed, pictureId, ts }` | Um contato ou grupo trocou ou removeu a foto. A sua, trocada em outro aparelho, vem com `pictureId: null` |
 | `about_update` | `{ jid, about, ts }` | Um contato mudou o texto do "recado" |
 | `newsletter_live_update` | `{ jid, ts, messages }` | Mudanças de contagem em um canal assinado com `subscribeNewsletterLiveUpdates` |
 | `label_edit` | `{ labelId, name, color, deleted }` | Uma etiqueta foi criada, alterada ou apagada |

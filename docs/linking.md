@@ -483,9 +483,10 @@ client.on('reconnected',   ()      => console.log('back'))
 
 // The owner removed this device under Linked Devices. The library has already
 // dropped the dead session, so the next connectWeb() pairs again.
-client.on('auth_failure', ({ reason, loggedOut }) => {
-  if (!loggedOut) return   // a temporary refusal (a 503, a ban): the session is still good
-  console.error('link revoked:', reason)
+client.on('auth_failure', ({ reason, loggedOut, willReconnect }) => {
+  if (willReconnect) return   // a passing refusal (a 503): the client comes back by itself
+  // Not logged out: the link is still good, but the client has stopped (a ban).
+  console.error(loggedOut ? 'link revoked:' : 'login refused, try later:', reason)
   process.exit(1)
 })
 ```

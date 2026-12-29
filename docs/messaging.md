@@ -133,6 +133,9 @@ same way and decode as a plain `document`, with no flag of their own.
 > Opening the envelope is what makes this media reachable at all. Before it, a
 > view-once photo decoded as `{ type: 'unknown' }` — no `mediaKey`, no
 > `directPath` — and there was nothing for `downloadMedia()` to fetch.
+>
+> A linked device is not given view-once messages at all: there you get
+> `message_unavailable` with `viewOnce: true`, and only the phone can open it.
 
 Nothing here changes when the message came through history sync, or when it is
 one of your own echoed back to this device from another: those envelopes nest,
