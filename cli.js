@@ -319,7 +319,9 @@ function messageOwner(whose) {
 function printLoginRefused(f, web) {
   if (f.loggedOut === false) {
     fail('login refused for now (' + f.reason + ')' + (f.message ? ': ' + f.message : ''));
-    out('  the session is still good — reconnecting');
+    out(f.willReconnect === false
+      ? '  the session is still good, but it would be refused again now — try later with /reconnect'
+      : '  the session is still good — reconnecting');
     return;
   }
   // A refusal at the handshake is spelled out by the error that comes with it.
@@ -338,6 +340,24 @@ function printGroupChange(u) {
   if (u.enabled !== undefined)     kv('enabled', u.enabled ? 'yes' : 'no');
   if (u.expiration !== undefined)  kv('expires after', u.expiration ? u.expiration + 's' : 'off');
   if (u.mode)                      kv('mode', u.mode);
+  if (u.link)                      kv('new link', u.link);
+  if (u.linkedGroup)               kv('group', u.linkedGroup.subject || u.linkedGroup.jid);
+  if (u.metadata)                  kv('subject', u.metadata.subject);
+  if (u.reason)                    kv('reason', u.reason);
+}
+
+// A message WhatsApp gives only to the phone.
+function printUnavailable(m) {
+  out('  ' + (m.viewOnce ? 'view-once message' : 'message held back from this device') +
+    '  from ' + m.participant + '  id ' + m.id + (m.viewOnce ? '  — open it on the phone' : ''));
+}
+
+function typingState(p) {
+  return p.state === 'composing' ? (p.media === 'audio' ? 'recording audio' : 'typing') : 'stopped typing';
+}
+
+function lastSeenText(p) {
+  return p.lastSeen ? '  last seen ' + new Date(p.lastSeen * 1000).toISOString().replace('T', ' ').slice(0, 19) : '';
 }
 
 // iOS has no flash call, and a session stays on the platform it began with, so
@@ -1023,14 +1043,21 @@ function attachEvents(client) {
     _rl && (_rl.resume(), _rl.prompt(true));
   });
 
+  client.on('message_unavailable', (m) => {
+    _rl && _rl.pause();
+    printUnavailable(m);
+    _rl && (_rl.resume(), _rl.prompt(true));
+  });
+
+  client.on('chat_presence', (p) => {
+    _rl && _rl.pause();
+    out('  presence  ' + p.participant + '  ' + typingState(p));
+    _rl && (_rl.resume(), _rl.prompt(true));
+  });
+
   client.on('presence', (p) => {
     _rl && _rl.pause();
-    const state = p.type === 'composing'  ? 'typing'
-                : p.type === 'recording'  ? 'recording audio'
-                : p.type === 'paused'     ? 'stopped typing'
-                : p.available             ? 'online'
-                : 'offline';
-    out('  presence  ' + p.from + '  ' + state);
+    out('  presence  ' + p.from + '  ' + (p.available ? 'online' : 'offline' + lastSeenText(p)));
     _rl && (_rl.resume(), _rl.prompt(true));
   });
 
@@ -1057,7 +1084,7 @@ function attachEvents(client) {
     printLoginRefused(f, client._mode === 'web');
     _rl && _rl.resume();
     // A passing refusal is one the client reconnects from by itself.
-    if (f.loggedOut !== false) notConnected();
+    if (f.loggedOut !== false || f.willReconnect === false) notConnected();
     else _rl && _rl.prompt(true);
   });
 
@@ -3896,13 +3923,10 @@ async function main() {
     });
 
     client.on('presence', (p) => {
-      const state = p.type === 'composing'  ? 'typing'
-                  : p.type === 'recording'  ? 'recording audio'
-                  : p.type === 'paused'     ? 'stopped typing'
-                  : p.available             ? 'online'
-                  : 'offline';
-      out('  presence  ' + p.from + '  ' + state);
+      out('  presence  ' + p.from + '  ' + (p.available ? 'online' : 'offline' + lastSeenText(p)));
     });
+    client.on('chat_presence', (p) => out('  presence  ' + p.participant + '  ' + typingState(p)));
+    client.on('message_unavailable', printUnavailable);
 
     client.on('decrypt_error', (e) => {
       out('  DECRYPT_ERROR  from ' + e.from + '  id ' + e.id + '  : ' + (e.err && e.err.message));
