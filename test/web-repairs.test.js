@@ -396,7 +396,7 @@ test('a send cut off by a lost connection goes out again on the next, once', asy
   const c = client(t); c._scheduleReconnect = () => {};
   const sent = c._sender._dispatchAndAck(out('S3'), 'S3', false, null), next = [];
   c._onClose();
-  c._socket = { sendNode: n => next.push(n) }; c._connected = true; c.emit('connected'); await pause(1);
+  c._socket = { sendNode: n => next.push(n) }; c._connected = true; c._settleReconnectWaiters(true); await pause(1);
   assert.deepEqual([c.out('message').length, next.map(n => n.attrs.id)], [1, ['S3']]);
   c._handleAck(new Node('ack', { class: 'message', id: 'S3', t: '9' })); assert.equal((await sent).t, '9');
 
@@ -498,4 +498,139 @@ test('business messages, invitations and the rest are read, and what is not is h
   assert.equal(P.decodeMessageContainer(field(87, LEN, field(1, LEN, text('x')))).statusMention, true);
   const raw = field(22, LEN, s(3, 'x')), d = P.decodeMessageContainer(raw);
   assert.deepEqual([d.type, d.name, d.raw.equals(raw)], ['unknown', 'requestPayment', true]);
+});
+
+// ─── ids, requests and the phone's help ──────────────────────────────────────
+
+test('a linked device marks its message ids, an SMS session does not', async t => {
+  const c = client(t), ids = [], web = /^3EB0[0-9A-F]{18}$/;
+  c._sender._sendMessage = async (_to, id) => { ids.push(id); return { id }; };
+  await c._sender.sendText(GROUP, 'x'); await c._sender.sendPoll(GROUP, 'q', ['a', 'b'], 1); await c.sendPoll(GROUP, 'q', ['a', 'b'], 1);
+  c.rejectCall('CALL', `${LID}@lid`); ids.push(c.out('call')[0].attrs.id);
+  for (const id of ids) assert.match(id, web);
+  assert.equal(new Set(ids).size, 4);
+  c._mode = 'mobile'; await c._sender.sendText(GROUP, 'x'); assert.match(ids.pop(), /^[0-9A-F]{16}$/);
+});
+
+function asking(t) {
+  const c = client(t);
+  delete c._sendIq;
+  c._scheduleReconnect = () => {};
+  const iq = () => new Node('iq', { id: 'Q1', type: 'get' }, null);
+  const back = () => { const s = { out: [], sendNode: n => s.out.push(n), close() {} }; c._socket = s; c._connected = true; c._settleReconnectWaiters(true); return s; };
+  return { c, iq, back };
+}
+
+test('a request cut off by a lost connection is sent again on the next, once', async t => {
+  const { c, iq, back } = asking(t), answer = c._sendIq(iq());
+  c._onClose(); const next = back(); await pause(1);
+  assert.deepEqual(next.out.map(n => n.attrs.id), ['Q1']);
+  c._pendingIqs.get('Q1')(new Node('iq', { id: 'Q1', type: 'result' }, null));
+  assert.equal((await answer).attrs.type, 'result');
+
+  const twice = c._sendIq(iq()); c._onClose(); back(); await pause(1); c._onClose();
+  assert.equal(await twice, null, 'not a third time');
+  back(); const ping = c._sendIq(iq(), { noRetry: true, rejectOnNoReply: true }); c._onClose();
+  await assert.rejects(ping, e => e.code === 'IQ_DISCONNECTED');
+});
+
+test('a request waits 75 seconds on a linked device and 15 on an SMS session', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { c, iq } = asking(t); let web = 'waiting', sms = 'waiting';
+  c._sendIq(iq()).then(r => { web = r; }); t.mock.timers.tick(74999); await null; assert.equal(web, 'waiting');
+  t.mock.timers.tick(1); await new Promise(setImmediate); assert.equal(web, null);
+  c._mode = 'mobile'; c._sendIq(iq()).then(r => { sms = r; }); t.mock.timers.tick(15000); await new Promise(setImmediate); assert.equal(sms, null);
+});
+
+test('any number of sends may wait for the connection without a listener each', async t => {
+  const { c, back } = asking(t), before = ['connected', 'close'].map(e => c.listenerCount(e));
+  c._onClose(); const waits = Array.from({ length: 40 }, () => c._waitForReconnect(1000));
+  assert.deepEqual(['connected', 'close'].map(e => c.listenerCount(e)), before);
+  back(); assert.ok((await Promise.all(waits)).every(Boolean));
+  c._onClose(); const last = c._waitForReconnect(1000); c.disconnect(); assert.equal(await last, false);
+});
+
+test('a message is asked for four times, with our keys from the second, or at once without a sender key', async t => {
+  const c = client(t), kinds = r => r.content.map(x => x.description), asked = [];
+  c.requestPlaceholderResend = async k => { asked.push(k.id); };
+  for (let i = 0; i < 6; i++) await c._handleMessage(stanza('R1', broken));
+  await pause(5);
+  const [first, ...more] = c.out('receipt', 'retry');
+  assert.deepEqual(kinds(first), ['retry', 'registration']);
+  assert.deepEqual(first.content[0].attrs, { count: '1', id: 'R1', t: '1766000000', v: '1' });
+  assert.deepEqual(more.map(r => [r.content[0].attrs.count, kinds(r).includes('keys')]), [['2', true], ['3', true], ['4', true]]);
+  assert.deepEqual(asked, ['R1'], 'the phone is asked once');
+
+  const s = await contact(t, c), who = `${LID}:5@lid`; await s.buildSKDM(GROUP, who);
+  await c._handleMessage(stanza('R2', { type: 'skmsg', ciphertext: await s.senderKeyEncrypt(GROUP, who, text('x')) }, { from: jid(GROUP), participant: jid(`${LID}:5@lid`) })); await pause(5);
+  assert.ok(kinds(c.out('receipt', 'retry').pop()).includes('keys'));
+  c._mode = 'mobile'; await c._handleMessage(stanza('R3', broken)); await pause(5);
+  const sms = c.out('receipt', 'retry').pop();
+  assert.deepEqual([kinds(sms).includes('keys'), sms.content[0].attrs.error], [true, '0']);
+});
+
+test('a message held back reaches the application once, whoever sends it first', async t => {
+  const c = client(t), s = await contact(t, c); c.requestPlaceholderResend = async () => {};
+  const held = id => c._handleMessage(new Node('message', { id, from: jid(`${LID}:5@lid`), t: '1', type: 'text' }, [new Node('unavailable', { type: 'fanout' })]));
+  const phone = id => c._handleProtocolMessage(c._decodeMsg(phoneAnswer(webMessage(`${LID}@lid`, id, text('o data')))), 'X', new Node('message', { from: jid(`${MY_LID}@lid`) }), true);
+  const theirs = async id => { await c._handleMessage(stanza(id, await s.encrypt(c._myLid, text('o data')))); await pause(5); };
+  await held('H1'); await theirs('H1'); phone('H1');
+  await held('H2'); phone('H2'); await theirs('H2');
+  assert.deepEqual(c.events('message').map(m => m.id), ['H1', 'H2']);
+});
+
+test('the sidecar of a video covers each 64 KiB and the block before it', async () => {
+  const { encryptMedia, deriveMediaKeyData, streamingSidecar, uploadMedia } = require('../lib/MediaService'), https = require('node:https'), EventEmitter = require('node:events');
+  const key = crypto.randomBytes(32), name = 'WhatsApp Video Keys', { encrypted } = encryptMedia(crypto.randomBytes(150000), key, name);
+  const keys = deriveMediaKeyData(key, name), all = Buffer.concat([keys.subarray(0, 16), encrypted]), macs = [];
+  for (let i = 0; i * 65536 < encrypted.length; i++) macs.push(crypto.createHmac('sha256', keys.subarray(48, 80)).update(all.subarray(i * 65536, i * 65536 + 65552)).digest().subarray(0, 10));
+  assert.deepEqual(streamingSidecar(encrypted, key, name), Buffer.concat(macs));
+
+  const real = https.request;
+  https.request = (o, cb) => { const q = new EventEmitter(); q.write = () => true; q.end = () => { const r = new EventEmitter(); r.statusCode = 200; cb(r); r.emit('data', Buffer.from('{"url":"u","direct_path":"/p"}')); r.emit('end'); }; return q; };
+  try {
+    const up = (kind, web) => uploadMedia(kind, Buffer.alloc(70000), ['h'], 'a', null, { web });
+    assert.equal((await up('video', true)).streamingSidecar.length, 20);
+    assert.equal((await up('video', false)).streamingSidecar, undefined);
+    assert.equal((await up('image', true)).streamingSidecar, undefined);
+  } finally { https.request = real; }
+  const vid = P.decodeFields(P.decodeFields(P.encodeMessage('video', P.encodeVideoMessage({ url: 'u', directPath: '/p', fileLength: 1, streamingSidecar: Buffer.from('side') })))[9]);
+  assert.equal(String(vid[18]), 'side');
+});
+
+test('a history chunk is taken off the server once it has been read, by a linked device', async t => {
+  const zlib = require('node:zlib'), c = client(t), gone = [];
+  c._sender.deleteMedia = async (kind, file) => { gone.push([kind, file.directPath]); return true; };
+  const chunk = (directPath, body) => ({ syncType: 0, directPath, initialHistBootstrapInlinePayload: body });
+  const good = zlib.deflateSync(field(1, INT, varint(0)));
+  c._handleHistorySync(chunk('/v/one', good), 'H'); c._handleHistorySync(chunk('/v/two', Buffer.from('not a chunk')), 'H'); await pause(30);
+  assert.deepEqual(gone, [['md-msg-hist', '/v/one']]);
+  assert.deepEqual([c.events('history_sync').length, c.events('history_sync_error').length], [1, 1]);
+});
+
+test('an app state collection that cannot be verified is asked of the phone, and its copy taken', async t => {
+  const zlib = require('node:zlib'), Sync = require('../lib/appstate/AppStateSync'), Syncd = require('../lib/appstate/SyncdProto');
+  const c = client(t, () => new Node('iq', { type: 'result' }, [new Node('sync', {}, [new Node('collection', { name: 'regular_low', version: '5' }, [new Node('snapshot', {}, Buffer.alloc(1))])])]));
+  const keyId = Buffer.from([0, 0, 0, 0, 0, 1]), keyData = Buffer.alloc(32, 7), asked = [];
+  saveAppStateSyncKeys(c._sessionDir, c._appStateKeyOwner(), { keys: [{ keyId: keyId.toString('hex'), keyData, timestamp: 1 }] });
+  // The server's snapshot, version 5, under a MAC that is not its own.
+  c._fetchAppStateBlob = async () => Buffer.concat([field(1, LEN, field(1, INT, varint(5))), field(3, LEN, Buffer.alloc(32, 9)), field(4, LEN, field(1, LEN, keyId))]);
+  c.sendPeerDataOperationMessage = async pdo => { asked.push([pdo.peerDataOperationRequestType, pdo.syncdCollectionFatalRecoveryRequest.collectionName]); return 'RQ'; };
+  await c.syncAppState(['regular_low']); await c.syncAppState(['regular_low'], { snapshot: true });
+  assert.deepEqual(asked, [[8, 'regular_low']], 'once');
+  assert.equal(await c.requestAppStateRecovery('regular_low'), null);
+  await assert.rejects(c.requestAppStateRecovery('nothing'), /unknown app state collection/);
+
+  const index = Buffer.from(JSON.stringify(['pin_v1', `${LID}@lid`])), valueMac = crypto.randomBytes(32), hash = crypto.randomBytes(128);
+  const copy = version => Buffer.concat([field(1, LEN, field(1, INT, varint(version))), field(2, LEN, str('regular_low')),
+    field(3, LEN, Buffer.concat([field(1, LEN, Syncd.encodeSyncActionData({ index, value: { pinAction: { pinned: true } }, apiVersion: 5, timestampMs: 1 })), field(2, LEN, keyId), field(3, LEN, valueMac)])), field(4, LEN, hash)]);
+  await c._handleAppStateRecovery({ data: copy(4), compressed: false });
+  assert.equal(c.events('chat_pinned').length, 0, 'older than ours');
+  await c._handleAppStateRecovery({ data: zlib.gzipSync(copy(5)), compressed: true });
+  const state = c._appState.get('regular_low'), mac = crypto.createHmac('sha256', Sync.mutationKeys(keyData).indexKey).update(index).digest('base64');
+  assert.deepEqual([state.version, state.hash.equals(hash), state.indexValueMap[mac].valueMac.equals(valueMac)], [5, true, true]);
+  assert.deepEqual(c.events('chat_pinned').map(e => [e.jid, e.pinned, e.remote]), [[`${LID}@lid`, true, true]]);
+  assert.equal(c.events('app_state_sync').pop().collections.regular_low.recovery, true);
+  await c._handleAppStateRecovery({ data: copy(5), compressed: false });
+  assert.equal(c.events('chat_pinned').length, 1, 'ours is sound again');
 });

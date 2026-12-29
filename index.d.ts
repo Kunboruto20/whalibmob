@@ -1333,6 +1333,10 @@ export interface AppStateSyncResult {
     skipped?: number;
     snapshot?: boolean;
     macOk?: boolean;
+    /** The phone's own copy, asked for with `requestAppStateRecovery`. */
+    recovery?: boolean;
+    /** The server's error code, when it refused this collection. */
+    error?: string;
     /** `0` when the server had nothing new; only `applied` comes with it. */
     patches?: number;
     /** The key this collection could not be read without; nothing else is set then. */
@@ -2195,6 +2199,13 @@ export declare class WhalibmobClient extends EventEmitter {
   /** Pull pins/archives/mutes/stars/contact names changed elsewhere. */
   syncAppState(names?: string[] | null, opts?: { snapshot?: boolean }): Promise<AppStateSyncResult>;
   /**
+   * Linked devices only: ask the phone for its own copy of an app-state collection. Done by
+   * itself when the server's cannot be verified, once a day for each. Resolves with the
+   * request's id, or `null` when already asked today; the copy comes as an `app_state_sync`
+   * with `recovery: true`.
+   */
+  requestAppStateRecovery(name: string, opts?: { force?: boolean }): Promise<string | null>;
+  /**
    * Acknowledge a dirty bit so the server stops announcing it.
    *
    * Done for you on every `<ib><dirty>` the server sends; this is here for a
@@ -2345,7 +2356,7 @@ export declare class WhalibmobClient extends EventEmitter {
    */
   ensureTcTokenBeforeSend(tcJid: Jid, routingToJid: Jid): Promise<boolean>;
   sendPeerDataOperationMessage(pdo: any): Promise<any>;
-  requestPlaceholderResend(messageKey: any, msgData?: any): Promise<any>;
+  requestPlaceholderResend(messageKey: any, msgData?: any, waitMs?: number): Promise<any>;
   fetchMessageHistory(count: number, oldestMsgKey: any, oldestMsgTimestampMs: number): Promise<any>;
   sendWAMBuffer(wamBuffer: Buffer): Promise<any>;
 }
