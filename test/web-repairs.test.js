@@ -396,7 +396,7 @@ test('a send cut off by a lost connection goes out again on the next, once', asy
   const c = client(t); c._scheduleReconnect = () => {};
   const sent = c._sender._dispatchAndAck(out('S3'), 'S3', false, null), next = [];
   c._onClose();
-  c._socket = { sendNode: n => next.push(n) }; c._connected = true; c.emit('connected'); await pause(1);
+  c._socket = { sendNode: n => next.push(n) }; c._connected = true; c._settleReconnectWaiters(true); await pause(1);
   assert.deepEqual([c.out('message').length, next.map(n => n.attrs.id)], [1, ['S3']]);
   c._handleAck(new Node('ack', { class: 'message', id: 'S3', t: '9' })); assert.equal((await sent).t, '9');
 
