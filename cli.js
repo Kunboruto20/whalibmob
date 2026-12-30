@@ -859,6 +859,7 @@ const HELP = `
                                              send the chats, or continue a handover that stopped
     /link-confirm FILE|JSON                  confirm an approval with the companion's public proof
     /link-retire                             clear an approval whose companion never appeared
+    /link-remove ID|all                      unlink one companion, or every one
     /link-unlock                             show who holds the link-journal lock; break it on a y
 
     /help                                   show this help
@@ -1653,6 +1654,17 @@ async function linkCommand(cmd, p, line) {
         return;
       }
 
+      case '/link-remove': {
+        const which = (p[1] || '').toLowerCase().replace(/^#/, '');
+        if (p.length !== 2 || !(which === 'all' || /^[1-9]\d?$/.test(which))) {
+          return linkUsage('/link-remove ID|all', 'ID   the number /linked-devices shows, without the #', 'all  every companion of this number');
+        }
+        requirePrimary();
+        const { removed } = await _client.removeLinkedDevice(which === 'all' ? { all: true } : { deviceId: Number(which) });
+        out(removed.length ? 'unlinked  ' + removed.map(id => '#' + id).join(' ') : 'no companion linked');
+        return;
+      }
+
       case '/link-confirm': {
         const arg = line.replace(/^\S+\s*/, '');
         if (!arg) {
@@ -1833,6 +1845,7 @@ async function handleLine(line) {
       case '/link-status':
       case '/linked-devices':
       case '/link-retire':
+      case '/link-remove':
       case '/link-confirm':
       case '/link-bootstrap':
       case '/link-unlock':

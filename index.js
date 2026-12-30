@@ -208,7 +208,8 @@ const Signal = Object.assign({},
 const Primary = {
   MessageStore:  require('./lib/primary/MessageStore'),
   HistoryExport: require('./lib/primary/HistoryExport'),
-  Readiness:     require('./lib/primary/Readiness')
+  Readiness:     require('./lib/primary/Readiness'),
+  CompanionRequests: require('./lib/primary/CompanionRequests')
 };
 
 // lib/cli/ — the logic behind the command line's link commands (choosing

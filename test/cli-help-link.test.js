@@ -30,12 +30,13 @@ const LINK = [
   ['/link-status',      null],
   ['/linked-devices',   null],
   ['/link-retire',      null],
+  ['/link-remove',      /ID\|all/],
   ['/link-confirm',     /FILE\|JSON/],
   ['/link-bootstrap',   /\[--resume\]\s+\[--resend-uncertain\]/],
   ['/link-unlock',      null]
 ];
 
-test('HELP lists all nine link commands, each with its arguments', () => {
+test('HELP lists all ten link commands, each with its arguments', () => {
   const help = helpBlock();
   for (const [cmd, args] of LINK) {
     const line = helpLine(help, cmd);

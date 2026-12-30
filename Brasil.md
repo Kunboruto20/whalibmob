@@ -2150,6 +2150,7 @@ Cada passo, com a saída completa, está em [Vinculando o WhatsApp Web pela CLI]
 | `/link-bootstrap [--resume] [--resend-uncertain]` | Envia as conversas para um companion aprovado, ou continua uma entrega que parou. `--resume` continua depois do último passo aceito (inofensivo quando não há nenhum). `--resend-uncertain` também envia mais uma vez um passo cuja resposta nunca veio; sozinho, conta como um resume. Não existe reenvio às cegas. |
 | `/link-confirm ARQUIVO\|JSON` | Confirma uma aprovação com o JSON de prova pública do companion: um arquivo, ou o próprio JSON na linha. |
 | `/link-retire` | Limpa uma aprovação cujo companion nunca apareceu ou foi desconectado. Funciona quando a aprovação tem 5 minutos e o companion já sumiu da lista de dispositivos. |
+| `/link-remove ID\|all` | Desvincula um companion (`ID` como `/linked-devices` mostra, sem o `#`) ou todos, a partir deste telefone. |
 | `/link-unlock` | Mostra quem segura a trava do diário de vínculo e pergunta `[y/N]` antes de quebrá-la; Enter é não. Para uma trava deixada por um programa que não existe mais, cujo fim não pode ser provado daqui (outra máquina ou contêiner, um formato de trava antigo). |
 
 **O que o histórico cobre.** Só o que o armazenamento guardou desde que começou: desde o registro, para um número registrado aqui, ou desde a primeira vez que o armazenamento foi ligado, para qualquer outro. Ele guarda 100 mensagens por conversa e 20 000 no total, saindo as mais antigas primeiro. As perdas são informadas, e o shell pergunta `[y/N]` a menos que o armazenamento tenha guardado tudo desde o registro sem descartar nada.
@@ -2158,7 +2159,7 @@ Cada passo, com a saída completa, está em [Vinculando o WhatsApp Web pela CLI]
 
 **Limites.** Um segundo companion enquanto um ainda está vinculado não é suportado; o shell recusa logo de início. O vínculo fica `unconfirmed` a menos que o JSON de prova pública do companion seja reconciliado com `/link-confirm`; não se sabe de nenhum WhatsApp Web padrão que ofereça essa prova. Os motivos estão em [O que o Histórico Cobre](#o-que-o-histórico-cobre).
 
-**Vincular de novo.** Desconecte no Web (Menu → Desconectar); espere até que `/linked-devices` não o liste mais; rode `/link-retire` (5 minutos depois da aprovação, se sobrou uma retenção); rode `/link-code` de novo. O Web recebe o histórico de novo, com a mesma chave de app state. Veja [Vinculando de Novo](#vinculando-de-novo).
+**Vincular de novo.** `/link-remove ID` e depois `/link-code` de novo. Ou: desconecte no Web (Menu → Desconectar); espere até que `/linked-devices` não o liste mais; rode `/link-retire` (5 minutos depois da aprovação, se sobrou uma retenção); rode `/link-code` de novo. O Web recebe o histórico de novo, com a mesma chave de app state. Veja [Vinculando de Novo](#vinculando-de-novo).
 
 **Quando para no meio.** O `/link-status` diz o que fazer. `/link-bootstrap --resume` continua; `/link-bootstrap --resume --resend-uncertain` reenvia só um passo cuja resposta nunca veio; um passo que o WhatsApp recusou nunca é reenviado. O `/link-unlock` quebra a trava do diário de vínculo só quando você o roda: uma trava deixada por um processo morto na mesma máquina é recuperada sem ele, e qualquer outro dono é informado como ocupado, com quem a segura. Veja [Quando Algo Para no Meio](#quando-algo-para-no-meio).
 
@@ -2295,6 +2296,7 @@ Cada passo, com a saída completa, está em [Vinculando o WhatsApp Web pela CLI]
 | `/link-bootstrap [--resume] [--resend-uncertain]` | Envia as conversas, ou continua uma entrega que parou |
 | `/link-confirm ARQUIVO\|JSON` | Confirma uma aprovação com a prova pública do companion |
 | `/link-retire` | Limpa uma aprovação cujo companion nunca apareceu |
+| `/link-remove ID\|all` | Desvincula um companion, ou todos |
 | `/link-unlock` | Quebra uma trava do diário de vínculo deixada por um programa que não existe mais |
 | **Conexão** | |
 | `/connect <phone> [sms\|pair]` | Conecta ao WhatsApp — escolhe o método pelos arquivos de sessão quando não informado |
@@ -3605,9 +3607,35 @@ O armazenamento guarda o conteúdo das mensagens em disco, sem criptografia, em 
 - **Um novo vínculo sobre um app state que andou é recusado.** Veja [Vinculando de Novo](#vinculando-de-novo).
 - **A opção `delta` é experimental.** Ela põe o que chegou ao armazenamento depois do corte do histórico no bloco RECENT que segue todo histórico. O Web lê um bloco RECENT como mensagens mais antigas de conversas que já tem, então as mais novas nele não aparecem ali; elas chegam ao Web ao vivo, como qualquer mensagem depois que o companion está vinculado. A CLI nunca a usa.
 
+### O que o Telefone Responde Depois
+
+Um Web vinculado continua pedindo coisas ao seu telefone. Enquanto o shell (ou o seu cliente) está conectado, ele responde:
+
+| O Web pede | Ele recebe |
+|---|---|
+| **Uma chave de configurações** que nunca recebeu | A chave, quando foi este telefone que a criou. |
+| **Uma mensagem que não conseguiu abrir** | A mensagem de novo, do armazenamento. Uma apagada, expirada ou de visualização única não é enviada. |
+| **Mensagens mais antigas de uma conversa** | As anteriores à mais antiga que ele tem, até 500 por vez, e se ainda restam outras. |
+| **Uma cópia de configurações** cuja cópia no servidor não confere | A cópia do próprio telefone, quando toda ela pode ser lida de volta; senão, nada. |
+
+As mensagens vêm do armazenamento de mensagens, então sem ele (`--no-message-store`, ou um cliente sem `messageStore`) nada é respondido sobre elas. Só é atendido um companion **que este próprio telefone vinculou**: o número do dispositivo e a chave de identidade têm de ser os aprovados aqui. Não há nada para chamar.
+
+### Desvinculando pelo Telefone
+
+`/link-remove ID` desvincula um companion e `/link-remove all` todos; `ID` é o número que `/linked-devices` mostra. Está feito quando a lista de dispositivos do próprio WhatsApp não cita mais o companion. Uma aprovação ainda aberta para ele também é limpa, então um novo vínculo não precisa de `/link-retire` nem de espera.
+
+```
+wa +447949738354> /link-remove 12
+unlinked  #12
+```
+
+Na biblioteca: `await client.removeLinkedDevice({ deviceId: 12 })` ou `({ all: true })`, que resolve para `{ removed: [12] }`.
+
 ### Vinculando de Novo
 
 O Web pode ser vinculado de novo depois de desconectado, e recebe o histórico de novo. O shell chama isso de re-link, e ele reutiliza a chave de app state que compartilhou da primeira vez.
+
+O caminho curto é `/link-remove ID` aqui e depois `/link-code` com um código novo. Quando ele é desconectado no Web:
 
 1. Desconecte no Web (Menu → Desconectar).
 2. Espere até que `/linked-devices` não liste mais o companion (`no companion linked`).
@@ -3727,6 +3755,7 @@ const sent = await client.bootstrapPrimaryCompanion({ history: 'store' })
 | `listLinkedDevices()` | Os companions deste número, a partir de uma lista de dispositivos nova pedida ao servidor: `[{ deviceId, keyIndex }]`. O próprio celular (dispositivo 0) fica de fora. |
 | `getPrimaryLinkStatus()` | Só leitura: a lista de dispositivos nova mais o progresso não secreto do vínculo: `phase`, `confirmed`, `method` (`'code'` ou `'qr'`), `linkedAt`, `deviceId`, `bootstrapPhase`, `delivered` (o que o histórico entregue continha) e, depois que um bootstrap começou, `bootstrap.resumable`. |
 | `retireAbsentPrimaryLink({ timeoutMs, signal })` | O que o `/link-retire` roda. Abandona uma aprovação que nunca virou um dispositivo, pelo menos 5 minutos depois de enviada, e só quando duas listas novas do servidor batem com a lista de antes dela. Nunca remove um dispositivo nem reutiliza o key index que ela tinha reservado. Devolve `{ status: 'abandoned', operationId }`. |
+| `removeLinkedDevice({ deviceId } \| { all: true })` | O que o `/link-remove` roda. Desvincula um companion ou todos e resolve para `{ removed }` quando a lista de dispositivos não os cita mais. Recusa o próprio telefone, um id ausente (`PRIMARY_LINK_DEVICE_REQUIRED`) e um que não está vinculado (`PRIMARY_LINK_DEVICE_UNKNOWN`). |
 
 Um armazenamento iniciado pelo `init()` conta como ligado nesse momento (`origin: 'enabled'`). Para que o armazenamento conte como guardado "desde o registro", como a CLI faz, abra-o uma vez na hora do registro, logo depois de `verifyCode()` ter registrado o número e antes do seu primeiro `init()`:
 
@@ -5280,7 +5309,7 @@ O whalibmob implementa o ciclo de vida completo para evitar isso:
 | **Dois tokens** | O token que uma DM **carrega** é o que o contato emitiu para **nós** (chega em uma notificação `privacy_token`). O token que a biblioteca **emite** vai para o contato, para que ele possa nos escrever; emitir nunca nos dá um token para anexar. |
 | **Anexar no envio** | Toda mensagem direta (inclusive mensagens de protocolo, como apagar ou editar) carrega um `<tctoken>` para a stanza inteira — todos os dispositivos do destinatário — quando há um token vivo do contato registrado (janela deslizante de 28 dias), pela chave LID do contato. Sem ele, carrega um `<cstoken>`. Nada é buscado nem esperado antes do envio. |
 | **Emitindo o nosso** | Depois que uma DM sai, a biblioteca envia `<iq type='set' xmlns='privacy'>` emitindo o nosso token para o contato, no LID dele — na primeira vez, e depois uma vez por janela de 7 dias, com deduplicação em voo e sem esperar resposta. Só o horário da emissão é guardado; a resposta não traz token. |
-| **Notificação recebida** | Quando um contato emite um token para nós, o WhatsApp envia um `<notification type='privacy_token'>`. A biblioteca o guarda sob o LID do contato (`sender_lid`, ou o LID de `from`), sem nunca substituir um mais novo. |
+| **Notificação recebida** | Quando um contato emite um token para nós, o WhatsApp envia um `<notification type='privacy_token'>`. A biblioteca o guarda sob o LID do contato (`sender_lid`, ou o LID de `from`), sem nunca substituir um mais novo. Em uma sessão SMS, um token que não diz a própria hora tem a idade da notificação. |
 | **Reemissão por mudança de identidade** | Quando o servidor avisa que a chave de identidade de um contato mudou (uma notificação `encrypt` com `<identity>`), a biblioteca descarta todas as sessões e identidades guardadas daquele contato, reemite o nosso token com o horário da última emissão e dispara `identity_change`. |
 | **Recuperação do erro 463** | Se um envio falha com o erro 463, a biblioteca emite o nosso token, espera a resposta do servidor e, se houver um token daquele contato registrado, envia a mesma stanza mais uma vez com um id novo e com esse token. Sem nenhum registrado, ou se for recusado de novo, o envio rejeita com status `463`. |
 | **Expiração** | Os tokens usam uma janela deslizante de 4 buckets (4 × 7 dias = TTL de 28 dias). Um token expirado não é mais anexado; a limpeza diária remove a entrada quando a nossa própria emissão para aquele contato também expirou. |
@@ -5297,7 +5326,7 @@ O `nctSalt` é um segredo de 32 bytes da conta inteira e pertence ao telefone. �
 
 | Sessão | De onde vem o salt |
 |---|---|
-| **SMS (o telefone)** | Criado pela biblioteca no primeiro login e guardado no arquivo da sessão, então o cstoken sai desde a primeira mensagem. Nunca muda, e uma sessão criada por uma versão antiga ganha o seu no próximo login. Os dispositivos conectados o recebem com o histórico de uma nova conexão e uma vez pelo app state. |
+| **SMS (o telefone)** | Criado pela biblioteca no primeiro login e guardado no arquivo da sessão, então o cstoken sai desde a primeira mensagem. Nunca muda, e uma sessão criada por uma versão antiga ganha o seu no próximo login. Os dispositivos conectados o recebem com o histórico de uma nova conexão e uma vez pelo app state. Esse histórico também leva os tctokens guardados para as suas conversas. |
 | **QR / código de pareamento (um dispositivo conectado)** | Recebido do telefone, pelo app state ou em uma sincronização de histórico. Nunca é criado aqui: até ele chegar, nenhum cstoken é enviado. `nct_salt` (`{ bytes }`) dispara quando ele chega pelo app state. |
 
 Em uma sessão SMS o servidor decide pelas AB props da conta: `24941` em `0` desliga os cstokens, `24915` em `0` desliga a entrega do salt pelo app state, e `26897` é de quanto em quanto tempo, em segundos, ele é entregue de novo. Se uma mensagem é recusada com o erro 479 só enquanto leva um cstoken, ela é enviada mais uma vez sem ele, e nenhum cstoken sai até o programa reiniciar.
@@ -7556,6 +7585,8 @@ const settings = await client.getPushConfig()
 ## Transporte
 
 O whalibmob usa **Noise_XX_25519_AESGCM_SHA256** sobre TCP para `g.whatsapp.net:443` (um companion vinculado faz o mesmo handshake sobre um WebSocket, `wss://web.whatsapp.com/ws/chat`):
+
+Quando esse endereço não abre, uma sessão de telefone tenta o próximo: a porta 5222, depois `g-fallback.whatsapp.net` em 443 e 5222, depois um de `e1` a `e16.whatsapp.net`. O próximo começa assim que um falha, ou depois de 4 segundos ao lado de um que só está lento; o primeiro a abrir é usado, e tentado primeiro da próxima vez; um que abre mas fecha antes de o login terminar é tentado por último. Atrás de um proxy SOCKS é igual. A tentativa inteira ainda termina em 20 segundos.
 
 1. O cliente envia o `ClientHello` com uma chave pública X25519 efêmera.
 2. O servidor responde com o `ServerHello` (efêmera + estática criptografada + payload).

@@ -1002,7 +1002,7 @@ test('no message sends anyone to a command the CLI does not have', () => {
     assert.ok(text.length > 20000, 'the corpus is the whole vocabulary, not a sample');
     assert.ok(!text.includes('/link-reconcile'), 'the command that confirms a link is /link-confirm');
     // The commands of spec 6.9, plus the ones the CLI already has that the messages lean on.
-    const known = new Set(['/link-code', '/link-qr', '/link-invitations', '/link-status', '/linked-devices', '/link-retire', '/link-confirm', '/link-bootstrap', '/link-unlock',
+    const known = new Set(['/link-code', '/link-qr', '/link-invitations', '/link-status', '/linked-devices', '/link-retire', '/link-remove', '/link-confirm', '/link-bootstrap', '/link-unlock',
         '/connect', '/disconnect', '/reconnect', '/name', '/reg']);
     const named = new Set([...text.matchAll(/(?:^|[\s(])(\/[a-z][a-z-]*)/gm)].map(m => m[1]));
     assert.deepEqual([...named].filter(c => !known.has(c)), [], 'a command that does not exist');
@@ -1123,8 +1123,9 @@ test('an attempt that can never continue is shown with the way to start over, wh
 
 test('the steps people are told to take are ones this CLI can do', () => {
     assert.match(L.explainError('PRIMARY_MESSAGE_STORE_DISABLED').next, /without --no-message-store/);
-    // This tool cannot unlink a companion from the primary: it is logged out where it runs.
+    // Another companion goes either from here or where it runs.
     for (const e of [L.explainError('PRIMARY_BOOTSTRAP_EXISTING_COMPANIONS_UNSUPPORTED'), L.explainBlocker({ code: 'PRIMARY_BOOTSTRAP_EXISTING_COMPANIONS_UNSUPPORTED', detail: { companions: 2 } })]) {
+        assert.match(e.next, /\/link-remove ID\|all/);
         assert.match(e.next, /log out on that device/i);
         assert.match(e.next, /WhatsApp Web: Menu → Log out/);
         assert.match(e.next, /\/linked-devices/);

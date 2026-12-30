@@ -1913,6 +1913,11 @@ export declare class WhalibmobClient extends EventEmitter {
   /** Retire a >=5 minute pending transaction only after two exact baseline server lists. Never removes a device or reuses its reserved index. */
   retireAbsentPrimaryLink(options?: { timeoutMs?: number; signal?: AbortSignal }): Promise<{ status: 'abandoned'; operationId: string }>;
   /**
+   * Unlink one companion of this phone, or every one (`remove-companion-device`), and wait until WhatsApp's device
+   * list no longer names it. Its session and an approval still open for it go too, so it can be linked again at once.
+   */
+  removeLinkedDevice(which: ({ deviceId: number } | { all: true }) & { timeoutMs?: number; signal?: AbortSignal }): Promise<{ removed: number[] }>;
+  /**
    * Whether this primary can finish a link, found out before one is approved. It sends two read-only IQs, the account's
    * device list and a critical_block read with no patch, and reads the local key, app-state and history files and the
    * message store's snapshot (which sweeps expired disappearing messages out of the store, as taking one always does).
@@ -3138,6 +3143,7 @@ export declare const Primary: {
   MessageStore: LibModule;
   HistoryExport: LibModule;
   Readiness: LibModule;
+  CompanionRequests: LibModule;
 };
 
 /** One browser asking to link: its pairing requests collapsed to the newest. */
@@ -3231,7 +3237,7 @@ export type LinkUnlockResult =
 export interface LinkCommandsModule {
   /**
    * The commands the messages point to: `/link-code`, `/link-qr`, `/link-invitations`, `/link-status`,
-   * `/linked-devices`, `/link-retire`, `/link-confirm FILE|JSON`, `/link-bootstrap --resume` (also under `resend`, with
+   * `/linked-devices`, `/link-retire`, `/link-remove ID|all`, `/link-confirm FILE|JSON`, `/link-bootstrap --resume` (also under `resend`, with
    * `--resend-uncertain`) and `/link-unlock`, with the CLI's own `/connect`, `/disconnect`, `/reconnect`, `/reg` and `/name`.
    */
   COMMANDS: Readonly<Record<string, string>>;

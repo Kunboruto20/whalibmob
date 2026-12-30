@@ -682,15 +682,41 @@ The store holds message content on disk, unencrypted, in files only you can read
 #### Limits
 
 - **A message of a type the library does not decode** is kept exactly as it was received and handed over unchanged. Web reads it itself; what Web then shows is Web's doing.
-- **A second companion while one is still linked is not supported.** The history can only be handed to the first and only companion. `/link-code` and `/link-qr` check this first and refuse (`PRIMARY_BOOTSTRAP_EXISTING_COMPANIONS_UNSUPPORTED`) before anything is approved; log the first one out of Web (Menu → Log out), wait until `/linked-devices` no longer lists it, then link again.
+- **A second companion while one is still linked is not supported.** The history can only be handed to the first and only companion. `/link-code` and `/link-qr` check this first and refuse (`PRIMARY_BOOTSTRAP_EXISTING_COMPANIONS_UNSUPPORTED`) before anything is approved; unlink the first one (`/link-remove`, or log it out of Web), wait until `/linked-devices` no longer lists it, then link again.
 - **The binding stays "unconfirmed" unless a companion's public proof JSON is reconciled** with `/link-confirm FILE|JSON`. The proof is the companion's own signed binding between its device and your account; the JSON carries its public parts only, and `/link-confirm` checks both signatures and a fresh device list before it reports `confirmed`. Standard WhatsApp Web is not known to offer such a proof, so with an ordinary browser expect the binding to stay unconfirmed. That is not a failed link: `/linked-devices` shows the companion WhatsApp's device list reports. It means this program has not independently tied that device to the browser you approved.
 - **What Web does with it cannot be seen from here.** "Handed over" is the shell's claim, not "Web finished loading".
 - **A re-link over app-state that moved on is refused.** See [Linking Again](#linking-again).
 - **The `delta` option is experimental.** It puts what reached the store after the history was cut into the RECENT chunk that follows every history. Web reads a RECENT chunk as older messages for chats it already holds, so newer ones in it are not shown there; they reach Web live, as any message does once the companion is linked. The CLI never uses it.
 
+### What the Phone Answers Afterwards
+
+A linked Web goes on asking its phone for things. While the shell (or your client) is connected, it answers:
+
+| Web asks for | It gets |
+|---|---|
+| **A settings key** it was never given | The key, when this phone made it. |
+| **A message it could not open** | The message again, from the store. A revoked, expired or view-once one is not sent. |
+| **Older messages of a chat** | The ones before the oldest it has, up to 500 at a time, and whether more are left. |
+| **A copy of settings** the server's copy of which does not add up | The phone's own copy, when all of it can be read back; otherwise nothing. |
+
+Messages come from the [message store](#what-the-history-covers), so without it (`--no-message-store`, or a client without `messageStore`) nothing is answered for them. Only a companion **this phone linked itself** is answered: its device number and its identity key have to be the ones approved here. There is nothing to call.
+
+### Unlinking from the Phone
+
+`/link-remove ID` unlinks one companion and `/link-remove all` every one; `ID` is the number `/linked-devices` shows. It is done when WhatsApp's own device list no longer names the companion. An approval still open for it is cleared too, so a new link needs no `/link-retire` and no wait.
+
+```
+wa +447949738354> /link-remove 12
+unlinked  #12
+```
+
+In the library: `await client.removeLinkedDevice({ deviceId: 12 })` or `({ all: true })`, which resolves to `{ removed: [12] }`.
+
 ### Linking Again
 
 Web can be linked again after it has been logged out, and gets the history again. The shell calls it a re-link, and it reuses the app-state key it shared the first time.
+
+The short way is `/link-remove ID` here, then `/link-code` with a new code. When it is logged out on Web instead:
 
 1. Log out on Web (Menu → Log out).
 2. Wait until `/linked-devices` no longer lists the companion (`no companion linked`).
@@ -810,6 +836,7 @@ const sent = await client.bootstrapPrimaryCompanion({ history: 'store' })
 | `listLinkedDevices()` | This number's companions, from a fresh device list asked of the server: `[{ deviceId, keyIndex }]`. The phone itself (device 0) is left out. |
 | `getPrimaryLinkStatus()` | Read-only: the fresh device list plus the link's non-secret progress: `phase`, `confirmed`, `method` (`'code'` or `'qr'`), `linkedAt`, `deviceId`, `bootstrapPhase`, `delivered` (what the history handed over held) and, once a bootstrap has started, `bootstrap.resumable`. |
 | `retireAbsentPrimaryLink({ timeoutMs, signal })` | What `/link-retire` runs. Abandons an approval that never became a device, at least 5 minutes after it was sent, and only once two fresh server lists match the list from before it. Never removes a device or reuses the key index it had reserved. Returns `{ status: 'abandoned', operationId }`. |
+| `removeLinkedDevice({ deviceId } \| { all: true })` | What `/link-remove` runs. Unlinks one companion or every one and resolves to `{ removed }` once the device list no longer names them. Refuses the phone itself, a missing id (`PRIMARY_LINK_DEVICE_REQUIRED`) and one that is not linked (`PRIMARY_LINK_DEVICE_UNKNOWN`). |
 
 A store started by `init()` counts as switched on at that moment (`origin: 'enabled'`). To have the store count as kept "since registration", as the CLI does, open it once at registration time, right after `verifyCode()` has registered the number and before its first `init()`:
 

@@ -362,6 +362,34 @@ test('the history hands over the salt of the phone, and only the first chunk doe
     assert.deepEqual(recentOf(sent[2]), EMPTY_RECENT);
 });
 
+test('the companion is remembered for what it asks later, whatever is approved after it', async t => {
+    const f = await bootstrapFixture(t);
+    await f.client.bootstrapPrimaryCompanion({ history: async () => snapshot() });
+    const peer = f.identity.public.subarray(-32).toString('base64');
+    assert.deepEqual(journal(f).companion, { deviceId: 7, keyIndex: 1, peer });
+    f.client._primaryLinking.journal.update(s => { s.transaction = { id: crypto.randomUUID(), method: 'qr', phase: 'exchange', startedAt: 1 }; });
+    assert.deepEqual(journal(f).companion, { deviceId: 7, keyIndex: 1, peer });
+    assert.throws(() => f.client._primaryLinking.journal.update(s => { s.companion.peer = 'AAAA'; }), 'a damaged record is refused');
+});
+
+test('once a companion is approved the phone reads its own device list again', async t => {
+    const f = await fixture(t), dropped = [];
+    f.client._devMgr = { clearCache: keys => dropped.push(keys) };
+    await f.client.approveCompanionCode(f.code, { invitationId: f.invitation.id });
+    assert.deepEqual(dropped, [[PHONE, 'lid:1234567890']]);
+});
+
+test('the history carries the tokens held for its chats', async t => {
+    const f = await bootstrapFixture(t), token = crypto.randomBytes(12), now = Math.floor(Date.now() / 1000);
+    const { TcTokenStore } = require('../lib/messages/TcTokenStore');
+    f.client._tcTokenStore = new TcTokenStore(path.join(f.dir, 'tokens.json'));
+    f.client._tcTokenStore.setToken('111@lid', token, now);
+    const snap = snapshot({ seq: 1, chats: [{ id: ANA, conversationTimestamp: T, unreadCount: 0, pnJid: ANA, lidJid: '111@lid' }], records: { [ANA]: [rec('A1', 1, T)] } });
+    await f.client.bootstrapPrimaryCompanion({ history: async () => snap });
+    const [chat] = decodeHistorySync(zlib.inflateSync(payloadOf(notificationOf(messages(f)[1])))).conversations;
+    assert.deepEqual([chat.tcToken, chat.tcTokenTimestamp], [token, now]);
+});
+
 test('store history is delivered inline with the recorded chats', async t => {
     const f = await bootstrapFixture(t);
     const snap = snapshot({ seq: 7,

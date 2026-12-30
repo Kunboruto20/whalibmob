@@ -1208,6 +1208,7 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/link-bootstrap [--resume] [--resend-uncertain]` | Send the chats to an approved companion, or continue a handover that stopped. `--resume` continues after the last accepted step (harmless when there is none). `--resend-uncertain` also sends once more a step whose reply never came; on its own it counts as a resume. There is no blind resend. |
 | `/link-confirm FILE\|JSON` | Confirm an approval with the companion's public proof JSON: a file, or the JSON itself on the line. |
 | `/link-retire` | Clear an approval whose companion never appeared or has been logged out. Works once the approval is 5 minutes old and the companion is gone from the device list. |
+| `/link-remove ID\|all` | Unlink one companion (`ID` as `/linked-devices` shows it, without the `#`) or every one, from this phone. |
 | `/link-unlock` | Show who holds the link journal's lock and ask `[y/N]` before breaking it; Enter is no. For a lock left by a program that is gone, which cannot be proven gone from here (another machine or container, an older lock format). |
 
 **What the history covers.** Only what the store kept since it began: since registration for a number registered here, or since the store was first switched on for any other. It keeps 100 messages per chat and 20 000 in all, oldest first out. Losses are reported, and the shell asks `[y/N]` unless the store has kept everything since registration and dropped nothing.
@@ -1216,7 +1217,7 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 
 **Limits.** A second companion while one is still linked is not supported; the shell refuses up front. The binding stays `unconfirmed` unless the companion's public proof JSON is reconciled with `/link-confirm`; standard WhatsApp Web is not known to offer such a proof. The reasons are in [What the History Covers](linking.md#what-the-history-covers).
 
-**Linking again.** Log out on Web (Menu → Log out); wait until `/linked-devices` no longer lists it; run `/link-retire` (5 minutes after the approval, if a hold is left over); run `/link-code` again. Web gets the history again, with the same app-state key. See [Linking Again](linking.md#linking-again).
+**Linking again.** `/link-remove ID`, then `/link-code` again. Or: log out on Web (Menu → Log out); wait until `/linked-devices` no longer lists it; run `/link-retire` (5 minutes after the approval, if a hold is left over); run `/link-code` again. Web gets the history again, with the same app-state key. See [Linking Again](linking.md#linking-again).
 
 **When it stops part-way.** `/link-status` says what to do. `/link-bootstrap --resume` continues; `/link-bootstrap --resume --resend-uncertain` resends only a step whose reply never came; a step WhatsApp refused is never resent. `/link-unlock` breaks the lock on the link journal only when you run it: a lock left by a dead process on the same machine is recovered without it, and any other holder is reported as busy, with who holds it. See [When Something Stops Part-Way](linking.md#when-something-stops-part-way).
 
@@ -1353,6 +1354,7 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/link-bootstrap [--resume] [--resend-uncertain]` | Send the chats, or continue a handover that stopped |
 | `/link-confirm FILE\|JSON` | Confirm an approval with the companion's public proof |
 | `/link-retire` | Clear an approval whose companion never appeared |
+| `/link-remove ID\|all` | Unlink one companion, or every one |
 | `/link-unlock` | Break a link-journal lock left by a program that is gone |
 | **Connection** | |
 | `/connect <phone> [sms\|pair]` | Connect to WhatsApp — picks the method from the session files when unset |

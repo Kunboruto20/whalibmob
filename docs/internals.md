@@ -8,6 +8,8 @@
 
 whalibmob uses **Noise_XX_25519_AESGCM_SHA256** over TCP to `g.whatsapp.net:443` (a linked companion runs the same handshake over a WebSocket, `wss://web.whatsapp.com/ws/chat`):
 
+When that address does not open, a phone session tries the next one: port 5222, then `g-fallback.whatsapp.net` on 443 and 5222, then one of `e1` to `e16.whatsapp.net`. The next is started as soon as one fails, or after 4 seconds beside one that is only slow; the first to open is used, and tried first the next time; one that opens but closes before the login is through is tried last. Behind a SOCKS proxy it is the same. The whole attempt still ends after 20 seconds.
+
 1. Client sends `ClientHello` with an ephemeral X25519 public key.
 2. Server replies `ServerHello` (ephemeral + encrypted static + payload).
 3. Three DH steps (EE, ES, SE) derive the final session keys.
