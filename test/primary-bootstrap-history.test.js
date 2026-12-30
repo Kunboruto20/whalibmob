@@ -31,6 +31,7 @@ const { decodeFields, decodeMessageContainer, field, varint, WIRE_LEN, WIRE_VARI
 const SyncdProto = require('../lib/appstate/SyncdProto');
 const Bootstrap = require('../lib/PrimaryBootstrap');
 const { INLINE_MAX, buildHistorySync } = require('../lib/primary/HistoryExport');
+const { decodeHistorySync } = require('../lib/HistorySyncHandler');
 const { type } = require('./helpers/history-proto');
 
 const PHONE = '15550000123';
@@ -349,6 +350,16 @@ test('empty history in first mode sends the live-validated bytes', async t => {
     assert.deepEqual(recentOf(sent[2]), EMPTY_RECENT);
     assert.equal(journal(f).transaction.bootstrap.phase, 'sent');
     assert.equal(fs.existsSync(outboxFile(f)), false, 'nothing is left pinned once it is sent');
+});
+
+test('the history hands over the salt of the phone, and only the first chunk does', async t => {
+    const f = await bootstrapFixture(t);
+    const salt = crypto.randomBytes(32);
+    f.client._store.nctSalt = salt.toString('base64');
+    await f.client.bootstrapPrimaryCompanion({ history: async () => snapshot() });
+    const sent = messages(f);
+    assert.deepEqual(decodeHistorySync(zlib.inflateSync(payloadOf(notificationOf(sent[1])))).nctSalt, salt);
+    assert.deepEqual(recentOf(sent[2]), EMPTY_RECENT);
 });
 
 test('store history is delivered inline with the recorded chats', async t => {

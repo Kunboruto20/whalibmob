@@ -614,13 +614,22 @@ whalibmob implements the full lifecycle to prevent this:
 
 Token storage uses the **LID JID** of the contact (e.g. `112345678901234@lid`) as the key — never the phone-number JID — matching WhatsApp's internal convention.
 
-**cstoken — the companion fallback.** When there is no `<tctoken>` for a recipient, the genuine client attaches a `<cstoken>` instead. Unlike a tctoken it is not granted per contact; it is computed locally:
+**cstoken — the fallback.** When there is no `<tctoken>` for a recipient, the genuine client attaches a `<cstoken>` instead. Unlike a tctoken it is not granted per contact; it is computed locally:
 
 ```
 cstoken = HMAC-SHA256(nctSalt, recipient-LID)
 ```
 
-The `nctSalt` is an account-wide secret the server distributes over app state and in a history sync, so only a **companion (QR / pairing-code) session** ever holds one — a primary (SMS) session has none and sends no cstoken, exactly as the real primary does until it has minted its own. The salt is kept on the session, and `nct_salt` (`{ bytes }`) fires when it arrives over app state; from then on, any DM without a tctoken carries a `<cstoken>` derived for that recipient's LID, when that LID is known. Like the rest of this section it is fully automatic — there is nothing to call.
+The `nctSalt` is an account-wide secret of 32 bytes that belongs to the phone. The recipient's LID has to be known; a recipient we have no LID for gets no `<cstoken>`.
+
+| Session | Where the salt comes from |
+|---|---|
+| **SMS (the phone)** | Made by the library at the first login and kept in the session file, so a cstoken goes out from the first message. It never changes, and a session created by an older version gets one at its next login. Linked devices receive it with the history of a new link, and once over app state. |
+| **QR / pairing code (a linked device)** | Received from the phone, over app state or in a history sync. Never made here: until it arrives, no cstoken is sent. `nct_salt` (`{ bytes }`) fires when it arrives over app state. |
+
+On an SMS session the server has a say through the account's AB props: `24941` set to `0` stops cstokens, `24915` set to `0` stops giving the salt over app state, and `26897` is how often, in seconds, it is given again. If a message is refused with error 479 only as long as it carries a cstoken, it is sent once more without, and no more cstokens go out until the program restarts.
+
+Like the rest of this section it is fully automatic — there is nothing to call.
 
 <a id="account-restriction"></a>
 

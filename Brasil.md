@@ -5287,13 +5287,22 @@ O whalibmob implementa o ciclo de vida completo para evitar isso:
 
 O armazenamento do token usa o **JID LID** do contato (ex.: `112345678901234@lid`) como chave — nunca o JID do número de telefone — seguindo a convenção interna do WhatsApp.
 
-**cstoken — o recurso do companion.** Quando não há `<tctoken>` para um destinatário, o cliente genuíno anexa um `<cstoken>`. Ao contrário do tctoken, ele não é concedido por contato; é calculado localmente:
+**cstoken — o recurso alternativo.** Quando não há `<tctoken>` para um destinatário, o cliente genuíno anexa um `<cstoken>`. Ao contrário do tctoken, ele não é concedido por contato; é calculado localmente:
 
 ```
 cstoken = HMAC-SHA256(nctSalt, LID-do-destinatário)
 ```
 
-O `nctSalt` é um segredo da conta inteira que o servidor distribui pelo app state e em uma sincronização de histórico, então só uma **sessão companion (QR / código de pareamento)** o possui — uma sessão primária (SMS) não tem nenhum e não envia cstoken. O salt fica guardado na sessão, e `nct_salt` (`{ bytes }`) dispara quando ele chega pelo app state; a partir daí, toda DM sem tctoken carrega um `<cstoken>` derivado do LID daquele destinatário, quando esse LID é conhecido. Como o resto desta seção, é totalmente automático — não há nada para chamar.
+O `nctSalt` é um segredo de 32 bytes da conta inteira e pertence ao telefone. É preciso conhecer o LID do destinatário; sem ele, nenhum `<cstoken>` é enviado.
+
+| Sessão | De onde vem o salt |
+|---|---|
+| **SMS (o telefone)** | Criado pela biblioteca no primeiro login e guardado no arquivo da sessão, então o cstoken sai desde a primeira mensagem. Nunca muda, e uma sessão criada por uma versão antiga ganha o seu no próximo login. Os dispositivos conectados o recebem com o histórico de uma nova conexão e uma vez pelo app state. |
+| **QR / código de pareamento (um dispositivo conectado)** | Recebido do telefone, pelo app state ou em uma sincronização de histórico. Nunca é criado aqui: até ele chegar, nenhum cstoken é enviado. `nct_salt` (`{ bytes }`) dispara quando ele chega pelo app state. |
+
+Em uma sessão SMS o servidor decide pelas AB props da conta: `24941` em `0` desliga os cstokens, `24915` em `0` desliga a entrega do salt pelo app state, e `26897` é de quanto em quanto tempo, em segundos, ele é entregue de novo. Se uma mensagem é recusada com o erro 479 só enquanto leva um cstoken, ela é enviada mais uma vez sem ele, e nenhum cstoken sai até o programa reiniciar.
+
+Como o resto desta seção, é totalmente automático — não há nada para chamar.
 
 <a id="account-restriction"></a>
 
