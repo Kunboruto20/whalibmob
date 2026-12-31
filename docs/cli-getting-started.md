@@ -45,16 +45,19 @@ wa registration --request-code 919634847671 --method email_otp
 
 **Flash call** sends no code anywhere. WhatsApp rings the number from a
 one-time number and drops the call before it can be answered, and the
-verification code *is* that number — its last 6 digits. The official Android app
-reads them out of the call log; here the person holding the phone reads the
-missed call instead and types them:
+verification code *is* in that number, among its last digits. The official Android
+app reads them out of the call log; here the person holding the phone reads the
+missed call instead and types **the whole number**, country code included:
 
 ```sh
-# phone shows a missed call from +40 21 555 123456
-wa registration --register 919634847671 --code 123456
+# phone shows a missed call from +1 229 555 0123
+wa registration --register 919634847671 --code 12295550123
 ```
 
-Pasting the whole number works too — only its last six digits are sent. Do not
+whalibmob takes the code out of it. How many digits that is differs from call to
+call, and the server says so when it accepts the request (`cli_match_length`, seven
+in the example), so do not pick them out yourself. If WhatsApp answers `mismatch`,
+one other reading of the same number is tried, after the wait it asks for. Do not
 answer the call; it hangs up on its own, and answering it does not verify
 anything.
 
@@ -72,8 +75,8 @@ Three things to know before choosing it:
 - **The caller ID has to be visible.** A carrier that withholds the calling
   number leaves nothing to read.
 
-When the server names another code length, that one is used instead of six. Set
-`WA_FLASH_CODE_LEN` to override both.
+When the server does not say how many digits count, the last six are used. Set
+`WA_FLASH_CODE_LEN` to choose the number of digits yourself; nothing else is tried then.
 
 **Email OTP** sends a 6-digit verification code to the email address that the
 phone number's WhatsApp account has associated. This method only works when the

@@ -555,16 +555,19 @@ wa registration --request-code 919634847671 --method email_otp
 
 A **flash call** não envia código nenhum para lugar algum. O WhatsApp liga para o número a partir de
 um número descartável e derruba a chamada antes que ela possa ser atendida, e o código de
-verificação *é* aquele número — os seus últimos 6 dígitos. O app oficial do Android
+verificação *está* naquele número, entre os seus últimos dígitos. O app oficial do Android
 os lê do registro de chamadas; aqui, quem está com o celular na mão lê a chamada
-perdida e digita os dígitos:
+perdida e digita **o número inteiro**, com o código do país:
 
 ```sh
-# phone shows a missed call from +40 21 555 123456
-wa registration --register 919634847671 --code 123456
+# o celular mostra uma chamada perdida de +1 229 555 0123
+wa registration --register 919634847671 --code 12295550123
 ```
 
-Colar o número inteiro também funciona — apenas os seis últimos dígitos são enviados. Não
+O whalibmob tira o código dali. A quantidade de dígitos muda de uma chamada para outra, e o
+servidor a informa ao aceitar o pedido (`cli_match_length`, sete no exemplo), então não os
+separe você mesmo. Se o WhatsApp responder `mismatch`, uma outra leitura do mesmo número é
+tentada, depois da espera que ele pede. Não
 atenda a chamada; ela se encerra sozinha, e atendê-la não verifica
 nada.
 
@@ -582,8 +585,8 @@ Três coisas para saber antes de escolher esse método:
 - **O identificador de chamadas precisa estar visível.** Uma operadora que oculta o número de origem
   não deixa nada para ser lido.
 
-Quando o servidor informa outro comprimento de código, ele é usado no lugar de seis. Defina
-`WA_FLASH_CODE_LEN` para sobrescrever os dois.
+Quando o servidor não informa quantos dígitos contam, são usados os seis últimos. Defina
+`WA_FLASH_CODE_LEN` para escolher você mesmo a quantidade; nada mais é tentado nesse caso.
 
 **E-mail OTP** envia um código de verificação de 6 dígitos para o endereço de e-mail que a
 conta WhatsApp daquele número tem associado. Esse método só funciona se o número já tiver um
