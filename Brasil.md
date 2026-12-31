@@ -555,14 +555,16 @@ wa registration --request-code 919634847671 --method email_otp
 
 A **flash call** não envia código nenhum para lugar algum. O WhatsApp liga para o número a partir de
 um número descartável e derruba a chamada antes que ela possa ser atendida, e o código de
-verificação *é* aquele número — os seus últimos 6 dígitos. Não atenda a chamada; ela se encerra
+verificação *é* aquele número — os seus últimos dígitos, 6 ou 7: o servidor diz quantos ao aceitar o
+pedido (`cli_match_length`), e o `wa` pede essa quantidade. Não atenda a chamada; ela se encerra
 sozinha, e atendê-la não verifica nada.
 
 **É preciso confirmar na hora.** O servidor dá pouco tempo a uma flash call (`flash_timeout`, 36
 segundos nas respostas vistas), contado do pedido e não da chamada. Por isso o `wa` fica no prompt
 depois de pedir, e há dois caminhos:
 
-- **À mão:** digite o número inteiro que ligou, mais nada, e aperte enter.
+- **À mão:** digite os últimos dígitos que ele pede, ou o número inteiro que ligou, mais nada, e
+  aperte enter.
 - **Sozinho, no Termux do celular que toca:** o `wa` acompanha o registro de chamadas e confirma
   quando o número anunciado aparece nele. Isso pede o app Termux:API, o pacote `termux-api` e a
   permissão do registro de chamadas. Prepare antes de pedir o código:
@@ -596,7 +598,7 @@ Três coisas para saber antes de escolher esse método:
 - **O identificador de chamadas precisa estar visível.** Uma operadora que oculta o número de origem
   não deixa nada para ser lido.
 
-Quando o servidor informa outro comprimento de código, ele é usado no lugar de seis. Defina
+Quando o servidor não diz quantos dígitos, são usados os seis últimos. Defina
 `WA_FLASH_CODE_LEN` para sobrescrever os dois.
 
 **E-mail OTP** envia um código de verificação de 6 dígitos para o endereço de e-mail que a

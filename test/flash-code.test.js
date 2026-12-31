@@ -127,9 +127,18 @@ const PHONE = '40711111111';
 const kept = (reply) => ({ codeMethod: 'flash', flashCliFilter: reply.cli_filter, flashCliPrefix: reply.cli_prefix,
   flashMatchLength: Number(reply.cli_match_length), flashCodeLength: reply.length });
 
-test('the code is the last six digits, however many follow the prefix', () => {
+test('the code is as many last digits as cli_match_length says', () => {
   assert.equal(codeForSubmission(kept(SPAIN), '+34 657 767 740'), '767740');
-  assert.equal(codeForSubmission(kept(USA), '+1 229 755 0405'), '550405');
+  for (const typed of ['+1 229 755 0405', '12297550405', '2297550405', '7550405']) {
+    assert.equal(codeForSubmission(kept(USA), typed), '7550405', typed);
+  }
+  assert.equal(codeForSubmission(kept(USA), '+12297550405', { flashCodeLen: 6 }), '550405', 'unless a length is set by hand');
+});
+
+test('the prefix coming back in the last digits does not cut them, typed whole or not', () => {
+  for (const [n, code] of [['12292297550', '2297550'], ['12297522940', '7522940'], ['7229401', '7229401']]) {
+    assert.equal(codeForSubmission(kept(USA), n), code, n);
+  }
 });
 
 test('the calling number is known by its prefix and the digits after it', () => {
@@ -176,7 +185,7 @@ const material = () => {
 const ENV = { WA_ALLOW_FOREIGN_APK: '1', WA_FCM_PUSH: '0', WA_REG_PACING: '0', WA_VERSION: '2.26.49.78' };
 const UNSET = ['WA_FRIDA_HOST', 'SOCKS_PROXY', 'TOR_PROXY', 'WA_FLASH_CODE_LEN'];
 
-async function register(answer, { age = 0, typed = '+34657767740', method = 'flash' } = {}) {
+async function register(answer, { age = 0, typed = '+34657767740', method = 'flash', slowLog = 0 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flash-')), file = path.join(dir, 'material.json'), session = path.join(dir, 's.json');
   fs.writeFileSync(file, material());
   const env = { ...ENV, WA_ANDROID_APK_MATERIAL: file, ...Object.fromEntries(UNSET.map((k) => [k, undefined])) };
@@ -191,14 +200,17 @@ async function register(answer, { age = 0, typed = '+34657767740', method = 'fla
       let body = { status: 'ok', login: PHONE };
       if (o.path.startsWith('/v2/code')) body = { ...SPAIN, method, login: PHONE };
       if (o.path.startsWith('/v2/register')) { codes.push(new URLSearchParams(o.path.split('?')[1]).get('code')); body = { login: PHONE, ...answer }; }
-      res.emit('data', Buffer.from(JSON.stringify(body))); res.emit('end');
+      setTimeout(() => { res.emit('data', Buffer.from(JSON.stringify(body))); res.emit('end'); },
+        asked && o.path.startsWith('/v2/client_log') ? slowLog : 0);
     });
     return req;
   };
+  let asked = false;
   put(env);
   try {
     const store = createNewStore(PHONE, { device: 'samsung-a56' });
     await Registration.requestSmsCode(store, method);
+    asked = true;
     if (store.flashSentAt) store.flashSentAt -= age * 1000;
     saveStore(store, session);
     const again = loadStore(session);
@@ -227,6 +239,13 @@ test('a refusal says that the code was late, and only when it was', async () => 
   assert.doesNotMatch((await register(NO, { age: 8 })).error.message, /after the call was asked for/);
 });
 
+test('a slow report does not hold a flash code back', async () => {
+  const from = Date.now();
+  const r = await register(NO, { slowLog: 3000 });
+  assert.deepEqual(r.codes, ['767740']);
+  assert.ok(Date.now() - from < 2500, 'took ' + (Date.now() - from) + ' ms');
+});
+
 test('a number that is not the announced one is warned about', async () => {
   assert.match((await register(NO, { typed: '+34658767740' })).said, /holding 657/);
 });
@@ -242,7 +261,7 @@ test('an SMS code goes out as typed and its refusal reads as before', async () =
 
 // Runs the real CLI against a server giving the Spanish reply; `calls` is what
 // termux-call-log prints once the call has come, `type` what the person types.
-function cli({ calls, type }) {
+function cli({ calls, type, reply = SPAIN }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flash-cli-')), at = (f) => path.join(dir, f);
   fs.writeFileSync(at('material.json'), material());
   fs.writeFileSync(at('mock.js'), `
@@ -250,7 +269,7 @@ function cli({ calls, type }) {
     https.request = (o, cb) => { const q = new EventEmitter(); q.setTimeout = () => q; q.destroy = () => {}; q.write = () => {};
       q.end = () => setImmediate(() => { const r = new EventEmitter(); r.statusCode = 200; r.headers = {}; cb(r);
         let b = { status: 'ok', login: '${PHONE}' };
-        if (o.path.startsWith('/v2/code')) { b = ${JSON.stringify(SPAIN)}; setTimeout(() => fs.writeFileSync(${JSON.stringify(at('rang'))}, ''), 300); }
+        if (o.path.startsWith('/v2/code')) { b = ${JSON.stringify(reply)}; setTimeout(() => fs.writeFileSync(${JSON.stringify(at('rang'))}, ''), 300); }
         if (o.path.startsWith('/v2/register')) fs.appendFileSync(${JSON.stringify(at('codes'))}, new URLSearchParams(o.path.split('?')[1]).get('code') + '\\n');
         r.emit('data', Buffer.from(JSON.stringify(b))); r.emit('end'); }); return q; };`);
   const env = { ...process.env, ...ENV, HOME: dir, WA_OS: 'android', WA_DEVICE: 'samsung-a56', WA_ANDROID_APK_MATERIAL: at('material.json'),
@@ -282,6 +301,13 @@ test('wa takes the bare number at its prompt', { skip: process.platform === 'win
   assert.deepEqual(r.codes, ['767740'], r.text);
   assert.match(r.text, /registered {2}session saved/);
   assert.match(r.text, /allows about 3\ds more/);
+  assert.match(r.text, /LAST 6 DIGITS/);
+});
+
+test('wa asks again when too few digits were typed, and sends nothing', { skip: process.platform === 'win32' }, async () => {
+  const r = await cli({ reply: USA, type: '550405\n7550405' });
+  assert.deepEqual(r.codes, ['7550405'], r.text);
+  assert.match(r.text, /LAST 7 DIGITS[\s\S]*that is 6 digits, WhatsApp wants the last 7/);
 });
 
 test('wa confirms by itself when the phone\'s call log shows the call', { skip: process.platform === 'win32' }, async () => {
