@@ -8,8 +8,8 @@ const assert = require('node:assert/strict');
 const { applyFlashFilter, flashCodeFromCallerId, codeForSubmission } =
   require('../lib/Registration')._verify;
 
-// From a live flash /code reply, without its cli_match_length: six digits are
-// all that is left to go by. The server refused them for this number.
+// The real values captured from a live flash /code reply, before the reply was
+// known to say how many digits follow the prefix.
 const LIVE = {
   caller: '+39 373 9799312',
   filter: '(.*)373(.*)',
@@ -36,7 +36,7 @@ test('the code is taken from the last capture group, not an earlier one', () => 
 
 // ─── flashCodeFromCallerId with the server filter ────────────────────────────
 
-test('with a filter and a length alone it is the last six of what follows the prefix', () => {
+test('the live case lands on the code the server expects, not a blind last six', () => {
   assert.equal(
     flashCodeFromCallerId(LIVE.caller, { length: LIVE.length, filter: LIVE.filter }),
     LIVE.code
@@ -104,122 +104,188 @@ test('method from opts overrides the session', () => {
   );
 });
 
-// ─── cli_match_length: how many digits of the number count ───────────────────
+// ─── the number the reply announces ──────────────────────────────────────────
 
 const crypto = require('node:crypto');
 const https  = require('node:https');
 const fs     = require('node:fs');
 const os     = require('node:os');
 const path   = require('node:path');
+const { spawn } = require('node:child_process');
 const { EventEmitter } = require('node:events');
 
 const Registration = require('../lib/Registration');
+const FlashCall    = require('../lib/cli/flashCall');
 const { createNewStore, saveStore, loadStore } = require('../lib/Store');
-const { flashCodeCandidates } = Registration._verify;
+const { isFlashCaller } = Registration;
 
-// A live reply, as it came. The call was from +1 229 755 0405.
-const REPLY = { cli_cc: '1', cli_filter: '(.*)229(.*)', cli_match_length: '7', cli_prefix: '229',
-  flash_timeout: 36, flash_type: 1, flash_wait: 604, length: 6, method: 'flash', status: 'sent' };
-const CALLER = '12297550405';
-const PHONE  = '40711111111';
-const flash  = (over) => ({ codeMethod: 'flash', flashCliFilter: '(.*)229(.*)', flashCodeLength: 6, flashMatchLength: 7, ...over });
+// Two live replies, as they came, with the number that called.
+const SPAIN = { cli_cc: '34', cli_filter: '(.*)465(.*)', cli_match_length: '6', cli_prefix: '657',
+  flash_timeout: 36, flash_type: 1, flash_wait: 3605, length: 6, method: 'flash', status: 'sent' };
+const USA = { ...SPAIN, cli_cc: '1', cli_filter: '(.*)229(.*)', cli_match_length: '7', cli_prefix: '229', flash_wait: 604 };
+const PHONE = '40711111111';
+const kept = (reply) => ({ codeMethod: 'flash', flashCliFilter: reply.cli_filter, flashCliPrefix: reply.cli_prefix,
+  flashMatchLength: Number(reply.cli_match_length), flashCodeLength: reply.length });
 
-test('the server says seven digits count, so seven are sent and not the last six', () => {
-  for (const typed of [CALLER, '+1 229 755 0405', '(229) 755-0405', '0012297550405', '7550405']) {
-    assert.equal(codeForSubmission(flash(), typed), '7550405', typed);
-  }
+test('the code is the last six digits, however many follow the prefix', () => {
+  assert.equal(codeForSubmission(kept(SPAIN), '+34 657 767 740'), '767740');
+  assert.equal(codeForSubmission(kept(USA), '+1 229 755 0405'), '550405');
 });
 
-test('the second reading is the first six of the same seven, and there is no third', () => {
-  assert.deepEqual(flashCodeCandidates(flash(), CALLER), ['7550405', '755040']);
+test('the calling number is known by its prefix and the digits after it', () => {
+  for (const n of ['+34657767740', '0034657767740', '657 767 740']) assert.ok(isFlashCaller(kept(SPAIN), n), n);
+  for (const n of ['12297550405', '(229) 755-0405']) assert.ok(isFlashCaller(kept(USA), n), n);
+  for (const n of ['+34658767740', '+346577677401', '767740', '', '+40722657123']) assert.ok(!isFlashCaller(kept(SPAIN), n), n);
+  assert.ok(isFlashCaller({ flashCliFilter: '(.*)373(.*)' }, '+393739799312'), 'by the filter when no length was given');
+  assert.ok(!isFlashCaller({}, '+393739799312'));
 });
 
-test('one reading when both lengths agree, or when too little was typed', () => {
-  assert.deepEqual(flashCodeCandidates(flash({ flashMatchLength: 6 }), CALLER), ['550405']);
-  assert.deepEqual(flashCodeCandidates(flash(), '550405'), ['550405']);
+// ─── the call log ────────────────────────────────────────────────────────────
+
+test('only a call that is new and has the announced number is taken from the log', async () => {
+  const old  = { number: '+34657767740', date: '2026-12-31 05:00:00' };
+  const logs = [[old], null, [old, { number: '+40722000000', date: '2026-12-31 05:54:30' }],
+    [old, { number: '+34657111222', date: '2026-12-31 05:54:40' }]];
+  let reads = 0;
+  const wait = (over) => FlashCall.waitForCall({ before: [old], matches: (n) => isFlashCaller(kept(SPAIN), n),
+    until: Date.now() + 2000, read: async () => logs[Math.min(reads++, logs.length - 1)], pollMs: 1, ...over });
+  assert.equal(await wait(), '34657111222');
+  assert.equal(reads, 4);
+  assert.equal(await wait({ until: Date.now() - 1 }), null, 'not after the time is up');
+  assert.equal(await wait({ stopped: () => true }), null, 'not once it was confirmed by hand');
 });
 
-test('a prefix that comes back inside the seven digits does not cut them', () => {
-  assert.equal(codeForSubmission(flash({ flashCliFilter: '(.*)254(.*)' }), '+1 254 254 1234'), '2541234');
-  assert.equal(codeForSubmission(flash({ flashCliFilter: '(.*)254(.*)' }), '+1 254 312 5478'), '3125478');
+test('a machine without a call log gives none', async () => {
+  const was = process.env.PATH;
+  process.env.PATH = '/nonexistent';
+  try { assert.equal(await FlashCall.readCalls(), null); } finally { process.env.PATH = was; }
 });
 
-test('a length set by hand is the only one used', () => {
-  assert.deepEqual(flashCodeCandidates(flash(), CALLER, { flashCodeLen: 4 }), ['0405']);
-  assert.deepEqual(flashCodeCandidates(flash({ flashMatchLength: undefined }), CALLER), ['550405'], 'and without either, six');
+test('a bare number is told from everything else at the prompt', () => {
+  for (const n of ['34657767740', '+34 657 767 740', '(229) 755-0405', '767740']) assert.equal(FlashCall.bareNumber(n), n.replace(/\D/g, ''));
+  for (const n of ['/reg confirm 40711111111 1', 'salut', '12', '34657767740 ok', '']) assert.equal(FlashCall.bareNumber(n), null, n);
 });
 
-// The whole way: /code, the session file, another process' confirmation, /register.
-async function register(answers, { method = 'flash', typed = CALLER } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flash-')), file = path.join(dir, 'material.json');
+// ─── from /code through the session file to /register ───────────────────────
+
+const material = () => {
   const b64 = (n) => crypto.randomBytes(n).toString('base64');
-  fs.writeFileSync(file, JSON.stringify({ packageName: 'com.whatsapp', secretKey: b64(64), classesDexMd5: b64(16),
-    classesDexSha256: b64(32), apkSize: 1, apkSha256Full: b64(32), apkSha256First10M: b64(32), certificates: [b64(800)] }));
-  const env = { WA_ANDROID_APK_MATERIAL: file, WA_ALLOW_FOREIGN_APK: '1', WA_FCM_PUSH: '0', WA_REG_PACING: '0',
-    WA_VERSION: '2.26.49.78' };
-  for (const k of ['WA_FRIDA_HOST', 'SOCKS_PROXY', 'TOR_PROXY', 'WA_FLASH_CODE_LEN']) env[k] = undefined;
+  return JSON.stringify({ packageName: 'com.whatsapp', secretKey: b64(64), classesDexMd5: b64(16), classesDexSha256: b64(32),
+    apkSize: 1, apkSha256Full: b64(32), apkSha256First10M: b64(32), certificates: [b64(800)] });
+};
+const ENV = { WA_ALLOW_FOREIGN_APK: '1', WA_FCM_PUSH: '0', WA_REG_PACING: '0', WA_VERSION: '2.26.49.78' };
+const UNSET = ['WA_FRIDA_HOST', 'SOCKS_PROXY', 'TOR_PROXY', 'WA_FLASH_CODE_LEN'];
+
+async function register(answer, { age = 0, typed = '+34657767740', method = 'flash' } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flash-')), file = path.join(dir, 'material.json'), session = path.join(dir, 's.json');
+  fs.writeFileSync(file, material());
+  const env = { ...ENV, WA_ANDROID_APK_MATERIAL: file, ...Object.fromEntries(UNSET.map((k) => [k, undefined])) };
   const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
   const put = (all) => { for (const [k, v] of Object.entries(all)) if (v === undefined) delete process.env[k]; else process.env[k] = v; };
-  const real = https.request, sent = [], said = [], left = answers.slice();
+  const real = https.request, codes = [], said = [];
   https.request = (o, cb) => {
     const req = new EventEmitter();
     req.setTimeout = () => req; req.destroy = () => {}; req.write = () => {};
     req.end = () => setImmediate(() => {
       const res = new EventEmitter(); res.statusCode = 200; res.headers = {}; cb(res);
       let body = { status: 'ok', login: PHONE };
-      if (o.path.startsWith('/v2/code')) body = { ...REPLY, method, login: PHONE };
-      if (o.path.startsWith('/v2/register')) {
-        sent.push({ at: Date.now(), code: new URLSearchParams(o.path.split('?')[1]).get('code') });
-        body = { login: PHONE, ...left.shift() };
-      }
+      if (o.path.startsWith('/v2/code')) body = { ...SPAIN, method, login: PHONE };
+      if (o.path.startsWith('/v2/register')) { codes.push(new URLSearchParams(o.path.split('?')[1]).get('code')); body = { login: PHONE, ...answer }; }
       res.emit('data', Buffer.from(JSON.stringify(body))); res.emit('end');
     });
     return req;
   };
   put(env);
   try {
-    const store = createNewStore(PHONE, { device: 'samsung-a56' }), session = path.join(dir, 'session.json');
+    const store = createNewStore(PHONE, { device: 'samsung-a56' });
     await Registration.requestSmsCode(store, method);
+    if (store.flashSentAt) store.flashSentAt -= age * 1000;
     saveStore(store, session);
+    const again = loadStore(session);
     let result, error;
-    try { result = await Registration.verifyCode(loadStore(session), typed, { onProgress: (m) => said.push(m) }); }
-    catch (e) { error = e; }
-    return { codes: sent.map((s) => s.code), sent, said, result, error };
+    try { result = await Registration.verifyCode(again, typed, { onProgress: (m) => said.push(m) }); } catch (e) { error = e; }
+    return { codes, said: said.join('\n'), result, error, again };
   } finally { https.request = real; put(saved); }
 }
-const NO = (retry_after) => ({ status: 'fail', reason: 'mismatch', retry_after });
+const NO = { status: 'fail', reason: 'mismatch', retry_after: 65 };
 
-test('confirming from the session file sends the seven digits the reply asked for', async () => {
-  const r = await register([{ status: 'ok' }]);
-  assert.deepEqual(r.codes, ['7550405']);
+test('what the reply says is in the session file for the command that confirms', async () => {
+  const r = await register({ status: 'ok' });
+  assert.deepEqual(r.codes, ['767740']);
   assert.equal(r.result.status, 'ok');
-  assert.doesNotMatch(r.said.join('\n'), /warning|did not take/);
+  assert.doesNotMatch(r.said, /warning/);
+  const { flashCliCc, flashCliPrefix, flashCliFilter, flashMatchLength, flashCodeLength, flashTimeout, flashSentAt } = r.again;
+  assert.deepEqual([flashCliCc, flashCliPrefix, flashCliFilter, flashMatchLength, flashCodeLength, flashTimeout],
+    ['34', '657', '(.*)465(.*)', 6, 6, 36]);
+  assert.ok(Date.now() - flashSentAt < 30000);
 });
 
-test('a mismatch is followed by the other reading, after the wait the server gives', async () => {
-  const r = await register([NO(1), { status: 'ok' }]);
-  assert.deepEqual(r.codes, ['7550405', '755040']);
-  assert.ok(r.sent[1].at - r.sent[0].at >= 990, 'waited');
-  assert.equal(r.result.status, 'ok');
-  assert.match(r.said.join(), /did not take 7550405/);
+test('a refusal says that the code was late, and only when it was', async () => {
+  const late = await register(NO, { age: 37 });
+  assert.deepEqual(late.codes, ['767740'], 'tried once');
+  assert.match(late.error.message, /mismatch[\s\S]*767740[\s\S]*37s after[\s\S]*36s[\s\S]*new call/);
+  assert.doesNotMatch((await register(NO, { age: 8 })).error.message, /after the call was asked for/);
 });
 
-test('two refusals end it, and the error names what was tried', async () => {
-  const r = await register([NO(0), NO(0), { status: 'ok' }]);
-  assert.deepEqual(r.codes, ['7550405', '755040']);
-  assert.match(r.error.message, /mismatch[\s\S]*7550405, then 755040[\s\S]*new call/);
+test('a number that is not the announced one is warned about', async () => {
+  assert.match((await register(NO, { typed: '+34658767740' })).said, /holding 657/);
 });
 
-test('no second try when told to wait long, or when the answer is not a mismatch', async () => {
-  const long = await register([NO(600), { status: 'ok' }]);
-  assert.deepEqual(long.codes, ['7550405']);
-  assert.match(long.error.message, /\(7550405\)/);
-  const other = await register([{ status: 'fail', reason: 'too_many_guesses' }, { status: 'ok' }]);
-  assert.deepEqual(other.codes, ['7550405']);
-});
-
-test('an SMS code goes out as typed, once', async () => {
-  const r = await register([NO(0), { status: 'ok' }], { method: 'sms', typed: '123-456' });
+test('an SMS code goes out as typed and its refusal reads as before', async () => {
+  const r = await register(NO, { method: 'sms', typed: '123-456' });
   assert.deepEqual(r.codes, ['123456']);
   assert.match(r.error.message, /^Verification failed: mismatch$/);
+  assert.ok(!('flashSentAt' in r.again));
+});
+
+// ─── the wa command ──────────────────────────────────────────────────────────
+
+// Runs the real CLI against a server giving the Spanish reply; `calls` is what
+// termux-call-log prints once the call has come, `type` what the person types.
+function cli({ calls, type }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flash-cli-')), at = (f) => path.join(dir, f);
+  fs.writeFileSync(at('material.json'), material());
+  fs.writeFileSync(at('mock.js'), `
+    const https = require('https'), fs = require('fs'), { EventEmitter } = require('events');
+    https.request = (o, cb) => { const q = new EventEmitter(); q.setTimeout = () => q; q.destroy = () => {}; q.write = () => {};
+      q.end = () => setImmediate(() => { const r = new EventEmitter(); r.statusCode = 200; r.headers = {}; cb(r);
+        let b = { status: 'ok', login: '${PHONE}' };
+        if (o.path.startsWith('/v2/code')) { b = ${JSON.stringify(SPAIN)}; setTimeout(() => fs.writeFileSync(${JSON.stringify(at('rang'))}, ''), 300); }
+        if (o.path.startsWith('/v2/register')) fs.appendFileSync(${JSON.stringify(at('codes'))}, new URLSearchParams(o.path.split('?')[1]).get('code') + '\\n');
+        r.emit('data', Buffer.from(JSON.stringify(b))); r.emit('end'); }); return q; };`);
+  const env = { ...process.env, ...ENV, HOME: dir, WA_OS: 'android', WA_DEVICE: 'samsung-a56', WA_ANDROID_APK_MATERIAL: at('material.json'),
+    NODE_OPTIONS: '--require ' + at('mock.js') };
+  for (const k of UNSET) delete env[k];
+  if (calls) {
+    fs.mkdirSync(at('bin'));
+    const before = [{ name: 'UNKNOWN_CALLER', phone_number: '+34657000000', type: 'MISSED', date: '2026-12-31 05:00:00', duration: '00:00', sim_id: '1' }];
+    fs.writeFileSync(at('bin/termux-call-log'), `#!/bin/sh\nif [ -f '${at('rang')}' ]; then echo '${JSON.stringify([...before, ...calls])}'; else echo '${JSON.stringify(before)}'; fi\n`, { mode: 0o755 });
+    env.PATH = at('bin') + path.delimiter + env.PATH;
+  }
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [path.join(__dirname, '..', 'cli.js'), 'registration', '--request-code', PHONE,
+      '--method', 'flash', '--session', at('w'), '--no-debug'], { env });
+    let text = '', typed = false;
+    const end = setTimeout(() => child.kill('SIGKILL'), 15000);
+    const see = (d) => {
+      text += d;
+      if (type && !typed && text.includes('staying in shell')) { typed = true; child.stdin.write(type + '\n'); }
+      if (/registered {2}session saved|error:/.test(text)) child.stdin.end();
+    };
+    child.stdout.on('data', see); child.stderr.on('data', see);
+    child.on('close', () => { clearTimeout(end); resolve({ text, codes: fs.existsSync(at('codes')) ? fs.readFileSync(at('codes'), 'utf8').trim().split('\n') : [] }); });
+  });
+}
+
+test('wa takes the bare number at its prompt', { skip: process.platform === 'win32' }, async () => {
+  const r = await cli({ type: '+34 657 767 740' });
+  assert.deepEqual(r.codes, ['767740'], r.text);
+  assert.match(r.text, /registered {2}session saved/);
+  assert.match(r.text, /allows about 3\ds more/);
+});
+
+test('wa confirms by itself when the phone\'s call log shows the call', { skip: process.platform === 'win32' }, async () => {
+  const r = await cli({ calls: [{ name: 'UNKNOWN_CALLER', phone_number: '+34657767740', type: 'MISSED', date: '2026-12-31 05:54:40', duration: '00:00', sim_id: '1' }] });
+  assert.deepEqual(r.codes, ['767740'], r.text);
+  assert.match(r.text, /call from \+34657767740 found[\s\S]*registered {2}session saved/);
 });

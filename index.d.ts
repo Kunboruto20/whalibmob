@@ -3317,7 +3317,27 @@ export interface InteractiveCommandsModule {
   /** `Label=target` as one native-flow button. */
   flowButton(part: string): InteractiveButton;
 }
+/** The flash call, read from the call log of the phone `wa` runs on (Termux:API). */
+export interface FlashCallModule {
+  /** The latest calls, or `null` on a machine without a call log to read. */
+  readCalls(): Promise<Array<{ number: string; date: string }> | null>;
+  /**
+   * Waits until `until` (ms) for a call that is not among `before` and that
+   * `matches` accepts. Resolves to its digits, or `null`.
+   */
+  waitForCall(opts: {
+    before: Array<{ number: string; date: string }>;
+    matches: (number: string) => boolean;
+    until: number;
+    stopped?: () => boolean;
+    read?: () => Promise<Array<{ number: string; date: string }> | null>;
+    pollMs?: number;
+  }): Promise<string | null>;
+  /** The digits of a line that is only a phone number, or `null`. */
+  bareNumber(line: string): string | null;
+}
 export declare const Cli: {
   LinkCommands: LinkCommandsModule;
   InteractiveCommands: InteractiveCommandsModule;
+  FlashCall: FlashCallModule;
 };

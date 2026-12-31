@@ -45,21 +45,33 @@ wa registration --request-code 919634847671 --method email_otp
 
 **Flash call** sends no code anywhere. WhatsApp rings the number from a
 one-time number and drops the call before it can be answered, and the
-verification code *is* in that number, among its last digits. The official Android
-app reads them out of the call log; here the person holding the phone reads the
-missed call instead and types **the whole number**, country code included:
+verification code *is* that number — its last 6 digits. Do not answer the call;
+it hangs up on its own, and answering it does not verify anything.
+
+**It has to be confirmed at once.** The server gives a flash call a short time
+(`flash_timeout`, 36 seconds in the replies seen), counted from the request and not
+from the call. So `wa` stays at its prompt after asking, and there are two ways on:
+
+- **By hand:** type the whole number that called, nothing else, and press enter.
+- **By itself, in Termux on the phone that rings:** `wa` watches the call log and
+  confirms when the announced number shows up in it. This takes the Termux:API app
+  and the `termux-api` package, and the call log permission. Set it up before asking
+  for the code:
 
 ```sh
-# phone shows a missed call from +1 229 555 0123
-wa registration --register 919634847671 --code 12295550123
+pkg install termux-api
+termux-call-log -l 1      # allow the permission it asks for, then run it once more
 ```
 
-whalibmob takes the code out of it. How many digits that is differs from call to
-call, and the server says so when it accepts the request (`cli_match_length`, seven
-in the example), so do not pick them out yourself. If WhatsApp answers `mismatch`,
-one other reading of the same number is tried, after the wait it asks for. Do not
-answer the call; it hangs up on its own, and answering it does not verify
-anything.
+From another terminal the same number goes to `--code`:
+
+```sh
+# phone shows a missed call from +34 657 555 123
+wa registration --register 919634847671 --code 34657555123
+```
+
+A code that comes late is answered with `mismatch`, like a wrong one; the error says
+how many seconds had passed.
 
 Three things to know before choosing it:
 
@@ -75,8 +87,8 @@ Three things to know before choosing it:
 - **The caller ID has to be visible.** A carrier that withholds the calling
   number leaves nothing to read.
 
-When the server does not say how many digits count, the last six are used. Set
-`WA_FLASH_CODE_LEN` to choose the number of digits yourself; nothing else is tried then.
+When the server names another code length, that one is used instead of six. Set
+`WA_FLASH_CODE_LEN` to override both.
 
 **Email OTP** sends a 6-digit verification code to the email address that the
 phone number's WhatsApp account has associated. This method only works when the

@@ -56,6 +56,7 @@ const {
   loadStore
 } = require('./lib/Client');
 
+const { isFlashCaller } = require('./lib/Registration');
 const { assertMeId, initAuthCreds } = require('./lib/auth-utils');
 const { defaultBaseDir, sessionDirFor, storeFileFor, webStoreFileFor,
         listSessions, migrateSession, isLegacyLayout } = require('./lib/SessionPaths');
@@ -63,6 +64,7 @@ const { defaultBaseDir, sessionDirFor, storeFileFor, webStoreFileFor,
 // arguments, asks y/N, and prints what comes back.
 const LinkCli = require('./lib/cli/linkCommands');
 const InteractiveCli = require('./lib/cli/interactiveCommands');
+const FlashCall = require('./lib/cli/flashCall');
 
 // ─── Wire trace implementation
 // ──────────────────────────────────────────────── Everything below is CLI-only
@@ -538,16 +540,39 @@ function normalizePhone(s) {
 function printCodeNextSteps(store, phone, confirmCmd) {
   if (store && store.codeMethod === 'flash') {
     const cc      = store.flashCliCc ? ' (from +' + store.flashCliCc + ')' : '';
-    const timeout = Number(store.flashTimeout) > 0 ? Number(store.flashTimeout) : null;
+    const left    = Number(store.flashTimeout) > 0 && store.flashSentAt
+      ? Math.max(0, Math.round(store.flashTimeout - (Date.now() - store.flashSentAt) / 1000)) : null;
     out('  a call will ring +' + phone + ' and hang up by itself — do not answer it');
-    out('  it comes from a foreign number' + cc + ' — paste that WHOLE number here');
-    out('  whalibmob reads the code out of it for you (no need to pick out digits)');
-    if (timeout) out('  ⚠ be quick — the flash code expires about ' + timeout + 's after the call');
-    out('  run: ' + confirmCmd + ' <number-that-called>');
+    if (left !== null) out('  ⚠ be quick: WhatsApp allows about ' + left + 's more, counted from now and not from the call');
+    out('  type the WHOLE number that called' + cc + ' and press enter, nothing else');
+    out('  (from another terminal: ' + confirmCmd + ' <number-that-called>)');
     return;
   }
   out('  important: enter the code within 10 minutes');
   out('  run: ' + confirmCmd + ' <code>');
+}
+
+// A flash call that has not been confirmed yet: the prompt takes the bare
+// number, and in Termux the call log is watched for it.
+let _flash = null;
+function startFlash(store, phone, before) {
+  if (!store || store.codeMethod !== 'flash') return;
+  const call = _flash = { phone };
+  if (!before) {
+    if (process.env.TERMUX_VERSION) out('  (with Termux:API wa reads that call by itself: docs/cli-getting-started.md)');
+    return;
+  }
+  out('  reading the call log of this phone — the code is sent by itself when the call shows up');
+  FlashCall.waitForCall({
+    before,
+    matches: (number) => isFlashCaller(store, number),
+    until:   (store.flashSentAt || Date.now()) + (Number(store.flashTimeout) || 60) * 1000,
+    stopped: () => _flash !== call
+  }).then((number) => {
+    if (!number || _flash !== call) return;
+    out('call from +' + number + ' found in the call log');
+    return handleLine(number);
+  }).catch(() => {});
 }
 
 // A number registered here starts its message store at registration, so a
@@ -1732,6 +1757,8 @@ async function linkCommand(cmd, p, line) {
 
 async function handleLine(line) {
   if (!line) { _rl.prompt(); return; }
+  const caller = _flash && FlashCall.bareNumber(line);
+  if (caller) line = '/reg confirm ' + _flash.phone + ' ' + caller;
   const p   = tokens(line);
   const cmd = p[0] && p[0].toLowerCase();
 
@@ -2982,15 +3009,19 @@ async function handleLine(line) {
           out('requesting ' + method + ' code for +' + ph + '...');
           const codeOpts = { onProgress: out, name: regName };
           if (regName) out('  registering as "' + (store.name || regName) + '"');
+          const calls = method === 'flash' ? await FlashCall.readCalls() : null;
           const r = await requestSmsCode(store, method, codeOpts);
           store.codePending = true;
           saveStore(store, sessFile);
           out('  status  ' + (r && r.status));
           printCodeNextSteps(store, ph, '/reg confirm ' + ph);
+          startFlash(store, ph, calls);
         }
         else if (sub === 'confirm') {
           const ph   = normalizePhone(p[2]);
-          const code = p[3];
+          // A number pasted with spaces is still one number.
+          const code = p.slice(3).join('');
+          _flash = null;
           if (!ph || !code) { fail('usage: /reg confirm <phone> <code> [--name "Your Name"]'); break; }
           const file  = storeFileFor(_sessDir, ph);
           const store = loadStore(file) || initAuthCreds(ph, { name: regName });
@@ -3391,8 +3422,8 @@ options:  before or after the command; --session <dir> and --session=<dir> are t
   --sms             connect by registering this number over SMS
   --pair            connect by linking to an existing account (8-character code)
   --method          sms | voice | wa_old | flash | email_otp  (default: sms)
-                    flash: WhatsApp rings the number and hangs up; the code is
-                    read from the calling number automatically (Android only)
+                    flash: WhatsApp rings the number and hangs up; type that
+                    number at once, or let Termux:API read it (Android only)
   --business        register/connect as WhatsApp Business (same as WA_BUSINESS=1)
   --all             refresh-version: every session in the session directory
   --version <x>     refresh-version: write this version instead of looking one up
@@ -3766,21 +3797,24 @@ async function main() {
       // If store.codePending === true, keys were already accepted by WhatsApp in a
       // prior /code request — reuse the exact same store without any /exist call.
       out('requesting ' + method + ' code for +' + ph + '...');
+      let begin = () => {};
       try {
         const codeOpts = { onProgress: out, name: regName };
         if (regName) out('  registering as "' + (store.name || regName) + '"');
+        const calls = method === 'flash' ? await FlashCall.readCalls() : null;
         const r = await requestSmsCode(store, method, codeOpts);
         store.codePending = true;
         saveStore(store, sessFile);
         out('  status  ' + (r && r.status));
         if (r && (r.status === 'sent' || r.status === 'ok')) {
           printCodeNextSteps(store, ph, 'wa registration --register ' + ph + ' --code');
+          begin = () => startFlash(store, ph, calls);
         }
       } catch (e) {
         out('  ' + (e.message || String(e)));
       }
       out('\nstaying in shell — use /reg confirm ' + ph + ' <code> to complete');
-      openShell(); _rl.prompt();
+      openShell(); begin(); _rl.prompt();
       return;
     }
 

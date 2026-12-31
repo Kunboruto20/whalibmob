@@ -220,7 +220,9 @@ const Cli = {
   LinkCommands: require('./lib/cli/linkCommands'),
   // /button, /list, /carousel, /legacybuttons, /template, /flowreply: a command
   // line to the client method and options it asks for.
-  InteractiveCommands: require('./lib/cli/interactiveCommands')
+  InteractiveCommands: require('./lib/cli/interactiveCommands'),
+  // The flash call, read from the call log of the phone wa runs on (Termux:API).
+  FlashCall: require('./lib/cli/flashCall')
 };
 
 // App state — lib/appstate/. AppStateStore.js is spread because the flat

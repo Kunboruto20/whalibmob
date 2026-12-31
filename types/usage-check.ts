@@ -530,6 +530,8 @@ void interactiveAll;
 
 // The CLI's interactive commands, usable from another front end.
 const parsedCommand = wa.Cli.InteractiveCommands.parseInteractiveCommand('/list', 'Pick | a=A');
+const typedCaller: string | null = wa.Cli.FlashCall.bareNumber('+34 657 555 123');
+void typedCaller;
 const parsedMethod: string = parsedCommand.method;
 void parsedMethod;
 
