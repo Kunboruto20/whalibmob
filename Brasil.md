@@ -7635,6 +7635,8 @@ O whalibmob usa **Noise_XX_25519_AESGCM_SHA256** sobre TCP para `g.whatsapp.net:
 
 Quando esse endereço não abre, uma sessão de telefone tenta o próximo: a porta 5222, depois `g-fallback.whatsapp.net` em 443 e 5222, depois um de `e1` a `e16.whatsapp.net`. O próximo começa assim que um falha, ou depois de 4 segundos ao lado de um que só está lento; o primeiro a abrir é usado, e tentado primeiro da próxima vez; um que abre mas fecha antes de o login terminar é tentado por último. Atrás de um proxy SOCKS é igual. A tentativa inteira ainda termina em 20 segundos.
 
+Uma sessão de telefone guarda duas coisas que o servidor lhe deu para a próxima conexão, no arquivo de sessão do número. `routingInfo` é a rota, mostrada antes de tudo para que a conexão chegue onde a conta está. `serverStatic` é a chave do próprio servidor: com ela o login vai na primeira mensagem (Noise IK) e o handshake fica uma viagem mais curto. Se o servidor tem uma chave nova, ele avisa e o handshake segue completo; se o curto não leva a nada, as duas são esquecidas e o mesmo `connect()` recomeça completo. `WA_SHORT_HANDSHAKE=0` usa sempre o completo.
+
 1. O cliente envia o `ClientHello` com uma chave pública X25519 efêmera.
 2. O servidor responde com o `ServerHello` (efêmera + estática criptografada + payload).
 3. Três passos DH (EE, ES, SE) derivam as chaves finais da sessão.

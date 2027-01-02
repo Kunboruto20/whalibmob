@@ -104,6 +104,7 @@ const { copySession, compareSessions } = StoreMigrate;
 const Client           = require('./lib/Client');
 const Registration     = require('./lib/Registration');
 const RegistrationSteps = require('./lib/RegistrationSteps');
+const EdgeRouting      = require('./lib/EdgeRouting');
 const Store            = require('./lib/Store');
 const WebStore         = require('./lib/WebStore');
 const DeviceConfig     = require('./lib/DeviceConfig');
@@ -373,6 +374,7 @@ module.exports = {
   Client,
   Registration,
   RegistrationSteps,
+  EdgeRouting,
   Store,
   WebStore,
   DeviceConfig,

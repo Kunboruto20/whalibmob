@@ -3068,6 +3068,7 @@ export declare const Image: LibModule & {
 export declare const Client: LibModule;
 export declare const Registration: LibModule;
 export declare const RegistrationSteps: LibModule;
+export declare const EdgeRouting: LibModule;
 export declare const Store: LibModule;
 export declare const WebStore: LibModule;
 export declare const DeviceConfig: LibModule;
