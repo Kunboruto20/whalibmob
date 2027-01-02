@@ -45,14 +45,17 @@ wa registration --request-code 919634847671 --method email_otp
 
 **Flash call** sends no code anywhere. WhatsApp rings the number from a
 one-time number and drops the call before it can be answered, and the
-verification code *is* that number — its last 6 digits. Do not answer the call;
-it hangs up on its own, and answering it does not verify anything.
+verification code *is* that number — its last digits, 6 or 7 of them: the server says
+how many when it accepts the request (`cli_match_length`), and `wa` asks for that many.
+Do not answer the call; it hangs up on its own, and answering it does not verify
+anything.
 
 **It has to be confirmed at once.** The server gives a flash call a short time
 (`flash_timeout`, 36 seconds in the replies seen), counted from the request and not
 from the call. So `wa` stays at its prompt after asking, and there are two ways on:
 
-- **By hand:** type the whole number that called, nothing else, and press enter.
+- **By hand:** type the last digits it asks for, or the whole number that called,
+  nothing else, and press enter.
 - **By itself, in Termux on the phone that rings:** `wa` watches the call log and
   confirms when the announced number shows up in it. This takes the Termux:API app
   and the `termux-api` package, and the call log permission. Set it up before asking
@@ -87,7 +90,7 @@ Three things to know before choosing it:
 - **The caller ID has to be visible.** A carrier that withholds the calling
   number leaves nothing to read.
 
-When the server names another code length, that one is used instead of six. Set
+When the server does not say how many digits, the last six are used. Set
 `WA_FLASH_CODE_LEN` to override both.
 
 **Email OTP** sends a 6-digit verification code to the email address that the

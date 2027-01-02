@@ -56,7 +56,7 @@ const {
   loadStore
 } = require('./lib/Client');
 
-const { isFlashCaller } = require('./lib/Registration');
+const { isFlashCaller, flashDigits } = require('./lib/Registration');
 const { assertMeId, initAuthCreds } = require('./lib/auth-utils');
 const { defaultBaseDir, sessionDirFor, storeFileFor, webStoreFileFor,
         listSessions, migrateSession, isLegacyLayout } = require('./lib/SessionPaths');
@@ -544,7 +544,7 @@ function printCodeNextSteps(store, phone, confirmCmd) {
       ? Math.max(0, Math.round(store.flashTimeout - (Date.now() - store.flashSentAt) / 1000)) : null;
     out('  a call will ring +' + phone + ' and hang up by itself — do not answer it');
     if (left !== null) out('  ⚠ be quick: WhatsApp allows about ' + left + 's more, counted from now and not from the call');
-    out('  type the WHOLE number that called' + cc + ' and press enter, nothing else');
+    out('  type the LAST ' + flashDigits(store) + ' DIGITS of the number that called' + cc + ', or all of it, and press enter');
     out('  (from another terminal: ' + confirmCmd + ' <number-that-called>)');
     return;
   }
@@ -557,7 +557,7 @@ function printCodeNextSteps(store, phone, confirmCmd) {
 let _flash = null;
 function startFlash(store, phone, before) {
   if (!store || store.codeMethod !== 'flash') return;
-  const call = _flash = { phone };
+  const call = _flash = { phone, digits: flashDigits(store) };
   if (!before) {
     if (process.env.TERMUX_VERSION) out('  (with Termux:API wa reads that call by itself: docs/cli-getting-started.md)');
     return;
@@ -1758,6 +1758,12 @@ async function linkCommand(cmd, p, line) {
 async function handleLine(line) {
   if (!line) { _rl.prompt(); return; }
   const caller = _flash && FlashCall.bareNumber(line);
+  // Too few digits can only be refused, and a refusal costs an hour.
+  if (caller && caller.length < _flash.digits) {
+    out('that is ' + caller.length + ' digits, WhatsApp wants the last ' + _flash.digits + ' — type them again, nothing was sent');
+    _rl.prompt();
+    return;
+  }
   if (caller) line = '/reg confirm ' + _flash.phone + ' ' + caller;
   const p   = tokens(line);
   const cmd = p[0] && p[0].toLowerCase();
