@@ -100,6 +100,7 @@ await client.changeGroupDescription('120363000000000000@g.us', 'This is the grou
 
 ```js
 // setting: 'edit_group_info' | 'send_messages' | 'add_participants' | 'approve_participants'
+//          | 'report_to_admins' ('all': members can show a message to the admins)
 // policy:  'admins' | 'all'
 
 await client.changeGroupSetting('120363000000000000@g.us', 'send_messages',   'admins')

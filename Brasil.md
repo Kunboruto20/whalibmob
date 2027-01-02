@@ -1041,6 +1041,49 @@ O arquivo precisa estar no formato WebP:
 wa> /sticker 919634847671 ./sticker.webp
 ```
 
+#### Pacote de Figurinhas, Vídeo Redondo, Visualização Única
+
+```sh
+# todo .webp de uma pasta; cover.png ou cover.webp nela é o ícone do pacote
+wa> /stickerpack 919634847671 ./cats My cats | Me
+
+wa> /ptv 919634847671 ./note.mp4
+
+# uma foto, um vídeo, uma mensagem de voz ou um texto que abre uma vez
+wa> /once 919634847671 ./photo.jpg only for you
+wa> /once 919634847671 the code is 1234
+```
+
+#### Evento
+
+```sh
+wa> /event 120363000000000000@g.us Dinner | 2027-05-01 18:00 | end=2027-05-01 21:00 | place=Our place | call=video | remind=15
+
+# responder a um: o id dele e quem o enviou ("me" para um seu)
+wa> /rsvp 120363000000000000@g.us 3EB0ABCDEF123456 919634847671 going 1
+```
+
+#### Listas de Transmissão
+
+```sh
+wa> /broadcast create Family | 919634847671 40712345678
+1790000000@broadcast  Family  2 people
+wa> /broadcast send 1790000000 Happy New Year!
+wa> /broadcast add 1790000000 40700000000
+wa> /broadcast quota
+```
+
+#### Nome de Usuário e Denúncias
+
+```sh
+wa> /username check ana.maria
+wa> /username set ana.maria 1234
+wa> /username find ion 4321
+
+wa> /report 919634847671 block
+wa> /report admins 120363000000000000@g.us 3EB0ABCDEF123456
+```
+
 #### Enviar Enquete (CLI)
 
 Separe a pergunta das opções usando `|`. São necessárias pelo menos duas opções. Opcionalmente acrescente `selectable=N` para limitar quantas opções cada votante pode escolher (0 = qualquer quantidade):
@@ -2191,6 +2234,14 @@ Cada passo, com a saída completa, está em [Vinculando o WhatsApp Web pela CLI]
 | `/ptt <jid> <file>` | Envia uma mensagem de voz (push-to-talk) |
 | `/doc <jid> <file> [name]` | Envia um documento |
 | `/sticker <jid> <file>` | Envia uma figurinha (.webp) |
+| `/stickerpack <jid> <folder> <name> \| <publisher>` | Envia os arquivos .webp de uma pasta como pacote de figurinhas |
+| `/ptv <jid> <file>` | Envia um vídeo redondo |
+| `/once <jid> <file\|text> [caption]` | Envia uma foto, um vídeo, uma mensagem de voz ou um texto que abre uma vez |
+| `/event <jid> <name> \| <start> [\| end=… \| about=… \| place=… \| call=video\|audio \| remind=<minutes> \| guests]` | Envia um evento |
+| `/rsvp <jid> <msgId> <sender\|me> going\|maybe\|no [guests]` | Responde a um evento |
+| `/broadcast create <name> \| <numbers…>` | Faz uma lista de transmissão |
+| `/broadcast list\|quota` | As listas e quem está nelas; quantas mensagens a listas restam neste mês |
+| `/broadcast send\|add\|remove\|rename\|delete <list> …` | Envia a uma lista, ou a muda |
 | `/poll <jid> <question> \| <opt1> \| <opt2> [selectable=N]` | Envia uma enquete |
 | `/react <jid> <msgId> <emoji>\|remove [me\|sender]` | Reage a uma mensagem, ou retira a reação. `me` para uma mensagem sua; `sender` para dizer de quem ela é em um grupo |
 | `/edit <jid> <msgId> <text>` | Edita uma mensagem enviada |
@@ -2256,6 +2307,9 @@ Cada passo, com a saída completa, está em [Vinculando o WhatsApp Web pela CLI]
 | `/block <jid>` | Bloqueia um contato |
 | `/unblock <jid>` | Desbloqueia um contato |
 | `/blocklist` | Mostra todos os contatos bloqueados |
+| `/report <jid> [block\|leave]` | Denuncia uma pessoa, um grupo ou um canal ao WhatsApp |
+| `/report admins <groupJid> <msgId>` | Denuncia uma mensagem aos admins do grupo |
+| `/username show\|check\|set\|key\|delete\|find …` | O nome pelo qual este número pode ser encontrado |
 | **Grupos** | |
 | `/group create <name> <jid...>` | Cria um grupo |
 | `/group leave <jid>` | Sai de um grupo |
@@ -2556,13 +2610,45 @@ const result = await verifyCode(store, '123456', {
 
   // The six-digit PIN set on the phone under
   // Settings → Account → Two-step verification.
-  async twoFactorPin() {
+  async twoFactorPin({ reset }) {
+    return await askTheUser()
+  },
+
+  // YYYY-MM-DD, when WhatsApp asks for the owner's age.
+  async dateOfBirth() {
+    return await askTheUser()
+  },
+
+  // WhatsApp wanted a code by another way, and it was asked for.
+  async nextCode({ method }) {
     return await askTheUser()
   }
 })
 ```
 
-Os dois são opcionais e os dois continuam funcionando quando omitidos — você recebe um erro nomeando o que foi pedido, em vez de uma falha silenciosa, com os blobs do CAPTCHA anexados em `err.captcha`. Uma resposta errada de CAPTCHA é respondida com outro CAPTCHA, então o `solveCaptcha` pode ser chamado várias vezes. A CLI pergunta pelos dois, gravando a imagem em um arquivo temporário primeiro.
+Os dois são opcionais e os dois continuam funcionando quando omitidos — você recebe um erro nomeando o que foi pedido, em vez de uma falha silenciosa, com os blobs do CAPTCHA anexados em `err.captcha`. Uma resposta errada de CAPTCHA é respondida com outro CAPTCHA, então o `solveCaptcha` pode ser chamado várias vezes. A CLI pergunta por todos, gravando a imagem em um arquivo temporário primeiro.
+
+O que mais o servidor pode querer, e o que acontece então:
+
+| A resposta | O que o whalibmob faz |
+|---|---|
+| O número está em uso em outro celular (`device_confirm_or_second_code`) | O WhatsApp mostra um aviso naquele celular. O whalibmob espera pelo sim dado lá, 10 minutos por padrão (`confirmTimeoutMs`). `accountDefence: 'code'` pede um segundo código em vez disso. |
+| Outro caminho para o código (`next_method`, `sms_required`, `second_code`) | Pede por esse caminho. O `requestSmsCode` muda sozinho; depois de um código enviado, `nextCode` é chamado, e sem ele você recebe um erro com `err.codeRequested` e `err.method`: confirme o novo código quando ele chegar. |
+| Uma data de nascimento (`consent`, pending `dob`) | É enviada sozinha, sem o código. Informe a verdadeira: o WhatsApp pode encerrar uma conta por causa da idade. |
+| Outro consentimento | `consent({ pending, consentId, consentVersion })` devolve os campos da resposta. |
+
+O `requestSmsCode` pode voltar com `verified: true`: o número foi registrado pelo PIN ou pelo celular antigo, e nenhum código vem depois.
+
+**Um PIN esquecido.** A resposta que pede o PIN também diz quando ele pode ser tirado da conta. Isso fica guardado na sessão, e quando a espera acaba:
+
+```js
+const { resetTwoFactorPin } = require('whalibmob')
+
+const result = await resetTwoFactorPin(store)     // or: WhalibmobClient.resetPin(phone, { sessionDir })
+if (result.login) { store.registered = true; saveStore(store, storeFileFor(sessDir, store.phoneNumber)) }
+```
+
+Na CLI é `wa registration --reset-pin <phone>`, ou `reset` digitado na pergunta do PIN. Cedo demais, ela diz quanto falta. Mensagens que ainda esperam pela conta podem se perder, então nada faz isso sozinho.
 
 > [!NOTE]
 > O registro reporta as telas pelas quais passa ao `/client_log` do WhatsApp, do jeito que os clientes de celular fazem — um cliente que registra em silêncio total faz algo que nenhuma instalação real faz. É "dispare e esqueça" e toda falha é engolida, então isso nunca pode derrubar um registro. Defina `WA_FUNNEL_LOG=0` para não enviar nada disso.
@@ -4102,6 +4188,7 @@ whalibmob_auth/
 │   ├── 919634847671.lid-reverse-mapping.json
 │   ├── 919634847671.appState.json
 │   ├── 919634847671.appStateKeys.json
+│   ├── 919634847671.abProps.json         ← as configurações do servidor para a conta (só num telefone)
 │   ├── 919634847671.history.json
 │   ├── 919634847671.messages.json
 │   ├── 919634847671.primary-messages.log        ← what the primary kept, to hand a companion
@@ -4279,6 +4366,14 @@ e compara a chave de identidade e a pre-key assinada que estão sendo servidas
 com as que esta sessão tem. Uma divergência ali é a falha que antes
 exigia registrar o número de novo para resolver.
 
+Uma sessão de telefone também entrega ao servidor uma nova **pré-chave assinada**
+a cada 27 dias, e guarda as antigas, porque mensagens feitas com elas
+ainda podem estar a caminho. `await client.rotateSignedPreKey()` faz isso à mão,
+também num dispositivo vinculado. A chave com que as configurações são seladas é
+renovada do mesmo jeito: quando tem um mês, ou quando um dispositivo vinculado
+que a recebeu não está mais lá, a próxima mudança de configuração é selada com
+uma nova, que todo dispositivo vinculado recebe antes.
+
 Nada disso precisa ser chamado: `init()` e `connectWeb()` fazem tudo, de forma idêntica.
 
 > [!NOTE]
@@ -4364,7 +4459,7 @@ list(prefix)       // toda chave presente que começa com prefix
 
 As chaves são nomes lógicos e não nomes de arquivo — `auth`, `signal`,
 `sender-key`, `tc-token`, `message-secrets`, `device-cache`, `lid-mapping`,
-`lid-reverse-mapping`, `history`, `messages`, `app-state`, `app-state-keys`,
+`lid-reverse-mapping`, `history`, `messages`, `app-state`, `app-state-keys`, `ab-props`,
 as do primário `primary-messages-log`, `primary-messages`,
 `primary-messages-write-failed`, `primary-history-outbox` e `primary-linking`,
 e `` `pre-key/${id}` `` para cada
@@ -4812,6 +4907,7 @@ main().catch(err => { console.error(err.message || err); process.exit(1) })
 | `app_state_key_missing` | `{ collection, keyId }` | O app state não pode ser lido até o seu celular compartilhar esta chave |
 | `app_state_keys` | `{ keys }` | O seu celular compartilhou as chaves de sincronização do app-state; uma sincronização começa automaticamente |
 | `account_restriction` | `{ active, remaining, remainingMs, endsAtDate, enforcementType, reason, source }` | A conta foi restringida ou a restrição foi levantada — veja [Quando o 463 Significa que a Conta Está Restrita](#quando-o-463-significa-que-a-conta-está-restrita) |
+| `username_update` | `{ jid, username, own }` | O nome de usuário de alguém, ou o desta conta (`own`), foi definido, mudado ou removido (`null`) |
 | `mex_notification` | `{ opName, data }` | Um push do servidor por `w:mex` que esta biblioteca não modela |
 | `linking_restriction` | `{ active, endsAt, code, text, observedAt }` | Vincular um companion foi recusado com 463, ou voltou a ser permitido — veja [Vinculando um companion com a conta restrita](#vinculando-um-companion-com-a-conta-restrita) |
 | `stream_error` | `{ reason, code, conflictType, childTag, node }` | O servidor enviou um erro de stream; o cliente reconecta quando a conexão fecha |
@@ -4913,7 +5009,8 @@ O formato do objeto `decoded` por tipo de mensagem:
 
 // Event
 { type: 'event', name: string, description: string, location: { latitude, longitude, name, address } | null,
-  joinLink: string, startTime: number, endTime: number, isCanceled: boolean, extraGuestsAllowed: boolean }
+  joinLink: string, startTime: number, endTime: number, isCanceled: boolean, extraGuestsAllowed: boolean,
+  isScheduleCall: boolean, reminder: number | null /* segundos antes */ }
 
 // Album: how many photos and videos follow, each as a message of its own
 { type: 'album', expectedImageCount: number, expectedVideoCount: number }
@@ -4954,6 +5051,10 @@ O formato do objeto `decoded` por tipo de mensagem:
 // Anything else: what it is called, and the whole Message as it came
 { type: 'unknown', name: string, raw: Buffer }
 ```
+
+### Depois do login
+
+Uma sessão Android entrega o mesmo token ao servidor assim que entra, com uma chave com a qual o conteúdo de um push é selado, como o aplicativo faz. Acontece sozinho no próximo login sempre que o token é novo ou a chave tem trinta dias. `await client.sendPushToken()` faz isso à mão, e `{ token }` entrega outro. Uma sessão de iPhone não envia nada aqui: não se sabe o que o aplicativo envia nesse ponto.
 
 ---
 
@@ -5195,6 +5296,7 @@ A biblioteca grava automaticamente estes arquivos no `sessionDir`, por conta. Vo
 | `<phone>.messages.json` | Mapa simples de `msgId → mensagem` (o mesmo id numa segunda conversa fica como `msgId\|conversa`; os status têm o `chatId` `status@broadcast`): quem, quando, status e `message`, o conteúdo (Buffers em base64). Miniaturas e outros textos de bytes acima de 1 KiB ficam de fora — o evento `history_sync` ainda os traz — enquanto a `mediaKey`, os digests e o `directPath` de uma foto são mantidos, para que ela possa ser baixada |
 | `<phone>.msgsecret.json` | Os segredos das mensagens recebidas, enviadas e sincronizadas, por conversa, remetente e id |
 | `<phone>.appStateKeys.json` | Chaves de sincronização do app-state, compartilhadas pelo seu dispositivo principal |
+| `<phone>.abProps.json` | As configurações do servidor para a conta (AB props); só numa sessão de telefone |
 | `<phone>.appState.json` | Versão, hash e mapa de índices do app-state por coleção |
 | `<phone>.tctoken.json` | Store de tokens de contato confiável (tcToken por JID de contato) |
 
@@ -5623,7 +5725,7 @@ Três marcadores dizem como a mensagem foi enviada, e ficam ausentes caso contr�
 
 | marcador | significado |
 |---|---|
-| `d.viewOnce` | enviada como visualização única — `ViewOnceMessage`, `ViewOnceMessageV2` ou a extensão V2 que um áudio de voz usa |
+| `d.viewOnce` | enviada como visualização única — `ViewOnceMessage`, `ViewOnceMessageV2`, a extensão V2 que um áudio de voz usa, ou uma marca na própria mensagem |
 | `d.ephemeral` | de uma conversa com mensagens temporárias ligadas |
 | `d.edited` | o novo texto de uma mensagem editada — o conteúdo é a mensagem `protocol` que o carrega |
 
@@ -5870,6 +5972,61 @@ await client.sendPollVote(jid, { id: poll.id, fromMe: true, encKey: poll.encKey 
 
 O voto é criptografado sob o segredo da enquete, por isso o `encKey` é obrigatório: não há como votar em uma enquete cuja mensagem você nunca recebeu. Em um grupo o voto cita o autor da enquete, e é por isso que `sender` é necessário para a enquete de outra pessoa.
 
+### Evento
+
+```js
+const { id, messageSecret } = await client.sendEvent('120363000000000000@g.us', {
+  name:        'Dinner',
+  startTime:   new Date('2027-05-01T18:00'),   // or seconds since 1970
+  endTime:     new Date('2027-05-01T21:00'),
+  description: 'Bring something sweet',
+  location:    { name: 'Our place', latitude: 44.43, longitude: 26.10 },
+  call:        'video',                        // makes a call link; or joinLink: 'https://…'
+  reminder:    900,                            // seconds before it starts
+  extraGuestsAllowed: true
+})
+
+// answer somebody else's event: 'going', 'not_going' or 'maybe'
+client.on('message', async (msg) => {
+  if (msg.decoded?.type !== 'event') return
+  await client.sendEventResponse(msg.chat, { id: msg.id, sender: msg.participant || msg.from }, 'going', { extraGuests: 1 })
+})
+
+// change an event of yours: give every detail again; canceled: true calls it off
+await client.editEvent('120363000000000000@g.us', { id }, {
+  name: 'Dinner', startTime: new Date('2027-05-01T19:00'), canceled: false
+})
+```
+
+As respostas são seladas sob o segredo do evento. O cliente guarda o segredo de
+todo evento que envia ou recebe, então `client.decryptEventResponse(msg)` as abre
+sem ele; `messageSecret` está ali para quem guarda o seu próprio.
+
+### Listas de Transmissão
+
+Para um número registrado aqui. Uma mensagem vai para a lista, e cada pessoa nela
+a recebe na própria conversa com este número.
+
+```js
+const list = await client.createBroadcastList(['919634847671', '40712345678'], { name: 'Family' })
+console.log(list.jid, list.recipients, list.left)   // left: those who are not on WhatsApp
+
+// any send method takes the list's jid
+await client.sendText(list.jid, 'Happy New Year!')
+await client.sendImage(list.jid, './photo.jpg', { caption: 'Look at this' })
+
+await client.getBroadcastLists()                                       // { fromServer: true } asks the server too
+await client.updateBroadcastList(list.jid, { add: ['40700000000'], remove: ['919634847671'], name: 'Friends' })
+await client.deleteBroadcastList(list.jid)
+
+const { messagesLeft, totalLimit, resetAt } = await client.getBroadcastQuota()
+```
+
+Uma lista tem até 256 pessoas. O WhatsApp só entrega a quem tem este número salvo,
+e conta as mensagens: quando o servidor tem a cota do mês em zero, enviar a uma
+lista lança um erro com status 429. Uma mensagem da lista de outra pessoa vem de
+`<id>@broadcast`; responda a `msg.participant`, não a `msg.chat`.
+
 ### Fixar uma Mensagem
 
 ```js
@@ -5930,7 +6087,7 @@ await client.sendRawMessage(jid, messageBytes, { type: 'media', mediaType: 'imag
 await client.sendRawMessage(jid, messageBytes, { type: 'poll', pollType: 'creation' })
 ```
 
-As opções descrevem o que a stanza diz às claras, que o servidor lê sem descriptografar nada: `type` (`text`, `media`, `poll`, `reaction`), `mediaType` para mídia (`image`, `video`, `audio`, `ptt`, `document`, `sticker`, `gif`, `vcard`…), `pollType`, `edit` (`'1'` edição, `'2'` fixação, `'7'` revogação, `'8'` revogação por admin) e `hide` (não mostrar nada se não puder ser descriptografada). Uma mensagem que diz uma coisa na stanza e outra por dentro pode ser descartada pelo destinatário, então faça as duas coincidirem.
+As opções descrevem o que a stanza diz às claras, que o servidor lê sem descriptografar nada: `type` (`text`, `media`, `poll`, `event`, `reaction`), `mediaType` para mídia (`image`, `video`, `audio`, `ptt`, `document`, `sticker`, `gif`, `vcard`…), `pollType`, `eventType`, `edit` (`'1'` edição, `'2'` fixação, `'7'` revogação, `'8'` revogação por admin) e `hide` (não mostrar nada se não puder ser descriptografada). Uma mensagem que diz uma coisa na stanza e outra por dentro pode ser descartada pelo destinatário, então faça as duas coincidirem.
 
 ### Nós Extras na Stanza (`additionalNodes`)
 
@@ -6131,6 +6288,15 @@ await client.sendVideo('919634847671', './clip.mp4', { caption: 'Watch this' })
 await client.sendVideo('919634847671', './clip.mp4', { gifPlayback: true })
 ```
 
+### Vídeo Redondo
+
+```js
+await client.sendVideo(jid, './note.mp4', { ptv: true })
+```
+
+O arquivo vai como está: faça-o quadrado e com no máximo um minuto. Ele não tem
+legenda e não pode ser de visualização única.
+
 ### Mensagem de Áudio
 
 ```js
@@ -6160,6 +6326,38 @@ await client.sendDocument('919634847671', './report.pdf', {
 ```js
 await client.sendSticker('919634847671', './sticker.webp')
 ```
+
+### Pacote de Figurinhas
+
+```js
+await client.sendStickerPack(jid, {
+  name:      'Cats',
+  publisher: 'Me',
+  cover:     './cover.png',        // PNG or WebP; the first sticker when left out
+  stickers: [
+    { data: './one.webp', emojis: ['😺'], label: 'a cat waving' },
+    './two.webp'
+  ]
+})
+```
+
+Um pacote tem de 1 a 60 arquivos WebP de no máximo 1 MB cada, com até 3 emojis. A
+imagem mostrada na conversa é feita da capa: um PNG sempre funciona, um WebP
+precisa de `ffmpeg` ou `sharp`. Sem ela o pacote vai sem imagem.
+
+### Visualização Única
+
+```js
+await client.sendImage(jid, './photo.jpg', { viewOnce: true })
+await client.sendVideo(jid, './clip.mp4',  { viewOnce: true })
+await client.sendAudio(jid, './voice.ogg', { viewOnce: true, ptt: true })   // voice notes only
+await client.sendText(jid, 'read me once', { viewOnce: true })
+```
+
+Nenhuma prévia vai na mensagem, porque ela mostraria o que só pode ser aberto uma
+vez. O servidor também é avisado e não entrega o conteúdo a dispositivos
+vinculados: o destinatário abre no telefone. Texto só aparece assim em aplicativos
+mais novos.
 
 ## Status / Stories
 
@@ -6723,6 +6921,27 @@ O PIN são exatamente seis dígitos, digitados sem espaços. Se o e-mail falhar
 depois de o PIN ser aceito, o PIN fica definido e o erro traz `err.pinSet = true`.
 O guia completo, em inglês: [Two-Step Verification](docs/two-step-verification.md).
 
+## Nome de Usuário
+
+Um nome pelo qual este número pode ser encontrado, sem dar o número. O WhatsApp o
+abre às contas aos poucos; onde ainda não abriu, o nome só fica guardado
+(`state: 'reserved'`).
+
+```js
+await client.checkUsername('ana.maria', { suggestions: true })   // { available, suggestions, reasons }
+await client.setUsername('ana.maria')
+await client.setUsername('ana.maria', { key: '1234' })           // four digits, or six capitals and digits
+await client.getUsername()                                       // { username, state, key }
+await client.setUsernameKey(null)                                // no key any more
+await client.deleteUsername()
+
+const found = await client.findUsername('ion', { key: '4321' })
+if (found?.jid) await client.sendText(found.jid, 'Hello')        // found.keyRequired: the key is missing or wrong
+await client.getUsernames(['919634847671'])                      // { '919634847671@s.whatsapp.net': 'name' or null }
+
+client.on('username_update', ({ jid, username, own }) => console.log(jid, username))
+```
+
 ## Privacidade
 
 ### Bloquear / Desbloquear Usuário
@@ -6738,6 +6957,24 @@ await client.unblockContact('919634847671')
 // blocking done from the phone arrives as an event
 client.on('blocklist', ({ changes }) => console.log(changes))
 ```
+
+### Denunciar
+
+```js
+// msg: a message event of that chat; several can be given
+await client.report('919634847671', { messages: [msg], block: true })
+await client.report('120363000000000000@g.us', { leave: true })
+await client.report('120363000000000004@newsletter')
+
+// inside a group, to its admins
+await client.reportToAdmins('120363000000000000@g.us', msg.id)
+await client.getReportedMessages('120363000000000000@g.us')      // as an admin
+```
+
+Uma denúncia leva o que as mensagens diziam e a prova de que foram enviadas, que o
+WhatsApp então pode ler; as outras mensagens da conversa continuam privadas. Sem
+`messages`, um telefone que guarda as suas mensagens envia as cinco últimas da
+conversa, como o aplicativo faz. Ninguém na conversa é avisado.
 
 ### Obter a Lista de Bloqueados
 
@@ -6871,9 +7108,13 @@ console.log(props.sampling)  // { '1200': 100, … }  pesos de telemetria
 
 O hash é o que transforma a próxima requisição em um delta. Um delta é
 **mesclado** ao que já está guardado em vez de substituí-lo — caso contrário,
-toda prop que o servidor não viu motivo para repetir seria descartada. O hash
-vive apenas durante a sessão: um processo novo pede o conjunto completo de
-novo, que é exatamente o que uma instalação nova faz.
+toda prop que o servidor não viu motivo para repetir seria descartada.
+
+Uma sessão de telefone guarda o conjunto em `<phone>.abProps.json`, então um
+valor já é conhecido antes da primeira sincronização da próxima execução. No
+login ela só pede de novo quando o servidor diz ter um conjunto mais novo, ou
+quando o do disco passou do prazo que o servidor deu. Num dispositivo vinculado
+o conjunto vive apenas durante a sessão: um processo novo pede tudo de novo.
 
 Desligue a sincronização automática se não quiser o IQ extra em uma sessão curta:
 
@@ -7106,6 +7347,7 @@ await client.changeGroupDescription('120363000000000000@g.us', 'This is the grou
 
 ```js
 // setting: 'edit_group_info' | 'send_messages' | 'add_participants' | 'approve_participants'
+//          | 'report_to_admins' ('all': os membros podem mostrar uma mensagem aos admins)
 // policy:  'admins' | 'all'
 
 await client.changeGroupSetting('120363000000000000@g.us', 'send_messages',   'admins')
@@ -7602,6 +7844,8 @@ const settings = await client.getPushConfig()
 O whalibmob usa **Noise_XX_25519_AESGCM_SHA256** sobre TCP para `g.whatsapp.net:443` (um companion vinculado faz o mesmo handshake sobre um WebSocket, `wss://web.whatsapp.com/ws/chat`):
 
 Quando esse endereço não abre, uma sessão de telefone tenta o próximo: a porta 5222, depois `g-fallback.whatsapp.net` em 443 e 5222, depois um de `e1` a `e16.whatsapp.net`. O próximo começa assim que um falha, ou depois de 4 segundos ao lado de um que só está lento; o primeiro a abrir é usado, e tentado primeiro da próxima vez; um que abre mas fecha antes de o login terminar é tentado por último. Atrás de um proxy SOCKS é igual. A tentativa inteira ainda termina em 20 segundos.
+
+Uma sessão de telefone guarda duas coisas que o servidor lhe deu para a próxima conexão, no arquivo de sessão do número. `routingInfo` é a rota, mostrada antes de tudo para que a conexão chegue onde a conta está. `serverStatic` é a chave do próprio servidor: com ela o login vai na primeira mensagem (Noise IK) e o handshake fica uma viagem mais curto. Se o servidor tem uma chave nova, ele avisa e o handshake segue completo; se o curto não leva a nada, as duas são esquecidas e o mesmo `connect()` recomeça completo. `WA_SHORT_HANDSHAKE=0` usa sempre o completo.
 
 1. O cliente envia o `ClientHello` com uma chave pública X25519 efêmera.
 2. O servidor responde com o `ServerHello` (efêmera + estática criptografada + payload).

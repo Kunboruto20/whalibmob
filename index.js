@@ -11,7 +11,7 @@ const PrimaryLinkStore = require('./lib/PrimaryLinkStore');
 const PrimaryBootstrap = require('./lib/PrimaryBootstrap');
 const { parseWhatsAppWebPublicProof } = require('./lib/WhatsAppWebProof');
 const { createNewStore, saveStore, loadStore, toSixParts, fromSixParts, storeToJson, storeFromJson } = require('./lib/Store');
-const { checkIfRegistered, requestSmsCode, verifyCode } = require('./lib/Registration');
+const { checkIfRegistered, requestSmsCode, verifyCode, resetTwoFactorPin } = require('./lib/Registration');
 const { SignalProtocol } = require('./lib/signal/SignalProtocol');
 const WAM = require('./lib/WAM');
 const { SignalStore } = require('./lib/signal/SignalStore');
@@ -103,6 +103,11 @@ const { copySession, compareSessions } = StoreMigrate;
 
 const Client           = require('./lib/Client');
 const Registration     = require('./lib/Registration');
+const RegistrationSteps = require('./lib/RegistrationSteps');
+const EdgeRouting      = require('./lib/EdgeRouting');
+const AbPropsStore     = require('./lib/AbPropsStore');
+const Username         = require('./lib/Username');
+const Report           = require('./lib/Report');
 const Store            = require('./lib/Store');
 const WebStore         = require('./lib/WebStore');
 const DeviceConfig     = require('./lib/DeviceConfig');
@@ -153,6 +158,7 @@ const GroupParticipant = require('./lib/GroupParticipant');
 const Messages = {
   MessageSender:  require('./lib/messages/MessageSender'),
   AdditionalNodes: require('./lib/messages/AdditionalNodes'),
+  StickerPack:    require('./lib/messages/StickerPack'),
   MediaRetry:     require('./lib/messages/MediaRetry'),
   MessageSecret:  require('./lib/messages/MessageSecret'),
   MessageSecretStore: require('./lib/messages/MessageSecretStore'),
@@ -209,7 +215,9 @@ const Primary = {
   MessageStore:  require('./lib/primary/MessageStore'),
   HistoryExport: require('./lib/primary/HistoryExport'),
   Readiness:     require('./lib/primary/Readiness'),
-  CompanionRequests: require('./lib/primary/CompanionRequests')
+  CompanionRequests: require('./lib/primary/CompanionRequests'),
+  SettingsKey:   require('./lib/primary/SettingsKey'),
+  BroadcastLists: require('./lib/primary/BroadcastLists')
 };
 
 // lib/cli/ — the logic behind the command line's link commands (choosing
@@ -222,7 +230,8 @@ const Cli = {
   // line to the client method and options it asks for.
   InteractiveCommands: require('./lib/cli/interactiveCommands'),
   // The flash call, read from the call log of the phone wa runs on (Termux:API).
-  FlashCall: require('./lib/cli/flashCall')
+  FlashCall: require('./lib/cli/flashCall'),
+  MoreCommands: require('./lib/cli/moreCommands')
 };
 
 // App state — lib/appstate/. AppStateStore.js is spread because the flat
@@ -248,6 +257,7 @@ module.exports = {
   checkIfRegistered,
   requestSmsCode,
   verifyCode,
+  resetTwoFactorPin,
   receivePushCode,
   supportsPush,
   assertRegistrationKeys,
@@ -370,6 +380,11 @@ module.exports = {
   // Registration, sessions and the device a session presents itself as
   Client,
   Registration,
+  RegistrationSteps,
+  EdgeRouting,
+  AbPropsStore,
+  Username,
+  Report,
   Store,
   WebStore,
   DeviceConfig,

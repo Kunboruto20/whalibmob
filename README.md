@@ -364,6 +364,7 @@ Where a session is kept, saving and restoring it, database backends, and the Sig
 - [Status / Stories](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#status--stories)
 - [Send States in Chat](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#send-states-in-chat)
 - [Modifying Chats](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#modifying-chats)
+- [Event](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#event) · [Round Video](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#round-video) · [Sticker Pack](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#sticker-pack) · [View Once](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#view-once)
 - [Vote on a Poll](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#vote-on-a-poll) · [Pin a Message](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#pin-a-message) · [Send a Message You Encoded](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#send-a-message-you-encoded)
 - [Encrypted Reactions, Comments, Event Responses and Edits](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#encrypted-reactions-comments-event-responses-and-edits)
 - [Labels](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#labels) · [Delete a Message for Me](https://github.com/Kunboruto20/whalibmob/blob/main/docs/messaging.md#delete-a-message-for-me)

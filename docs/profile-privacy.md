@@ -185,6 +185,26 @@ await client.changeProfilePicture(buf, { raw: true })
 await client.changeProfilePicture(buf, { size: 640, quality: 50 })
 ```
 
+### Username
+
+A name this number can be found by, without giving the number. WhatsApp opens it
+to accounts in turn; where it has not, the name is only kept (`state: 'reserved'`).
+
+```js
+await client.checkUsername('ana.maria', { suggestions: true })   // { available, suggestions, reasons }
+await client.setUsername('ana.maria')
+await client.setUsername('ana.maria', { key: '1234' })           // four digits, or six capitals and digits
+await client.getUsername()                                       // { username, state, key }
+await client.setUsernameKey(null)                                // no key any more
+await client.deleteUsername()
+
+const found = await client.findUsername('ion', { key: '4321' })
+if (found?.jid) await client.sendText(found.jid, 'Hello')        // found.keyRequired: the key is missing or wrong
+await client.getUsernames(['919634847671'])                      // { '919634847671@s.whatsapp.net': 'name' or null }
+
+client.on('username_update', ({ jid, username, own }) => console.log(jid, username))
+```
+
 ### Account Email (recovery address)
 
 An account can carry an email address, used to recover access when the number is
@@ -267,6 +287,24 @@ await client.unblockContact('919634847671')
 // blocking done from the phone arrives as an event
 client.on('blocklist', ({ changes }) => console.log(changes))
 ```
+
+### Report
+
+```js
+// msg: a message event of that chat; several can be given
+await client.report('919634847671', { messages: [msg], block: true })
+await client.report('120363000000000000@g.us', { leave: true })
+await client.report('120363000000000004@newsletter')
+
+// inside a group, to its admins
+await client.reportToAdmins('120363000000000000@g.us', msg.id)
+await client.getReportedMessages('120363000000000000@g.us')      // as an admin
+```
+
+A report carries what the messages said and the proof that they were sent, which
+WhatsApp can then read; the other messages of the chat stay private. Without
+`messages`, a phone that keeps its messages sends the last five of the chat, as
+the app does. Nobody in the chat is told.
 
 ### Get Block List
 
@@ -399,9 +437,13 @@ console.log(props.sampling)  // { '1200': 100, … }  telemetry weights
 
 The hash is what turns the next request into a delta. A delta is **merged**
 onto what is already held rather than replacing it — otherwise every prop the
-server saw no reason to repeat would be dropped. The hash lives for the session
-only: a fresh process asks for the full set again, which is what a fresh
-install does.
+server saw no reason to repeat would be dropped.
+
+A phone session keeps the set in `<phone>.abProps.json`, so a value is known
+before the first sync of the next run. At login it asks again only when the
+server says it has a newer set, or when the one on disk is past the time the
+server gave it. On a linked device the set lives for the session only: a fresh
+process asks for all of it again.
 
 Turn the automatic sync off if you do not want the extra IQ on a short session:
 

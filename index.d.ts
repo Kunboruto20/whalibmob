@@ -256,10 +256,11 @@ export interface PollVoteTarget {
 export interface RawMessageOptions {
   id?: string;
   /** What the stanza says the message is. Default `text`. */
-  type?: 'text' | 'media' | 'poll' | 'reaction';
+  type?: 'text' | 'media' | 'poll' | 'event' | 'reaction';
   /** For `media`: image, video, audio, ptt, document, sticker, gif, vcard… */
   mediaType?: string;
   pollType?: 'creation' | 'vote';
+  eventType?: 'creation' | 'response' | 'edit';
   /** `'1'` edit, `'2'` pin, `'7'` revoke, `'8'` admin revoke. */
   edit?: string;
   /** Tell recipients to show nothing if it cannot be decrypted. */
@@ -432,6 +433,8 @@ export interface SendOptions {
   contextInfo?: ContextInfo;
   /** JIDs to mention; also written into `contextInfo.mentionedJid`. */
   mentions?: Jid[];
+  /** Opens once: a photo, a video, a voice note or a text. */
+  viewOnce?: boolean;
   [key: string]: any;
 }
 
@@ -666,6 +669,55 @@ export interface AudioSendOptions extends SendOptions {
 export interface VideoSendOptions extends MediaSendOptions {
   /** Send as a GIF — labelled mediatype `gif` rather than `video`. */
   gifPlayback?: boolean;
+  /** Send as a round video. */
+  ptv?: boolean;
+}
+
+export interface EventDetails {
+  name: string;
+  /** A Date, or seconds since 1970. */
+  startTime: Date | number;
+  endTime?: Date | number;
+  description?: string;
+  location?: string | { name?: string; address?: string; latitude?: number; longitude?: number };
+  /** Make a call link for the event. */
+  call?: 'audio' | 'video';
+  /** A link of one's own instead. */
+  joinLink?: string;
+  /** Remind the guests this many seconds before it starts. */
+  reminder?: number;
+  extraGuestsAllowed?: boolean;
+  isScheduleCall?: boolean;
+}
+
+/** An event message: one received, or one of ours with `fromMe`. */
+export interface EventTarget {
+  id: string;
+  /** Who sent it; not needed when `fromMe`. */
+  sender?: Jid;
+  fromMe?: boolean;
+  /** Looked up among the secrets the client keeps when omitted. */
+  messageSecret?: Buffer;
+}
+
+export interface BroadcastList {
+  jid: Jid;
+  name: string;
+  /** LIDs. */
+  recipients: Jid[];
+  createdAt: number;
+}
+
+export interface StickerPack {
+  name: string;
+  publisher: string;
+  description?: string;
+  /** PNG or WebP; the first sticker when left out. */
+  cover?: MediaSource;
+  /** 1 to 60 WebP files of at most 1 MB, each with up to 3 emojis. */
+  stickers: Array<MediaSource | { data: MediaSource; emojis?: string[]; label?: string }>;
+  /** Letters, digits, `-` and `_`; made up when left out. */
+  id?: string;
 }
 
 export interface LocationSendOptions extends SendOptions {
@@ -874,6 +926,9 @@ export interface DecodedEvent extends DecodedBase {
   endTime?: number;
   isCanceled?: boolean;
   extraGuestsAllowed?: boolean;
+  isScheduleCall?: boolean;
+  /** Seconds before the start at which guests are reminded; null without a reminder. */
+  reminder?: number | null;
 }
 
 /** Announces how many photos and videos follow, each as a message of its own. */
@@ -1008,6 +1063,8 @@ export interface IncomingMessage {
   pushName?: string | null;
   /** The phone's copy of a message this device could not open. */
   resentByPhone?: boolean;
+  /** The encoded Message as it was sent; not listed when the event is printed. */
+  readonly raw?: Buffer;
   /** `true` on a channel post; the four fields below come only with it. */
   newsletter?: boolean;
   /** The post's number in the channel, which the newsletter methods take. */
@@ -1103,7 +1160,8 @@ export type GroupSetting =
   | 'edit_group_info'
   | 'send_messages'
   | 'add_participants'
-  | 'approve_participants';
+  | 'approve_participants'
+  | 'report_to_admins';
 
 export type GroupPolicy = 'admins' | 'all';
 
@@ -1637,6 +1695,7 @@ export interface WhalibmobEvents {
   apk_material_stale: (m: { materialVersion: string; liveVersion: string; hint?: string }) => void;
   number_corrected: (n: { from: string; to: string; reason: string }) => void;
 
+  username_update: (u: { jid: Jid; username: string | null; own: boolean }) => void;
   mex_notification: (m: { opName: string; data: any }) => void;
   media_conn: (m: any) => void;
   media_conn_error: (e: any) => void;
@@ -1873,6 +1932,8 @@ export declare class WhalibmobClient extends EventEmitter {
   static requestCode(storeOrPhone: WhalibmobStore | string, method?: CodeMethod, opts?: RegistrationOptions & { sessionDir?: string }): Promise<RegistrationResult>;
   /** `verifyCode(store, code, opts)`. Takes a session, not a phone number. */
   static confirmCode(storeOrPhone: WhalibmobStore | string, code: string, opts?: RegistrationOptions & { sessionDir?: string }): Promise<RegistrationResult>;
+  /** `resetTwoFactorPin(store, opts)`: take a forgotten two-step PIN off the account. */
+  static resetPin(storeOrPhone: WhalibmobStore | string, opts?: PinResetOptions & { sessionDir?: string }): Promise<RegistrationResult>;
   /** The terms notice checked, and accepted if outstanding, on the first connect. */
   static readonly FIRST_LOGIN_TOS_NOTICE: string;
 
@@ -2019,6 +2080,12 @@ export declare class WhalibmobClient extends EventEmitter {
   sendAudio(to: Jid, data: MediaSource, opts?: AudioSendOptions): Promise<SendResult>;
   sendDocument(to: Jid, data: MediaSource, opts?: DocumentSendOptions): Promise<SendResult>;
   sendSticker(to: Jid, data: MediaSource, opts?: SendOptions): Promise<SendResult>;
+  sendStickerPack(to: Jid, pack: StickerPack, opts?: SendOptions & { caption?: string }): Promise<SendResult>;
+  /** The result's `messageSecret` opens the answers; the client keeps it too. */
+  sendEvent(to: Jid, event: EventDetails, opts?: SendOptions): Promise<SendResult & { messageSecret: Buffer }>;
+  sendEventResponse(chatJid: Jid, event: EventTarget, response: 'going' | 'not_going' | 'maybe', opts?: SendOptions & { extraGuests?: number }): Promise<SendResult>;
+  /** Replace the details of an event of ours; `canceled` calls it off. */
+  editEvent(chatJid: Jid, event: Pick<EventTarget, 'id' | 'messageSecret'>, details: EventDetails & { canceled?: boolean }, opts?: SendOptions): Promise<SendResult>;
   /** An empty `emoji` takes the reaction back. In a group, name the sender in `participant` unless `fromMe`. */
   sendReaction(to: Jid, messageId: string, emoji: string, opts?: SendOptions & { fromMe?: boolean; participant?: Jid }): Promise<SendResult>;
   sendPoll(to: Jid, question: string, options: string[], selectableCount?: number, opts?: SendOptions): Promise<PollSendResult>;
@@ -2033,6 +2100,13 @@ export declare class WhalibmobClient extends EventEmitter {
   /** `participant`: who sent it, when a group admin deletes somebody else's message. */
   deleteMessage(origMsgId: string, chatJid: Jid, fromMe: boolean, forEveryone: boolean, opts?: SendOptions & { participant?: Jid }): Promise<SendResult>;
   sendStatus(content: string | StatusContent, opts?: StatusOptions): Promise<SendResult>;
+  /** Make a broadcast list (a phone only). Its `jid` goes to any send method. */
+  createBroadcastList(people: Jid | Jid[], opts?: { name?: string }): Promise<BroadcastList & { left: Jid[] }>;
+  getBroadcastLists(opts?: { fromServer?: boolean }): Promise<BroadcastList[]>;
+  updateBroadcastList(jid: Jid, change: { name?: string; add?: Jid | Jid[]; remove?: Jid | Jid[] }): Promise<BroadcastList & { left: Jid[] }>;
+  deleteBroadcastList(jid: Jid): Promise<void>;
+  /** Times in seconds since 1970. */
+  getBroadcastQuota(): Promise<{ messagesLeft: number; totalLimit: number; heavySender: boolean; startsAt: number; endsAt: number; resetAt: number }>;
   sendCallLink(to: Jid, type?: 'audio' | 'video', opts?: SendOptions & { text?: string }): Promise<SendResult & { link: string }>;
   createCallLink(type?: 'audio' | 'video', opts?: { startTime?: number }): Promise<CallLink>;
 
@@ -2114,6 +2188,13 @@ export declare class WhalibmobClient extends EventEmitter {
   fetchStickerPack(packId: string): Promise<any>;
   registerWebPush(subscription: { endpoint: string; auth: Buffer | string; p256dh: Buffer | string }): Promise<void>;
   getPushConfig(): Promise<Record<string, string>>;
+  /**
+   * Give the server the FCM token this Android session registered with. Done at
+   * login whenever it is new; `false` when the session has none.
+   */
+  sendPushToken(opts?: { token?: string }): Promise<boolean>;
+  /** Give the server a new signed pre-key. A phone does it by itself every 27 days. */
+  rotateSignedPreKey(): Promise<number>;
   sendHistorySyncServerErrorReceipt(msgId: string, mediaKey: Buffer): Promise<void>;
 
   // ─── Profile ─────────────────────────────────────────────────────────────
@@ -2199,6 +2280,22 @@ export declare class WhalibmobClient extends EventEmitter {
   blockContact(jid: Jid): Promise<Jid[]>;
   unblockContact(jid: Jid): Promise<Jid[]>;
   queryBlockList(): Promise<Jid[]>;
+  /** Report a person, a group or a channel to WhatsApp, with the messages it is about. */
+  report(jid: Jid, opts?: { messages?: IncomingMessage | IncomingMessage[]; block?: boolean; leave?: boolean }): Promise<{ reportId: string | null; messages: number }>;
+  /** Report a message to the admins of its group. */
+  reportToAdmins(groupJid: Jid, messageId: string): Promise<void>;
+  getReportedMessages(groupJid: Jid): Promise<Array<{ messageId: string; reporters: Array<{ jid: Jid; ts: number }> }>>;
+
+  // ─── Usernames ───────────────────────────────────────────────────────────
+  getUsername(): Promise<{ username: string | null; state: 'active' | 'reserved' | string | null; key: string | null }>;
+  checkUsername(name: string, opts?: { suggestions?: boolean }): Promise<{ available: boolean; suggestions: string[]; reasons: string[] }>;
+  /** `key`: four digits, or six capital letters and digits, needed to write here first. */
+  setUsername(name: string, opts?: { key?: string }): Promise<{ username: string; reserved: boolean }>;
+  deleteUsername(): Promise<void>;
+  setUsernameKey(key: string | null): Promise<void>;
+  /** null when nobody has it; `keyRequired` when its key is missing or wrong. */
+  findUsername(name: string, opts?: { key?: string }): Promise<{ jid: Jid | null; username: string; keyRequired?: boolean } | null>;
+  getUsernames(jids: Jid | Jid[]): Promise<Record<Jid, string | null>>;
 
   // ─── Chat state (app state) ──────────────────────────────────────────────
   /** Each returns whether the change reached app state, and so whether other devices will see it. */
@@ -2407,6 +2504,8 @@ export interface RegistrationResult {
   store?: WhalibmobStore;
   canonicalPhoneNumber?: string;
   typedPhoneNumber?: string;
+  /** From `requestSmsCode`: no code is needed any more, the number is registered. */
+  verified?: boolean;
   [key: string]: any;
 }
 
@@ -2415,14 +2514,52 @@ export interface RegistrationOptions {
   name?: string;
   /** Called when the server answers with a CAPTCHA. Return the answer, or `null` to give up. */
   solveCaptcha?: (challenge: { image: Buffer | null; audio: Buffer | null }) => Promise<string | null>;
-  /** Called when the account has two-step verification on. Return the six-digit PIN. */
-  twoFactorPin?: () => Promise<string | null>;
+  /**
+   * Called when the account has two-step verification on. Return the six-digit
+   * PIN, or `{ reset: true }` to take a forgotten one off once `info.reset` is `ready`.
+   */
+  twoFactorPin?: (info?: { reset: PinResetState }) => Promise<string | { reset: true } | null>;
+  /** The owner's date of birth, `YYYY-MM-DD`, when WhatsApp asks for it. */
+  dateOfBirth?: string | Date | ((info: { response: RegistrationResult }) => Promise<string | Date | null>);
+  /** Any other consent: return the fields to answer with, or `null` to stop. */
+  consent?: (ask: { pending: string | null; reason: string; consentId?: any; consentVersion?: any; jurisdiction: string | null; ageSource: string | null; response: RegistrationResult }) => Promise<Record<string, string | number> | null>;
+  /**
+   * Called after WhatsApp wanted a code by another way and it was asked for.
+   * Without it `verifyCode` throws with `err.codeRequested` and `err.method`.
+   */
+  nextCode?: (ask: { method: CodeMethod; reason: string; response: RegistrationResult }) => Promise<string | null>;
+  /** A number in use on another phone: wait for a yes there (`device`, default) or ask for a second code. */
+  accountDefence?: 'device' | 'code';
+  /** How long the old phone is waited for. Default 10 minutes. */
+  confirmTimeoutMs?: number;
   onProgress?: (line: string) => void;
   [key: string]: any;
 }
 
+/** What is known about resetting a forgotten two-step PIN. */
+export interface PinResetState {
+  state: 'unknown' | 'not_allowed' | 'wait' | 'ready' | 'expired';
+  waitMs: number | null;
+  /** What the reset costs, in the server's word: `offline` or `full`. */
+  type: string | null;
+  method: string | null;
+}
+
+export interface PinResetOptions extends RegistrationOptions {
+  /** The word sent as `reset`; the server's own `reset_method` by default, else `wipe`. */
+  mode?: string;
+  /** Ask even before the wait WhatsApp gave is over. */
+  force?: boolean;
+}
+
 export declare function requestSmsCode(store: WhalibmobStore, method?: CodeMethod, opts?: RegistrationOptions): Promise<RegistrationResult>;
 export declare function verifyCode(store: WhalibmobStore, code: string, opts?: RegistrationOptions): Promise<RegistrationResult>;
+/**
+ * Take a forgotten two-step PIN off the account, after the wait WhatsApp gave
+ * with the answer that asked for it. `result.login` says the number is registered.
+ * Messages still waiting for the account can be lost.
+ */
+export declare function resetTwoFactorPin(store: WhalibmobStore, opts?: PinResetOptions): Promise<RegistrationResult>;
 export declare function checkIfRegistered(store: WhalibmobStore): Promise<RegistrationResult>;
 
 export interface NumberStatusResult {
@@ -2973,6 +3110,7 @@ export declare const Messages: {
   MessageSecret: LibModule;
   MessageSecretStore: LibModule;
   AdditionalNodes: LibModule;
+  StickerPack: LibModule;
   TcTokenStore: LibModule;
 };
 
@@ -3025,6 +3163,11 @@ export declare const Image: LibModule & {
 /** Registration, sessions, and the device a session presents itself as. */
 export declare const Client: LibModule;
 export declare const Registration: LibModule;
+export declare const RegistrationSteps: LibModule;
+export declare const EdgeRouting: LibModule;
+export declare const AbPropsStore: LibModule;
+export declare const Username: LibModule;
+export declare const Report: LibModule;
 export declare const Store: LibModule;
 export declare const WebStore: LibModule;
 export declare const DeviceConfig: LibModule;
@@ -3144,6 +3287,8 @@ export declare const Primary: {
   HistoryExport: LibModule;
   Readiness: LibModule;
   CompanionRequests: LibModule;
+  SettingsKey: LibModule;
+  BroadcastLists: LibModule;
 };
 
 /** One browser asking to link: its pairing requests collapsed to the newest. */
@@ -3340,4 +3485,5 @@ export declare const Cli: {
   LinkCommands: LinkCommandsModule;
   InteractiveCommands: InteractiveCommandsModule;
   FlashCall: FlashCallModule;
+  MoreCommands: LibModule;
 };
