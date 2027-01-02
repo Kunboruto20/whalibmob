@@ -3131,6 +3131,7 @@ export declare const Registration: LibModule;
 export declare const RegistrationSteps: LibModule;
 export declare const EdgeRouting: LibModule;
 export declare const AbPropsStore: LibModule;
+export declare const Username: LibModule;
 export declare const Store: LibModule;
 export declare const WebStore: LibModule;
 export declare const DeviceConfig: LibModule;
@@ -3251,6 +3252,7 @@ export declare const Primary: {
   Readiness: LibModule;
   CompanionRequests: LibModule;
   SettingsKey: LibModule;
+  BroadcastLists: LibModule;
 };
 
 /** One browser asking to link: its pairing requests collapsed to the newest. */
