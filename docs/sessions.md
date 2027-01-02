@@ -40,6 +40,7 @@ whalibmob_auth/
 │   ├── 919634847671.lid-reverse-mapping.json
 │   ├── 919634847671.appState.json
 │   ├── 919634847671.appStateKeys.json
+│   ├── 919634847671.abProps.json         ← the server's settings for the account (a phone only)
 │   ├── 919634847671.history.json
 │   ├── 919634847671.messages.json
 │   ├── 919634847671.primary-messages.log        ← what the primary kept, to hand a companion
@@ -217,6 +218,13 @@ digest** and compares the identity key and signed pre-key it is being served
 against the ones this session holds. A mismatch there is the failure that used
 to need the number registering again to clear.
 
+A phone session also gives the server a new **signed pre-key** about once a
+month, and keeps the old ones, since messages made with them can still be on
+their way. `await client.rotateSignedPreKey()` does it by hand, on a linked
+device too. The key its settings are sealed with is renewed the same way: when
+it is a month old, or when a linked device it was given to is gone, the next
+settings change is sealed with a new one, which every linked device gets first.
+
 None of this needs calling: `init()` and `connectWeb()` both do it, identically.
 
 > [!NOTE]
@@ -302,7 +310,7 @@ list(prefix)       // every key present that starts with prefix
 
 The keys are logical names rather than file names — `auth`, `signal`,
 `sender-key`, `tc-token`, `message-secrets`, `device-cache`, `lid-mapping`,
-`lid-reverse-mapping`, `history`, `messages`, `app-state`, `app-state-keys`,
+`lid-reverse-mapping`, `history`, `messages`, `app-state`, `app-state-keys`, `ab-props`,
 the primary's `primary-messages-log`, `primary-messages`,
 `primary-messages-write-failed`, `primary-history-outbox` and
 `primary-linking`, and `` `pre-key/${id}` `` for

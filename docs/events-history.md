@@ -471,6 +471,7 @@ The library automatically writes these files to `sessionDir` per account. You do
 | `<phone>.appStateKeys.json` | App-state sync keys, shared by your primary device |
 | `<phone>.appState.json` | Per-collection app-state version, hash and index map |
 | `<phone>.tctoken.json` | Trusted-contact token store (tcToken per contact JID) |
+| `<phone>.abProps.json` | The server's settings for the account (AB props); a phone session only |
 
 ### Reading the History Store
 

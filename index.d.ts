@@ -2116,6 +2116,13 @@ export declare class WhalibmobClient extends EventEmitter {
   fetchStickerPack(packId: string): Promise<any>;
   registerWebPush(subscription: { endpoint: string; auth: Buffer | string; p256dh: Buffer | string }): Promise<void>;
   getPushConfig(): Promise<Record<string, string>>;
+  /**
+   * Give the server the FCM token this Android session registered with. Done at
+   * login whenever it is new; `false` when the session has none.
+   */
+  sendPushToken(opts?: { token?: string }): Promise<boolean>;
+  /** Give the server a new signed pre-key. A phone does it by itself about once a month. */
+  rotateSignedPreKey(): Promise<number>;
   sendHistorySyncServerErrorReceipt(msgId: string, mediaKey: Buffer): Promise<void>;
 
   // ─── Profile ─────────────────────────────────────────────────────────────
@@ -3069,6 +3076,7 @@ export declare const Client: LibModule;
 export declare const Registration: LibModule;
 export declare const RegistrationSteps: LibModule;
 export declare const EdgeRouting: LibModule;
+export declare const AbPropsStore: LibModule;
 export declare const Store: LibModule;
 export declare const WebStore: LibModule;
 export declare const DeviceConfig: LibModule;
@@ -3188,6 +3196,7 @@ export declare const Primary: {
   HistoryExport: LibModule;
   Readiness: LibModule;
   CompanionRequests: LibModule;
+  SettingsKey: LibModule;
 };
 
 /** One browser asking to link: its pairing requests collapsed to the newest. */

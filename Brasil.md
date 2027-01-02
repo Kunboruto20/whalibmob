@@ -4134,6 +4134,7 @@ whalibmob_auth/
 │   ├── 919634847671.lid-reverse-mapping.json
 │   ├── 919634847671.appState.json
 │   ├── 919634847671.appStateKeys.json
+│   ├── 919634847671.abProps.json         ← as configurações do servidor para a conta (só num telefone)
 │   ├── 919634847671.history.json
 │   ├── 919634847671.messages.json
 │   ├── 919634847671.primary-messages.log        ← what the primary kept, to hand a companion
@@ -4311,6 +4312,14 @@ e compara a chave de identidade e a pre-key assinada que estão sendo servidas
 com as que esta sessão tem. Uma divergência ali é a falha que antes
 exigia registrar o número de novo para resolver.
 
+Uma sessão de telefone também entrega ao servidor uma nova **pré-chave assinada**
+cerca de uma vez por mês, e guarda as antigas, porque mensagens feitas com elas
+ainda podem estar a caminho. `await client.rotateSignedPreKey()` faz isso à mão,
+também num dispositivo vinculado. A chave com que as configurações são seladas é
+renovada do mesmo jeito: quando tem um mês, ou quando um dispositivo vinculado
+que a recebeu não está mais lá, a próxima mudança de configuração é selada com
+uma nova, que todo dispositivo vinculado recebe antes.
+
 Nada disso precisa ser chamado: `init()` e `connectWeb()` fazem tudo, de forma idêntica.
 
 > [!NOTE]
@@ -4396,7 +4405,7 @@ list(prefix)       // toda chave presente que começa com prefix
 
 As chaves são nomes lógicos e não nomes de arquivo — `auth`, `signal`,
 `sender-key`, `tc-token`, `message-secrets`, `device-cache`, `lid-mapping`,
-`lid-reverse-mapping`, `history`, `messages`, `app-state`, `app-state-keys`,
+`lid-reverse-mapping`, `history`, `messages`, `app-state`, `app-state-keys`, `ab-props`,
 as do primário `primary-messages-log`, `primary-messages`,
 `primary-messages-write-failed`, `primary-history-outbox` e `primary-linking`,
 e `` `pre-key/${id}` `` para cada
@@ -4987,6 +4996,10 @@ O formato do objeto `decoded` por tipo de mensagem:
 { type: 'unknown', name: string, raw: Buffer }
 ```
 
+### Depois do login
+
+Uma sessão Android entrega o mesmo token ao servidor assim que entra, com uma chave com a qual o conteúdo de um push é selado, como o aplicativo faz. Acontece sozinho no próximo login sempre que o token é novo ou a chave tem trinta dias. `await client.sendPushToken()` faz isso à mão, e `{ token }` entrega outro. Uma sessão de iPhone não envia nada aqui: não se sabe o que o aplicativo envia nesse ponto.
+
 ---
 
 ### Saúde da Conexão, Sincronização e Eventos da Conta
@@ -5227,6 +5240,7 @@ A biblioteca grava automaticamente estes arquivos no `sessionDir`, por conta. Vo
 | `<phone>.messages.json` | Mapa simples de `msgId → mensagem` (o mesmo id numa segunda conversa fica como `msgId\|conversa`; os status têm o `chatId` `status@broadcast`): quem, quando, status e `message`, o conteúdo (Buffers em base64). Miniaturas e outros textos de bytes acima de 1 KiB ficam de fora — o evento `history_sync` ainda os traz — enquanto a `mediaKey`, os digests e o `directPath` de uma foto são mantidos, para que ela possa ser baixada |
 | `<phone>.msgsecret.json` | Os segredos das mensagens recebidas, enviadas e sincronizadas, por conversa, remetente e id |
 | `<phone>.appStateKeys.json` | Chaves de sincronização do app-state, compartilhadas pelo seu dispositivo principal |
+| `<phone>.abProps.json` | As configurações do servidor para a conta (AB props); só numa sessão de telefone |
 | `<phone>.appState.json` | Versão, hash e mapa de índices do app-state por coleção |
 | `<phone>.tctoken.json` | Store de tokens de contato confiável (tcToken por JID de contato) |
 
@@ -6903,9 +6917,13 @@ console.log(props.sampling)  // { '1200': 100, … }  pesos de telemetria
 
 O hash é o que transforma a próxima requisição em um delta. Um delta é
 **mesclado** ao que já está guardado em vez de substituí-lo — caso contrário,
-toda prop que o servidor não viu motivo para repetir seria descartada. O hash
-vive apenas durante a sessão: um processo novo pede o conjunto completo de
-novo, que é exatamente o que uma instalação nova faz.
+toda prop que o servidor não viu motivo para repetir seria descartada.
+
+Uma sessão de telefone guarda o conjunto em `<phone>.abProps.json`, então um
+valor já é conhecido antes da primeira sincronização da próxima execução. No
+login ela só pede de novo quando o servidor diz ter um conjunto mais novo, ou
+quando o do disco passou do prazo que o servidor deu. Num dispositivo vinculado
+o conjunto vive apenas durante a sessão: um processo novo pede tudo de novo.
 
 Desligue a sincronização automática se não quiser o IQ extra em uma sessão curta:
 

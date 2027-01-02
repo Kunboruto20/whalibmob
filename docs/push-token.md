@@ -108,3 +108,7 @@ Either connection carries a heartbeat and acknowledges what it has read, so a re
 ---
 
 [← Back to the README](../README.md) · [Documentation index](../README.md#documentation)
+
+### After the login
+
+An Android session gives the same token to the server once it is logged in, with a key the contents of a push are sealed with, as the app does. It happens on its own at the next login whenever the token is new or the key is thirty days old. `await client.sendPushToken()` does it by hand, and `{ token }` gives another one. An iPhone session sends nothing here: what the app sends there is not known.

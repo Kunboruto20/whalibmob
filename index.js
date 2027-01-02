@@ -105,6 +105,7 @@ const Client           = require('./lib/Client');
 const Registration     = require('./lib/Registration');
 const RegistrationSteps = require('./lib/RegistrationSteps');
 const EdgeRouting      = require('./lib/EdgeRouting');
+const AbPropsStore     = require('./lib/AbPropsStore');
 const Store            = require('./lib/Store');
 const WebStore         = require('./lib/WebStore');
 const DeviceConfig     = require('./lib/DeviceConfig');
@@ -211,7 +212,8 @@ const Primary = {
   MessageStore:  require('./lib/primary/MessageStore'),
   HistoryExport: require('./lib/primary/HistoryExport'),
   Readiness:     require('./lib/primary/Readiness'),
-  CompanionRequests: require('./lib/primary/CompanionRequests')
+  CompanionRequests: require('./lib/primary/CompanionRequests'),
+  SettingsKey:   require('./lib/primary/SettingsKey')
 };
 
 // lib/cli/ — the logic behind the command line's link commands (choosing
@@ -375,6 +377,7 @@ module.exports = {
   Registration,
   RegistrationSteps,
   EdgeRouting,
+  AbPropsStore,
   Store,
   WebStore,
   DeviceConfig,
