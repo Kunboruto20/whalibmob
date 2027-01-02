@@ -747,6 +747,15 @@ const HELP = `
     /poll     <jid> <question> | <opt1> | <opt2> [selectable=N]  send a poll
     /event    <jid> <name> | <start> [| end=… | about=… | place=… | call=video|audio | remind=<minutes> | guests]  send an event
     /rsvp     <jid> <msgId> <sender|me> going|maybe|no [guests]  answer an event
+
+  Broadcast lists  (this number registered here; each person gets the message in their own chat)
+    /broadcast create <name> | <number> <number> ...  make a list (256 people at most)
+    /broadcast list                          the lists and who is on them
+    /broadcast send   <list> <text>          send to a list (any send command takes its jid too)
+    /broadcast add|remove <list> <number...>  change who is on it
+    /broadcast rename <list> <name>
+    /broadcast delete <list>
+    /broadcast quota                         how many messages to lists are left this month
     /location <jid> <lat> <lon> [name] [| address]              send a location pin
     /vcard    <jid> <name> <vcard-string>                        send a contact card (\\n in the vCard starts a new line)
 
@@ -811,6 +820,16 @@ const HELP = `
     /block     <jid>                         block contact
     /unblock   <jid>                         unblock contact
     /blocklist                               show blocked contacts
+    /report    <jid> [block|leave]           report a person, group or channel to WhatsApp
+    /report    admins <groupJid> <msgId>     report a message to the admins of its group
+
+  Username  (the name this number can be found by, without giving the number)
+    /username show                           yours, and its key
+    /username check  <name>                  whether it is free
+    /username set    <name> [key]            take it; the key is needed to write to you first
+    /username key    <key>|off
+    /username delete
+    /username find   <name> [key]            who has it
 
   Groups
     /group create  <name> <jid...>           create group

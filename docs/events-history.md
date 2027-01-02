@@ -86,6 +86,7 @@ main().catch(err => { console.error(err.message || err); process.exit(1) })
 | `app_state_key_missing` | `{ collection, keyId }` | App state cannot be read until your phone shares this key |
 | `app_state_keys` | `{ keys }` | Your phone shared app-state sync keys; a sync starts automatically |
 | `account_restriction` | `{ active, remaining, remainingMs, endsAtDate, enforcementType, reason, source }` | The account was restricted or the restriction was lifted — see [When 463 Means the Account Is Restricted](#when-463-means-the-account-is-restricted) |
+| `username_update` | `{ jid, username, own }` | Somebody's username, or this account's (`own`), was set, changed or removed (`null`) |
 | `mex_notification` | `{ opName, data }` | A server push over `w:mex` this library does not model |
 | `linking_restriction` | `{ active, endsAt, code, text, observedAt }` | Linking a companion was refused with 463, or is allowed again — see [Linking a companion while restricted](#linking-a-companion-while-restricted) |
 | `stream_error` | `{ reason, code, conflictType, childTag, node }` | Server sent a stream error; the client reconnects once the connection closes |

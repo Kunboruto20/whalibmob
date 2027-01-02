@@ -107,6 +107,7 @@ const RegistrationSteps = require('./lib/RegistrationSteps');
 const EdgeRouting      = require('./lib/EdgeRouting');
 const AbPropsStore     = require('./lib/AbPropsStore');
 const Username         = require('./lib/Username');
+const Report           = require('./lib/Report');
 const Store            = require('./lib/Store');
 const WebStore         = require('./lib/WebStore');
 const DeviceConfig     = require('./lib/DeviceConfig');
@@ -383,6 +384,7 @@ module.exports = {
   EdgeRouting,
   AbPropsStore,
   Username,
+  Report,
   Store,
   WebStore,
   DeviceConfig,

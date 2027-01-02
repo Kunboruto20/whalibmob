@@ -95,6 +95,27 @@ wa> /event 120363000000000000@g.us Dinner | 2027-05-01 18:00 | end=2027-05-01 21
 wa> /rsvp 120363000000000000@g.us 3EB0ABCDEF123456 919634847671 going 1
 ```
 
+#### Broadcast Lists
+
+```sh
+wa> /broadcast create Family | 919634847671 40712345678
+1790000000@broadcast  Family  2 people
+wa> /broadcast send 1790000000 Happy New Year!
+wa> /broadcast add 1790000000 40700000000
+wa> /broadcast quota
+```
+
+#### Username and Reports
+
+```sh
+wa> /username check ana.maria
+wa> /username set ana.maria 1234
+wa> /username find ion 4321
+
+wa> /report 919634847671 block
+wa> /report admins 120363000000000000@g.us 3EB0ABCDEF123456
+```
+
 #### Send Poll (CLI)
 
 Separate the question from the options using `|`. At least two options are required. Optionally append `selectable=N` to limit how many options a voter may choose (0 = any):
@@ -1262,6 +1283,9 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/once <jid> <file\|text> [caption]` | Send a photo, video, voice note or text that opens once |
 | `/event <jid> <name> \| <start> [\| end=… \| about=… \| place=… \| call=video\|audio \| remind=<minutes> \| guests]` | Send an event |
 | `/rsvp <jid> <msgId> <sender\|me> going\|maybe\|no [guests]` | Answer an event |
+| `/broadcast create <name> \| <numbers…>` | Make a broadcast list |
+| `/broadcast list\|quota` | The lists and who is on them; how many messages to lists are left this month |
+| `/broadcast send\|add\|remove\|rename\|delete <list> …` | Send to a list, or change it |
 | `/poll <jid> <question> \| <opt1> \| <opt2> [selectable=N]` | Send a poll |
 | `/react <jid> <msgId> <emoji>\|remove [me\|sender]` | React to a message, or take it back. `me` for a message you sent; `sender` for whose it is in a group |
 | `/edit <jid> <msgId> <text>` | Edit a sent message |
@@ -1327,6 +1351,9 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/block <jid>` | Block a contact |
 | `/unblock <jid>` | Unblock a contact |
 | `/blocklist` | Show all blocked contacts |
+| `/report <jid> [block\|leave]` | Report a person, a group or a channel to WhatsApp |
+| `/report admins <groupJid> <msgId>` | Report a message to the admins of its group |
+| `/username show\|check\|set\|key\|delete\|find …` | The name this number can be found by |
 | **Groups** | |
 | `/group create <name> <jid...>` | Create a group |
 | `/group leave <jid>` | Leave a group |

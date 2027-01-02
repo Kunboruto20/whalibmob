@@ -31,7 +31,8 @@ test('a command that is not here, and one without what it needs', async () => {
     assert.ok(COMMANDS[name].usage.startsWith(name), name);
     assert.ok(COMMANDS[name].about, name);
   }
-  for (const line of ['/once 40711111111', '/ptv', '/event', '/event 40711111111 Masa', '/rsvp 40711111111 ID x perhaps', '/stickerpack 40711111111 dir name']) {
+  for (const line of ['/once 40711111111', '/ptv', '/event', '/event 40711111111 Masa', '/rsvp 40711111111 ID x perhaps', '/stickerpack 40711111111 dir name',
+    '/broadcast', '/broadcast create Familie', '/broadcast send 1760000000', '/username', '/username set', '/report', '/report 40711111111 now', '/report admins g1@g.us']) {
     assert.ok((await run(line)).out.usage, line);
   }
 });
@@ -63,4 +64,24 @@ test('/event and /rsvp', async () => {
   assert.deepEqual(r.call, ['sendEventResponse', 'g1@g.us', { id: 'EV1', sender: '40722222222@s.whatsapp.net' }, 'going', { extraGuests: 2 }]);
   assert.deepEqual(r.out.lines, ['sent  ID1']);
   assert.deepEqual((await run('/rsvp g1@g.us EV1 me no')).call.slice(2, 4), [{ id: 'EV1', fromMe: true }, 'not_going']);
+});
+
+test('/broadcast', async () => {
+  const list = { jid: '1760000000@broadcast', name: 'Familie', recipients: ['111@lid'], left: ['40799999999@s.whatsapp.net'] };
+  const made = await run('/broadcast create Familie mare | 40711111111, 40722222222', { createBroadcastList: list });
+  assert.deepEqual(made.call, ['createBroadcastList', [ANA, '40722222222@s.whatsapp.net'], { name: 'Familie mare' }]);
+  assert.deepEqual(made.out.lines, ['1760000000@broadcast  Familie  1 people', 'not on WhatsApp, left out: 40799999999@s.whatsapp.net']);
+  assert.deepEqual((await run('/broadcast send 1760000000 La  mulți ani')).call, ['sendText', '1760000000@broadcast', 'La  mulți ani']);
+  assert.deepEqual((await run('/broadcast remove 1760000000 40711111111', { updateBroadcastList: list })).call, ['updateBroadcastList', '1760000000@broadcast', { remove: [ANA] }]);
+  assert.deepEqual((await run('/broadcast rename 1760000000 Rude și vecini', { updateBroadcastList: list })).call[2], { name: 'Rude și vecini' });
+  assert.deepEqual((await run('/broadcast quota', { getBroadcastQuota: { messagesLeft: 3, totalLimit: 30, resetAt: 1790000000 } })).out.lines, ['3 of 30 messages to lists left, new ones from 2026-09-21']);
+});
+
+test('/username and /report', async () => {
+  assert.deepEqual((await run('/username set ana 1234', { setUsername: { username: 'ana' } })).call, ['setUsername', 'ana', { key: '1234' }]);
+  assert.deepEqual((await run('/username key off')).call, ['setUsernameKey', null]);
+  assert.match((await run('/username find ion', { findUsername: { jid: null, keyRequired: true } })).out.lines[0], /key/);
+  assert.deepEqual((await run('/username check ana', { checkUsername: { available: false, suggestions: ['ana1'], reasons: ['already_taken'] } })).out.lines, ['taken  (already_taken)', 'free ones: ana1']);
+  assert.deepEqual((await run('/report 40711111111 block', { report: { reportId: 'R1', messages: 5 } })).call, ['report', ANA, { block: true, leave: false }]);
+  assert.deepEqual((await run('/report admins g1@g.us M1')).call, ['reportToAdmins', 'g1@g.us', 'M1']);
 });

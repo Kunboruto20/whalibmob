@@ -700,6 +700,14 @@ export interface EventTarget {
   messageSecret?: Buffer;
 }
 
+export interface BroadcastList {
+  jid: Jid;
+  name: string;
+  /** LIDs. */
+  recipients: Jid[];
+  createdAt: number;
+}
+
 export interface StickerPack {
   name: string;
   publisher: string;
@@ -1055,6 +1063,8 @@ export interface IncomingMessage {
   pushName?: string | null;
   /** The phone's copy of a message this device could not open. */
   resentByPhone?: boolean;
+  /** The encoded Message as it was sent; not listed when the event is printed. */
+  readonly raw?: Buffer;
   /** `true` on a channel post; the four fields below come only with it. */
   newsletter?: boolean;
   /** The post's number in the channel, which the newsletter methods take. */
@@ -1150,7 +1160,8 @@ export type GroupSetting =
   | 'edit_group_info'
   | 'send_messages'
   | 'add_participants'
-  | 'approve_participants';
+  | 'approve_participants'
+  | 'report_to_admins';
 
 export type GroupPolicy = 'admins' | 'all';
 
@@ -1684,6 +1695,7 @@ export interface WhalibmobEvents {
   apk_material_stale: (m: { materialVersion: string; liveVersion: string; hint?: string }) => void;
   number_corrected: (n: { from: string; to: string; reason: string }) => void;
 
+  username_update: (u: { jid: Jid; username: string | null; own: boolean }) => void;
   mex_notification: (m: { opName: string; data: any }) => void;
   media_conn: (m: any) => void;
   media_conn_error: (e: any) => void;
@@ -2088,6 +2100,13 @@ export declare class WhalibmobClient extends EventEmitter {
   /** `participant`: who sent it, when a group admin deletes somebody else's message. */
   deleteMessage(origMsgId: string, chatJid: Jid, fromMe: boolean, forEveryone: boolean, opts?: SendOptions & { participant?: Jid }): Promise<SendResult>;
   sendStatus(content: string | StatusContent, opts?: StatusOptions): Promise<SendResult>;
+  /** Make a broadcast list (a phone only). Its `jid` goes to any send method. */
+  createBroadcastList(people: Jid | Jid[], opts?: { name?: string }): Promise<BroadcastList & { left: Jid[] }>;
+  getBroadcastLists(opts?: { fromServer?: boolean }): Promise<BroadcastList[]>;
+  updateBroadcastList(jid: Jid, change: { name?: string; add?: Jid | Jid[]; remove?: Jid | Jid[] }): Promise<BroadcastList & { left: Jid[] }>;
+  deleteBroadcastList(jid: Jid): Promise<void>;
+  /** Times in seconds since 1970. */
+  getBroadcastQuota(): Promise<{ messagesLeft: number; totalLimit: number; heavySender: boolean; startsAt: number; endsAt: number; resetAt: number }>;
   sendCallLink(to: Jid, type?: 'audio' | 'video', opts?: SendOptions & { text?: string }): Promise<SendResult & { link: string }>;
   createCallLink(type?: 'audio' | 'video', opts?: { startTime?: number }): Promise<CallLink>;
 
@@ -2261,6 +2280,22 @@ export declare class WhalibmobClient extends EventEmitter {
   blockContact(jid: Jid): Promise<Jid[]>;
   unblockContact(jid: Jid): Promise<Jid[]>;
   queryBlockList(): Promise<Jid[]>;
+  /** Report a person, a group or a channel to WhatsApp, with the messages it is about. */
+  report(jid: Jid, opts?: { messages?: IncomingMessage | IncomingMessage[]; block?: boolean; leave?: boolean }): Promise<{ reportId: string | null; messages: number }>;
+  /** Report a message to the admins of its group. */
+  reportToAdmins(groupJid: Jid, messageId: string): Promise<void>;
+  getReportedMessages(groupJid: Jid): Promise<Array<{ messageId: string; reporters: Array<{ jid: Jid; ts: number }> }>>;
+
+  // ─── Usernames ───────────────────────────────────────────────────────────
+  getUsername(): Promise<{ username: string | null; state: 'active' | 'reserved' | string | null; key: string | null }>;
+  checkUsername(name: string, opts?: { suggestions?: boolean }): Promise<{ available: boolean; suggestions: string[]; reasons: string[] }>;
+  /** `key`: four digits, or six capital letters and digits, needed to write here first. */
+  setUsername(name: string, opts?: { key?: string }): Promise<{ username: string; reserved: boolean }>;
+  deleteUsername(): Promise<void>;
+  setUsernameKey(key: string | null): Promise<void>;
+  /** null when nobody has it; `keyRequired` when its key is missing or wrong. */
+  findUsername(name: string, opts?: { key?: string }): Promise<{ jid: Jid | null; username: string; keyRequired?: boolean } | null>;
+  getUsernames(jids: Jid | Jid[]): Promise<Record<Jid, string | null>>;
 
   // ─── Chat state (app state) ──────────────────────────────────────────────
   /** Each returns whether the change reached app state, and so whether other devices will see it. */
@@ -3132,6 +3167,7 @@ export declare const RegistrationSteps: LibModule;
 export declare const EdgeRouting: LibModule;
 export declare const AbPropsStore: LibModule;
 export declare const Username: LibModule;
+export declare const Report: LibModule;
 export declare const Store: LibModule;
 export declare const WebStore: LibModule;
 export declare const DeviceConfig: LibModule;

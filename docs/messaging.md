@@ -395,6 +395,31 @@ The answers are sealed under the event's secret. The client keeps the secret of
 every event it sends or receives, so `client.decryptEventResponse(msg)` opens
 them without it; `messageSecret` is there for whoever keeps their own.
 
+### Broadcast Lists
+
+For a number registered here. One message is sent to the list, and each person on
+it gets it in their own chat with this number.
+
+```js
+const list = await client.createBroadcastList(['919634847671', '40712345678'], { name: 'Family' })
+console.log(list.jid, list.recipients, list.left)   // left: those who are not on WhatsApp
+
+// any send method takes the list's jid
+await client.sendText(list.jid, 'Happy New Year!')
+await client.sendImage(list.jid, './photo.jpg', { caption: 'Look at this' })
+
+await client.getBroadcastLists()                                       // { fromServer: true } asks the server too
+await client.updateBroadcastList(list.jid, { add: ['40700000000'], remove: ['919634847671'], name: 'Friends' })
+await client.deleteBroadcastList(list.jid)
+
+const { messagesLeft, totalLimit, resetAt } = await client.getBroadcastQuota()
+```
+
+A list holds up to 256 people. WhatsApp delivers it only to those who have this
+number saved, and counts the messages: once the server has the month's quota at
+zero, sending to a list throws with status 429. Somebody else's list message
+comes from `<id>@broadcast`; answer `msg.participant`, not `msg.chat`.
+
 ### Pin a Message
 
 ```js

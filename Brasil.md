@@ -1063,6 +1063,27 @@ wa> /event 120363000000000000@g.us Dinner | 2027-05-01 18:00 | end=2027-05-01 21
 wa> /rsvp 120363000000000000@g.us 3EB0ABCDEF123456 919634847671 going 1
 ```
 
+#### Listas de Transmissão
+
+```sh
+wa> /broadcast create Family | 919634847671 40712345678
+1790000000@broadcast  Family  2 people
+wa> /broadcast send 1790000000 Happy New Year!
+wa> /broadcast add 1790000000 40700000000
+wa> /broadcast quota
+```
+
+#### Nome de Usuário e Denúncias
+
+```sh
+wa> /username check ana.maria
+wa> /username set ana.maria 1234
+wa> /username find ion 4321
+
+wa> /report 919634847671 block
+wa> /report admins 120363000000000000@g.us 3EB0ABCDEF123456
+```
+
 #### Enviar Enquete (CLI)
 
 Separe a pergunta das opções usando `|`. São necessárias pelo menos duas opções. Opcionalmente acrescente `selectable=N` para limitar quantas opções cada votante pode escolher (0 = qualquer quantidade):
@@ -2218,6 +2239,9 @@ Cada passo, com a saída completa, está em [Vinculando o WhatsApp Web pela CLI]
 | `/once <jid> <file\|text> [caption]` | Envia uma foto, um vídeo, uma mensagem de voz ou um texto que abre uma vez |
 | `/event <jid> <name> \| <start> [\| end=… \| about=… \| place=… \| call=video\|audio \| remind=<minutes> \| guests]` | Envia um evento |
 | `/rsvp <jid> <msgId> <sender\|me> going\|maybe\|no [guests]` | Responde a um evento |
+| `/broadcast create <name> \| <numbers…>` | Faz uma lista de transmissão |
+| `/broadcast list\|quota` | As listas e quem está nelas; quantas mensagens a listas restam neste mês |
+| `/broadcast send\|add\|remove\|rename\|delete <list> …` | Envia a uma lista, ou a muda |
 | `/poll <jid> <question> \| <opt1> \| <opt2> [selectable=N]` | Envia uma enquete |
 | `/react <jid> <msgId> <emoji>\|remove [me\|sender]` | Reage a uma mensagem, ou retira a reação. `me` para uma mensagem sua; `sender` para dizer de quem ela é em um grupo |
 | `/edit <jid> <msgId> <text>` | Edita uma mensagem enviada |
@@ -2283,6 +2307,9 @@ Cada passo, com a saída completa, está em [Vinculando o WhatsApp Web pela CLI]
 | `/block <jid>` | Bloqueia um contato |
 | `/unblock <jid>` | Desbloqueia um contato |
 | `/blocklist` | Mostra todos os contatos bloqueados |
+| `/report <jid> [block\|leave]` | Denuncia uma pessoa, um grupo ou um canal ao WhatsApp |
+| `/report admins <groupJid> <msgId>` | Denuncia uma mensagem aos admins do grupo |
+| `/username show\|check\|set\|key\|delete\|find …` | O nome pelo qual este número pode ser encontrado |
 | **Grupos** | |
 | `/group create <name> <jid...>` | Cria um grupo |
 | `/group leave <jid>` | Sai de um grupo |
@@ -4880,6 +4907,7 @@ main().catch(err => { console.error(err.message || err); process.exit(1) })
 | `app_state_key_missing` | `{ collection, keyId }` | O app state não pode ser lido até o seu celular compartilhar esta chave |
 | `app_state_keys` | `{ keys }` | O seu celular compartilhou as chaves de sincronização do app-state; uma sincronização começa automaticamente |
 | `account_restriction` | `{ active, remaining, remainingMs, endsAtDate, enforcementType, reason, source }` | A conta foi restringida ou a restrição foi levantada — veja [Quando o 463 Significa que a Conta Está Restrita](#quando-o-463-significa-que-a-conta-está-restrita) |
+| `username_update` | `{ jid, username, own }` | O nome de usuário de alguém, ou o desta conta (`own`), foi definido, mudado ou removido (`null`) |
 | `mex_notification` | `{ opName, data }` | Um push do servidor por `w:mex` que esta biblioteca não modela |
 | `linking_restriction` | `{ active, endsAt, code, text, observedAt }` | Vincular um companion foi recusado com 463, ou voltou a ser permitido — veja [Vinculando um companion com a conta restrita](#vinculando-um-companion-com-a-conta-restrita) |
 | `stream_error` | `{ reason, code, conflictType, childTag, node }` | O servidor enviou um erro de stream; o cliente reconecta quando a conexão fecha |
@@ -5974,6 +6002,31 @@ As respostas são seladas sob o segredo do evento. O cliente guarda o segredo de
 todo evento que envia ou recebe, então `client.decryptEventResponse(msg)` as abre
 sem ele; `messageSecret` está ali para quem guarda o seu próprio.
 
+### Listas de Transmissão
+
+Para um número registrado aqui. Uma mensagem vai para a lista, e cada pessoa nela
+a recebe na própria conversa com este número.
+
+```js
+const list = await client.createBroadcastList(['919634847671', '40712345678'], { name: 'Family' })
+console.log(list.jid, list.recipients, list.left)   // left: those who are not on WhatsApp
+
+// any send method takes the list's jid
+await client.sendText(list.jid, 'Happy New Year!')
+await client.sendImage(list.jid, './photo.jpg', { caption: 'Look at this' })
+
+await client.getBroadcastLists()                                       // { fromServer: true } asks the server too
+await client.updateBroadcastList(list.jid, { add: ['40700000000'], remove: ['919634847671'], name: 'Friends' })
+await client.deleteBroadcastList(list.jid)
+
+const { messagesLeft, totalLimit, resetAt } = await client.getBroadcastQuota()
+```
+
+Uma lista tem até 256 pessoas. O WhatsApp só entrega a quem tem este número salvo,
+e conta as mensagens: quando o servidor tem a cota do mês em zero, enviar a uma
+lista lança um erro com status 429. Uma mensagem da lista de outra pessoa vem de
+`<id>@broadcast`; responda a `msg.participant`, não a `msg.chat`.
+
 ### Fixar uma Mensagem
 
 ```js
@@ -6868,6 +6921,27 @@ O PIN são exatamente seis dígitos, digitados sem espaços. Se o e-mail falhar
 depois de o PIN ser aceito, o PIN fica definido e o erro traz `err.pinSet = true`.
 O guia completo, em inglês: [Two-Step Verification](docs/two-step-verification.md).
 
+## Nome de Usuário
+
+Um nome pelo qual este número pode ser encontrado, sem dar o número. O WhatsApp o
+abre às contas aos poucos; onde ainda não abriu, o nome só fica guardado
+(`state: 'reserved'`).
+
+```js
+await client.checkUsername('ana.maria', { suggestions: true })   // { available, suggestions, reasons }
+await client.setUsername('ana.maria')
+await client.setUsername('ana.maria', { key: '1234' })           // four digits, or six capitals and digits
+await client.getUsername()                                       // { username, state, key }
+await client.setUsernameKey(null)                                // no key any more
+await client.deleteUsername()
+
+const found = await client.findUsername('ion', { key: '4321' })
+if (found?.jid) await client.sendText(found.jid, 'Hello')        // found.keyRequired: the key is missing or wrong
+await client.getUsernames(['919634847671'])                      // { '919634847671@s.whatsapp.net': 'name' or null }
+
+client.on('username_update', ({ jid, username, own }) => console.log(jid, username))
+```
+
 ## Privacidade
 
 ### Bloquear / Desbloquear Usuário
@@ -6883,6 +6957,24 @@ await client.unblockContact('919634847671')
 // blocking done from the phone arrives as an event
 client.on('blocklist', ({ changes }) => console.log(changes))
 ```
+
+### Denunciar
+
+```js
+// msg: a message event of that chat; several can be given
+await client.report('919634847671', { messages: [msg], block: true })
+await client.report('120363000000000000@g.us', { leave: true })
+await client.report('120363000000000004@newsletter')
+
+// inside a group, to its admins
+await client.reportToAdmins('120363000000000000@g.us', msg.id)
+await client.getReportedMessages('120363000000000000@g.us')      // as an admin
+```
+
+Uma denúncia leva o que as mensagens diziam e a prova de que foram enviadas, que o
+WhatsApp então pode ler; as outras mensagens da conversa continuam privadas. Sem
+`messages`, um telefone que guarda as suas mensagens envia as cinco últimas da
+conversa, como o aplicativo faz. Ninguém na conversa é avisado.
 
 ### Obter a Lista de Bloqueados
 
@@ -7255,6 +7347,7 @@ await client.changeGroupDescription('120363000000000000@g.us', 'This is the grou
 
 ```js
 // setting: 'edit_group_info' | 'send_messages' | 'add_participants' | 'approve_participants'
+//          | 'report_to_admins' ('all': os membros podem mostrar uma mensagem aos admins)
 // policy:  'admins' | 'all'
 
 await client.changeGroupSetting('120363000000000000@g.us', 'send_messages',   'admins')
