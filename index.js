@@ -156,6 +156,7 @@ const GroupParticipant = require('./lib/GroupParticipant');
 const Messages = {
   MessageSender:  require('./lib/messages/MessageSender'),
   AdditionalNodes: require('./lib/messages/AdditionalNodes'),
+  StickerPack:    require('./lib/messages/StickerPack'),
   MediaRetry:     require('./lib/messages/MediaRetry'),
   MessageSecret:  require('./lib/messages/MessageSecret'),
   MessageSecretStore: require('./lib/messages/MessageSecretStore'),
@@ -226,7 +227,8 @@ const Cli = {
   // line to the client method and options it asks for.
   InteractiveCommands: require('./lib/cli/interactiveCommands'),
   // The flash call, read from the call log of the phone wa runs on (Termux:API).
-  FlashCall: require('./lib/cli/flashCall')
+  FlashCall: require('./lib/cli/flashCall'),
+  MoreCommands: require('./lib/cli/moreCommands')
 };
 
 // App state — lib/appstate/. AppStateStore.js is spread because the flat

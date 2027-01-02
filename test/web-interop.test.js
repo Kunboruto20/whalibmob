@@ -174,7 +174,7 @@ test('contacts, live location, event, album, video note and document caption are
     ['liveLocation', 44.5, 26.1, 10, 'aici', 3]);
   const ev = decode(len(75, cat(len(3, 'Ev'), len(4, 'D'), len(5, cat(dbl(1, 1), dbl(2, 2), len(3, 'L'))), len(6, 'J'), int(7, 1766000000), int(8, 1766003600), int(9, 1))));
   assert.deepEqual(ev, { type: 'event', name: 'Ev', description: 'D', location: { latitude: 1, longitude: 2, name: 'L', address: '' },
-    joinLink: 'J', startTime: 1766000000, endTime: 1766003600, isCanceled: false, extraGuestsAllowed: true });
+    joinLink: 'J', startTime: 1766000000, endTime: 1766003600, isCanceled: false, extraGuestsAllowed: true, isScheduleCall: false, reminder: null });
   assert.deepEqual(decode(len(83, cat(int(2, 3), int(3, 1)))), { type: 'album', expectedImageCount: 3, expectedVideoCount: 1 });
   const ptv = decode(len(66, cat(len(2, 'video/mp4'), len(6, crypto.randomBytes(32)))));
   assert.deepEqual([ptv.type, ptv.ptv], ['video', true]);

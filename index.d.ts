@@ -256,10 +256,11 @@ export interface PollVoteTarget {
 export interface RawMessageOptions {
   id?: string;
   /** What the stanza says the message is. Default `text`. */
-  type?: 'text' | 'media' | 'poll' | 'reaction';
+  type?: 'text' | 'media' | 'poll' | 'event' | 'reaction';
   /** For `media`: image, video, audio, ptt, document, sticker, gif, vcard… */
   mediaType?: string;
   pollType?: 'creation' | 'vote';
+  eventType?: 'creation' | 'response' | 'edit';
   /** `'1'` edit, `'2'` pin, `'7'` revoke, `'8'` admin revoke. */
   edit?: string;
   /** Tell recipients to show nothing if it cannot be decrypted. */
@@ -432,6 +433,8 @@ export interface SendOptions {
   contextInfo?: ContextInfo;
   /** JIDs to mention; also written into `contextInfo.mentionedJid`. */
   mentions?: Jid[];
+  /** Opens once: a photo, a video, a voice note or a text. */
+  viewOnce?: boolean;
   [key: string]: any;
 }
 
@@ -666,6 +669,47 @@ export interface AudioSendOptions extends SendOptions {
 export interface VideoSendOptions extends MediaSendOptions {
   /** Send as a GIF — labelled mediatype `gif` rather than `video`. */
   gifPlayback?: boolean;
+  /** Send as a round video. */
+  ptv?: boolean;
+}
+
+export interface EventDetails {
+  name: string;
+  /** A Date, or seconds since 1970. */
+  startTime: Date | number;
+  endTime?: Date | number;
+  description?: string;
+  location?: string | { name?: string; address?: string; latitude?: number; longitude?: number };
+  /** Make a call link for the event. */
+  call?: 'audio' | 'video';
+  /** A link of one's own instead. */
+  joinLink?: string;
+  /** Remind the guests this many seconds before it starts. */
+  reminder?: number;
+  extraGuestsAllowed?: boolean;
+  isScheduleCall?: boolean;
+}
+
+/** An event message: one received, or one of ours with `fromMe`. */
+export interface EventTarget {
+  id: string;
+  /** Who sent it; not needed when `fromMe`. */
+  sender?: Jid;
+  fromMe?: boolean;
+  /** Looked up among the secrets the client keeps when omitted. */
+  messageSecret?: Buffer;
+}
+
+export interface StickerPack {
+  name: string;
+  publisher: string;
+  description?: string;
+  /** PNG or WebP; the first sticker when left out. */
+  cover?: MediaSource;
+  /** 1 to 60 WebP files of at most 1 MB, each with up to 3 emojis. */
+  stickers: Array<MediaSource | { data: MediaSource; emojis?: string[]; label?: string }>;
+  /** Letters, digits, `-` and `_`; made up when left out. */
+  id?: string;
 }
 
 export interface LocationSendOptions extends SendOptions {
@@ -874,6 +918,9 @@ export interface DecodedEvent extends DecodedBase {
   endTime?: number;
   isCanceled?: boolean;
   extraGuestsAllowed?: boolean;
+  isScheduleCall?: boolean;
+  /** Seconds before the start at which guests are reminded; null without a reminder. */
+  reminder?: number | null;
 }
 
 /** Announces how many photos and videos follow, each as a message of its own. */
@@ -2021,6 +2068,12 @@ export declare class WhalibmobClient extends EventEmitter {
   sendAudio(to: Jid, data: MediaSource, opts?: AudioSendOptions): Promise<SendResult>;
   sendDocument(to: Jid, data: MediaSource, opts?: DocumentSendOptions): Promise<SendResult>;
   sendSticker(to: Jid, data: MediaSource, opts?: SendOptions): Promise<SendResult>;
+  sendStickerPack(to: Jid, pack: StickerPack, opts?: SendOptions & { caption?: string }): Promise<SendResult>;
+  /** The result's `messageSecret` opens the answers; the client keeps it too. */
+  sendEvent(to: Jid, event: EventDetails, opts?: SendOptions): Promise<SendResult & { messageSecret: Buffer }>;
+  sendEventResponse(chatJid: Jid, event: EventTarget, response: 'going' | 'not_going' | 'maybe', opts?: SendOptions & { extraGuests?: number }): Promise<SendResult>;
+  /** Replace the details of an event of ours; `canceled` calls it off. */
+  editEvent(chatJid: Jid, event: Pick<EventTarget, 'id' | 'messageSecret'>, details: EventDetails & { canceled?: boolean }, opts?: SendOptions): Promise<SendResult>;
   /** An empty `emoji` takes the reaction back. In a group, name the sender in `participant` unless `fromMe`. */
   sendReaction(to: Jid, messageId: string, emoji: string, opts?: SendOptions & { fromMe?: boolean; participant?: Jid }): Promise<SendResult>;
   sendPoll(to: Jid, question: string, options: string[], selectableCount?: number, opts?: SendOptions): Promise<PollSendResult>;
@@ -2121,7 +2174,7 @@ export declare class WhalibmobClient extends EventEmitter {
    * login whenever it is new; `false` when the session has none.
    */
   sendPushToken(opts?: { token?: string }): Promise<boolean>;
-  /** Give the server a new signed pre-key. A phone does it by itself about once a month. */
+  /** Give the server a new signed pre-key. A phone does it by itself every 27 days. */
   rotateSignedPreKey(): Promise<number>;
   sendHistorySyncServerErrorReceipt(msgId: string, mediaKey: Buffer): Promise<void>;
 
@@ -3022,6 +3075,7 @@ export declare const Messages: {
   MessageSecret: LibModule;
   MessageSecretStore: LibModule;
   AdditionalNodes: LibModule;
+  StickerPack: LibModule;
   TcTokenStore: LibModule;
 };
 
@@ -3393,4 +3447,5 @@ export declare const Cli: {
   LinkCommands: LinkCommandsModule;
   InteractiveCommands: InteractiveCommandsModule;
   FlashCall: FlashCallModule;
+  MoreCommands: LibModule;
 };

@@ -187,7 +187,8 @@ The `decoded` object shape per message type:
 
 // Event
 { type: 'event', name: string, description: string, location: { latitude, longitude, name, address } | null,
-  joinLink: string, startTime: number, endTime: number, isCanceled: boolean, extraGuestsAllowed: boolean }
+  joinLink: string, startTime: number, endTime: number, isCanceled: boolean, extraGuestsAllowed: boolean,
+  isScheduleCall: boolean, reminder: number | null /* seconds before */ }
 
 // Album: how many photos and videos follow, each as a message of its own
 { type: 'album', expectedImageCount: number, expectedVideoCount: number }

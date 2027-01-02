@@ -201,7 +201,20 @@ test('refused by the server: the old one stays in use', async () => {
   assert.equal(c._signal.getSignedPreKeyForUpload().keyId, was);
 });
 
-test('a phone rotates it once a month, a linked device never by itself', async () => {
+test('not rotated: a refusal waits for the next time, a fault of the server a day, silence the next login', async () => {
+  for (const [code, left] of [['409', 27], ['503', 1]]) {
+    const c = signer(() => new BinaryNode('iq', { type: 'error' }, [new BinaryNode('error', { code }, null)]));
+    c._store.signedPreKey.at = Date.now() - 28 * DAY;
+    await c._rotateSignedPreKeyWhenDue();
+    assert.equal(Math.round((c._store.signedPreKey.at + 27 * DAY - Date.now()) / DAY), left);
+  }
+  const c = signer(() => null), at = Date.now() - 28 * DAY;
+  c._store.signedPreKey.at = at;
+  await c._rotateSignedPreKeyWhenDue();
+  assert.equal(c._store.signedPreKey.at, at);
+});
+
+test('a phone rotates it every 27 days, a linked device never by itself', async () => {
   const c = signer();
   await c._rotateSignedPreKeyWhenDue();
   assert.equal(c.asked.length, 0, 'its month begins when it is first seen');

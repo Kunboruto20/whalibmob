@@ -73,6 +73,28 @@ The file must be in WebP format:
 wa> /sticker 919634847671 ./sticker.webp
 ```
 
+#### Sticker Pack, Round Video, View Once
+
+```sh
+# every .webp of a folder; cover.png or cover.webp in it is the pack's icon
+wa> /stickerpack 919634847671 ./cats My cats | Me
+
+wa> /ptv 919634847671 ./note.mp4
+
+# a photo, a video, a voice note or a text that opens once
+wa> /once 919634847671 ./photo.jpg only for you
+wa> /once 919634847671 the code is 1234
+```
+
+#### Event
+
+```sh
+wa> /event 120363000000000000@g.us Dinner | 2027-05-01 18:00 | end=2027-05-01 21:00 | place=Our place | call=video | remind=15
+
+# answer one: its id, and who sent it ("me" for your own)
+wa> /rsvp 120363000000000000@g.us 3EB0ABCDEF123456 919634847671 going 1
+```
+
 #### Send Poll (CLI)
 
 Separate the question from the options using `|`. At least two options are required. Optionally append `selectable=N` to limit how many options a voter may choose (0 = any):
@@ -1235,6 +1257,11 @@ Each step, with its output in full, is in [Linking WhatsApp Web from the CLI](li
 | `/ptt <jid> <file>` | Send a voice note (push-to-talk) |
 | `/doc <jid> <file> [name]` | Send a document |
 | `/sticker <jid> <file>` | Send a sticker (.webp) |
+| `/stickerpack <jid> <folder> <name> \| <publisher>` | Send the .webp files of a folder as a sticker pack |
+| `/ptv <jid> <file>` | Send a round video |
+| `/once <jid> <file\|text> [caption]` | Send a photo, video, voice note or text that opens once |
+| `/event <jid> <name> \| <start> [\| end=… \| about=… \| place=… \| call=video\|audio \| remind=<minutes> \| guests]` | Send an event |
+| `/rsvp <jid> <msgId> <sender\|me> going\|maybe\|no [guests]` | Answer an event |
 | `/poll <jid> <question> \| <opt1> \| <opt2> [selectable=N]` | Send a poll |
 | `/react <jid> <msgId> <emoji>\|remove [me\|sender]` | React to a message, or take it back. `me` for a message you sent; `sender` for whose it is in a group |
 | `/edit <jid> <msgId> <text>` | Edit a sent message |

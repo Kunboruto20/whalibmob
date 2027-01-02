@@ -1041,6 +1041,28 @@ O arquivo precisa estar no formato WebP:
 wa> /sticker 919634847671 ./sticker.webp
 ```
 
+#### Pacote de Figurinhas, Vídeo Redondo, Visualização Única
+
+```sh
+# todo .webp de uma pasta; cover.png ou cover.webp nela é o ícone do pacote
+wa> /stickerpack 919634847671 ./cats My cats | Me
+
+wa> /ptv 919634847671 ./note.mp4
+
+# uma foto, um vídeo, uma mensagem de voz ou um texto que abre uma vez
+wa> /once 919634847671 ./photo.jpg only for you
+wa> /once 919634847671 the code is 1234
+```
+
+#### Evento
+
+```sh
+wa> /event 120363000000000000@g.us Dinner | 2027-05-01 18:00 | end=2027-05-01 21:00 | place=Our place | call=video | remind=15
+
+# responder a um: o id dele e quem o enviou ("me" para um seu)
+wa> /rsvp 120363000000000000@g.us 3EB0ABCDEF123456 919634847671 going 1
+```
+
 #### Enviar Enquete (CLI)
 
 Separe a pergunta das opções usando `|`. São necessárias pelo menos duas opções. Opcionalmente acrescente `selectable=N` para limitar quantas opções cada votante pode escolher (0 = qualquer quantidade):
@@ -2191,6 +2213,11 @@ Cada passo, com a saída completa, está em [Vinculando o WhatsApp Web pela CLI]
 | `/ptt <jid> <file>` | Envia uma mensagem de voz (push-to-talk) |
 | `/doc <jid> <file> [name]` | Envia um documento |
 | `/sticker <jid> <file>` | Envia uma figurinha (.webp) |
+| `/stickerpack <jid> <folder> <name> \| <publisher>` | Envia os arquivos .webp de uma pasta como pacote de figurinhas |
+| `/ptv <jid> <file>` | Envia um vídeo redondo |
+| `/once <jid> <file\|text> [caption]` | Envia uma foto, um vídeo, uma mensagem de voz ou um texto que abre uma vez |
+| `/event <jid> <name> \| <start> [\| end=… \| about=… \| place=… \| call=video\|audio \| remind=<minutes> \| guests]` | Envia um evento |
+| `/rsvp <jid> <msgId> <sender\|me> going\|maybe\|no [guests]` | Responde a um evento |
 | `/poll <jid> <question> \| <opt1> \| <opt2> [selectable=N]` | Envia uma enquete |
 | `/react <jid> <msgId> <emoji>\|remove [me\|sender]` | Reage a uma mensagem, ou retira a reação. `me` para uma mensagem sua; `sender` para dizer de quem ela é em um grupo |
 | `/edit <jid> <msgId> <text>` | Edita uma mensagem enviada |
@@ -4313,7 +4340,7 @@ com as que esta sessão tem. Uma divergência ali é a falha que antes
 exigia registrar o número de novo para resolver.
 
 Uma sessão de telefone também entrega ao servidor uma nova **pré-chave assinada**
-cerca de uma vez por mês, e guarda as antigas, porque mensagens feitas com elas
+a cada 27 dias, e guarda as antigas, porque mensagens feitas com elas
 ainda podem estar a caminho. `await client.rotateSignedPreKey()` faz isso à mão,
 também num dispositivo vinculado. A chave com que as configurações são seladas é
 renovada do mesmo jeito: quando tem um mês, ou quando um dispositivo vinculado
@@ -4954,7 +4981,8 @@ O formato do objeto `decoded` por tipo de mensagem:
 
 // Event
 { type: 'event', name: string, description: string, location: { latitude, longitude, name, address } | null,
-  joinLink: string, startTime: number, endTime: number, isCanceled: boolean, extraGuestsAllowed: boolean }
+  joinLink: string, startTime: number, endTime: number, isCanceled: boolean, extraGuestsAllowed: boolean,
+  isScheduleCall: boolean, reminder: number | null /* segundos antes */ }
 
 // Album: how many photos and videos follow, each as a message of its own
 { type: 'album', expectedImageCount: number, expectedVideoCount: number }
@@ -5669,7 +5697,7 @@ Três marcadores dizem como a mensagem foi enviada, e ficam ausentes caso contr�
 
 | marcador | significado |
 |---|---|
-| `d.viewOnce` | enviada como visualização única — `ViewOnceMessage`, `ViewOnceMessageV2` ou a extensão V2 que um áudio de voz usa |
+| `d.viewOnce` | enviada como visualização única — `ViewOnceMessage`, `ViewOnceMessageV2`, a extensão V2 que um áudio de voz usa, ou uma marca na própria mensagem |
 | `d.ephemeral` | de uma conversa com mensagens temporárias ligadas |
 | `d.edited` | o novo texto de uma mensagem editada — o conteúdo é a mensagem `protocol` que o carrega |
 
@@ -5916,6 +5944,36 @@ await client.sendPollVote(jid, { id: poll.id, fromMe: true, encKey: poll.encKey 
 
 O voto é criptografado sob o segredo da enquete, por isso o `encKey` é obrigatório: não há como votar em uma enquete cuja mensagem você nunca recebeu. Em um grupo o voto cita o autor da enquete, e é por isso que `sender` é necessário para a enquete de outra pessoa.
 
+### Evento
+
+```js
+const { id, messageSecret } = await client.sendEvent('120363000000000000@g.us', {
+  name:        'Dinner',
+  startTime:   new Date('2027-05-01T18:00'),   // or seconds since 1970
+  endTime:     new Date('2027-05-01T21:00'),
+  description: 'Bring something sweet',
+  location:    { name: 'Our place', latitude: 44.43, longitude: 26.10 },
+  call:        'video',                        // makes a call link; or joinLink: 'https://…'
+  reminder:    900,                            // seconds before it starts
+  extraGuestsAllowed: true
+})
+
+// answer somebody else's event: 'going', 'not_going' or 'maybe'
+client.on('message', async (msg) => {
+  if (msg.decoded?.type !== 'event') return
+  await client.sendEventResponse(msg.chat, { id: msg.id, sender: msg.participant || msg.from }, 'going', { extraGuests: 1 })
+})
+
+// change an event of yours: give every detail again; canceled: true calls it off
+await client.editEvent('120363000000000000@g.us', { id }, {
+  name: 'Dinner', startTime: new Date('2027-05-01T19:00'), canceled: false
+})
+```
+
+As respostas são seladas sob o segredo do evento. O cliente guarda o segredo de
+todo evento que envia ou recebe, então `client.decryptEventResponse(msg)` as abre
+sem ele; `messageSecret` está ali para quem guarda o seu próprio.
+
 ### Fixar uma Mensagem
 
 ```js
@@ -5976,7 +6034,7 @@ await client.sendRawMessage(jid, messageBytes, { type: 'media', mediaType: 'imag
 await client.sendRawMessage(jid, messageBytes, { type: 'poll', pollType: 'creation' })
 ```
 
-As opções descrevem o que a stanza diz às claras, que o servidor lê sem descriptografar nada: `type` (`text`, `media`, `poll`, `reaction`), `mediaType` para mídia (`image`, `video`, `audio`, `ptt`, `document`, `sticker`, `gif`, `vcard`…), `pollType`, `edit` (`'1'` edição, `'2'` fixação, `'7'` revogação, `'8'` revogação por admin) e `hide` (não mostrar nada se não puder ser descriptografada). Uma mensagem que diz uma coisa na stanza e outra por dentro pode ser descartada pelo destinatário, então faça as duas coincidirem.
+As opções descrevem o que a stanza diz às claras, que o servidor lê sem descriptografar nada: `type` (`text`, `media`, `poll`, `event`, `reaction`), `mediaType` para mídia (`image`, `video`, `audio`, `ptt`, `document`, `sticker`, `gif`, `vcard`…), `pollType`, `eventType`, `edit` (`'1'` edição, `'2'` fixação, `'7'` revogação, `'8'` revogação por admin) e `hide` (não mostrar nada se não puder ser descriptografada). Uma mensagem que diz uma coisa na stanza e outra por dentro pode ser descartada pelo destinatário, então faça as duas coincidirem.
 
 ### Nós Extras na Stanza (`additionalNodes`)
 
@@ -6177,6 +6235,15 @@ await client.sendVideo('919634847671', './clip.mp4', { caption: 'Watch this' })
 await client.sendVideo('919634847671', './clip.mp4', { gifPlayback: true })
 ```
 
+### Vídeo Redondo
+
+```js
+await client.sendVideo(jid, './note.mp4', { ptv: true })
+```
+
+O arquivo vai como está: faça-o quadrado e com no máximo um minuto. Ele não tem
+legenda e não pode ser de visualização única.
+
 ### Mensagem de Áudio
 
 ```js
@@ -6206,6 +6273,38 @@ await client.sendDocument('919634847671', './report.pdf', {
 ```js
 await client.sendSticker('919634847671', './sticker.webp')
 ```
+
+### Pacote de Figurinhas
+
+```js
+await client.sendStickerPack(jid, {
+  name:      'Cats',
+  publisher: 'Me',
+  cover:     './cover.png',        // PNG or WebP; the first sticker when left out
+  stickers: [
+    { data: './one.webp', emojis: ['😺'], label: 'a cat waving' },
+    './two.webp'
+  ]
+})
+```
+
+Um pacote tem de 1 a 60 arquivos WebP de no máximo 1 MB cada, com até 3 emojis. A
+imagem mostrada na conversa é feita da capa: um PNG sempre funciona, um WebP
+precisa de `ffmpeg` ou `sharp`. Sem ela o pacote vai sem imagem.
+
+### Visualização Única
+
+```js
+await client.sendImage(jid, './photo.jpg', { viewOnce: true })
+await client.sendVideo(jid, './clip.mp4',  { viewOnce: true })
+await client.sendAudio(jid, './voice.ogg', { viewOnce: true, ptt: true })   // voice notes only
+await client.sendText(jid, 'read me once', { viewOnce: true })
+```
+
+Nenhuma prévia vai na mensagem, porque ela mostraria o que só pode ser aberto uma
+vez. O servidor também é avisado e não entrega o conteúdo a dispositivos
+vinculados: o destinatário abre no telefone. Texto só aparece assim em aplicativos
+mais novos.
 
 ## Status / Stories
 

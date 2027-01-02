@@ -218,8 +218,8 @@ digest** and compares the identity key and signed pre-key it is being served
 against the ones this session holds. A mismatch there is the failure that used
 to need the number registering again to clear.
 
-A phone session also gives the server a new **signed pre-key** about once a
-month, and keeps the old ones, since messages made with them can still be on
+A phone session also gives the server a new **signed pre-key** every 27 days,
+and keeps the old ones, since messages made with them can still be on
 their way. `await client.rotateSignedPreKey()` does it by hand, on a linked
 device too. The key its settings are sealed with is renewed the same way: when
 it is a month old, or when a linked device it was given to is gone, the next

@@ -67,6 +67,7 @@ const { defaultBaseDir, sessionDirFor, storeFileFor, webStoreFileFor,
 const LinkCli = require('./lib/cli/linkCommands');
 const InteractiveCli = require('./lib/cli/interactiveCommands');
 const FlashCall = require('./lib/cli/flashCall');
+const MoreCli = require('./lib/cli/moreCommands');
 
 // ─── Wire trace implementation
 // ──────────────────────────────────────────────── Everything below is CLI-only
@@ -734,6 +735,9 @@ const HELP = `
     /ptt      <jid> <file>                    send voice note
     /doc      <jid> <file> [name]             send document
     /sticker  <jid> <file>                    send sticker (.webp)
+    /stickerpack <jid> <folder> <name> | <publisher>  send a folder of .webp files as a sticker pack
+    /ptv      <jid> <file>                    send a round video
+    /once     <jid> <file|text> [caption]     a photo, video, voice note or text that opens once
     /react    <jid> <msgId> <emoji>|remove [me|sender]  react to a message, or take it back
     /edit     <jid> <msgId> <text>            edit a sent message
     /delete   <jid> <msgId> [all [sender]]    delete message (all: for everyone; sender: as group admin)
@@ -741,6 +745,8 @@ const HELP = `
     /status   image|video|audio <file> [caption]  post a media Status/Story
     /forward  <jid> <text|msgObj>             forward text (or decoded msg) with forwarded flag
     /poll     <jid> <question> | <opt1> | <opt2> [selectable=N]  send a poll
+    /event    <jid> <name> | <start> [| end=… | about=… | place=… | call=video|audio | remind=<minutes> | guests]  send an event
+    /rsvp     <jid> <msgId> <sender|me> going|maybe|no [guests]  answer an event
     /location <jid> <lat> <lon> [name] [| address]              send a location pin
     /vcard    <jid> <name> <vcard-string>                        send a contact card (\\n in the vCard starts a new line)
 
@@ -3402,7 +3408,12 @@ async function handleLine(line) {
       // ── unknown ────────────────────────────────────────────────────────────
 
       default:
-        if (line.startsWith('/')) {
+        if (MoreCli.COMMANDS[cmd]) {
+          requireConn();
+          const done = await MoreCli.runCommand(line, { client: _client, toJid: normalizeJid });
+          if (done.usage) fail('usage: ' + done.usage);
+          else done.lines.forEach(l => out(l));
+        } else if (line.startsWith('/')) {
           fail('unknown command: ' + cmd + '  — type /help');
         } else {
           fail('use /send <jid> <text> to send a message, or /help for all commands');

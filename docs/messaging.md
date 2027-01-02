@@ -116,7 +116,7 @@ Three flags say how the message was sent, and are absent otherwise:
 
 | flag | meaning |
 |---|---|
-| `d.viewOnce` | sent as view-once — `ViewOnceMessage`, `ViewOnceMessageV2` or the V2 extension a voice note uses |
+| `d.viewOnce` | sent as view-once — `ViewOnceMessage`, `ViewOnceMessageV2`, the V2 extension a voice note uses, or a mark on the message itself |
 | `d.ephemeral` | from a chat with disappearing messages on |
 | `d.edited` | the new text of an edited message — the payload is the `protocol` message carrying it |
 
@@ -365,6 +365,36 @@ await client.sendPollVote(jid, { id: poll.id, fromMe: true, encKey: poll.encKey 
 
 The vote is encrypted under the poll's secret, so `encKey` is required: there is no way to vote on a poll whose message you never received. In a group the vote names the poll's author, which is why `sender` is needed for somebody else's poll.
 
+### Event
+
+```js
+const { id, messageSecret } = await client.sendEvent('120363000000000000@g.us', {
+  name:        'Dinner',
+  startTime:   new Date('2027-05-01T18:00'),   // or seconds since 1970
+  endTime:     new Date('2027-05-01T21:00'),
+  description: 'Bring something sweet',
+  location:    { name: 'Our place', latitude: 44.43, longitude: 26.10 },
+  call:        'video',                        // makes a call link; or joinLink: 'https://…'
+  reminder:    900,                            // seconds before it starts
+  extraGuestsAllowed: true
+})
+
+// answer somebody else's event: 'going', 'not_going' or 'maybe'
+client.on('message', async (msg) => {
+  if (msg.decoded?.type !== 'event') return
+  await client.sendEventResponse(msg.chat, { id: msg.id, sender: msg.participant || msg.from }, 'going', { extraGuests: 1 })
+})
+
+// change an event of yours: give every detail again; canceled: true calls it off
+await client.editEvent('120363000000000000@g.us', { id }, {
+  name: 'Dinner', startTime: new Date('2027-05-01T19:00'), canceled: false
+})
+```
+
+The answers are sealed under the event's secret. The client keeps the secret of
+every event it sends or receives, so `client.decryptEventResponse(msg)` opens
+them without it; `messageSecret` is there for whoever keeps their own.
+
 ### Pin a Message
 
 ```js
@@ -425,7 +455,7 @@ await client.sendRawMessage(jid, messageBytes, { type: 'media', mediaType: 'imag
 await client.sendRawMessage(jid, messageBytes, { type: 'poll', pollType: 'creation' })
 ```
 
-The options describe what the stanza says in the clear, which the server reads without decrypting anything: `type` (`text`, `media`, `poll`, `reaction`), `mediaType` for media (`image`, `video`, `audio`, `ptt`, `document`, `sticker`, `gif`, `vcard`…), `pollType`, `edit` (`'1'` edit, `'2'` pin, `'7'` revoke, `'8'` admin revoke) and `hide` (show nothing if it cannot be decrypted). A message that says one thing in the stanza and another inside may be dropped by the recipient, so set them to match.
+The options describe what the stanza says in the clear, which the server reads without decrypting anything: `type` (`text`, `media`, `poll`, `event`, `reaction`), `mediaType` for media (`image`, `video`, `audio`, `ptt`, `document`, `sticker`, `gif`, `vcard`…), `pollType`, `eventType`, `edit` (`'1'` edit, `'2'` pin, `'7'` revoke, `'8'` admin revoke) and `hide` (show nothing if it cannot be decrypted). A message that says one thing in the stanza and another inside may be dropped by the recipient, so set them to match.
 
 ### Extra Stanza Nodes (`additionalNodes`)
 
@@ -584,6 +614,15 @@ await client.sendVideo('919634847671', './clip.mp4', { caption: 'Watch this' })
 await client.sendVideo('919634847671', './clip.mp4', { gifPlayback: true })
 ```
 
+### Round Video
+
+```js
+await client.sendVideo(jid, './note.mp4', { ptv: true })
+```
+
+The file is sent as it is: make it square and at most a minute long. It has no
+caption and cannot be view once.
+
 ### Audio Message
 
 ```js
@@ -613,6 +652,37 @@ await client.sendDocument('919634847671', './report.pdf', {
 ```js
 await client.sendSticker('919634847671', './sticker.webp')
 ```
+
+### Sticker Pack
+
+```js
+await client.sendStickerPack(jid, {
+  name:      'Cats',
+  publisher: 'Me',
+  cover:     './cover.png',        // PNG or WebP; the first sticker when left out
+  stickers: [
+    { data: './one.webp', emojis: ['😺'], label: 'a cat waving' },
+    './two.webp'
+  ]
+})
+```
+
+A pack holds 1 to 60 WebP files of at most 1 MB each, with up to 3 emojis. The
+picture shown in the chat is made from the cover: a PNG always works, a WebP
+needs `ffmpeg` or `sharp`. Without it the pack is sent without a picture.
+
+### View Once
+
+```js
+await client.sendImage(jid, './photo.jpg', { viewOnce: true })
+await client.sendVideo(jid, './clip.mp4',  { viewOnce: true })
+await client.sendAudio(jid, './voice.ogg', { viewOnce: true, ptt: true })   // voice notes only
+await client.sendText(jid, 'read me once', { viewOnce: true })
+```
+
+No preview is put in the message, since it would show what may be opened only
+once. The server is told too, and holds the content back from linked devices:
+the recipient opens it on the phone. Text is shown this way only by newer apps.
 
 ## Status / Stories
 
