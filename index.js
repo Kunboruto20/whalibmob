@@ -11,7 +11,7 @@ const PrimaryLinkStore = require('./lib/PrimaryLinkStore');
 const PrimaryBootstrap = require('./lib/PrimaryBootstrap');
 const { parseWhatsAppWebPublicProof } = require('./lib/WhatsAppWebProof');
 const { createNewStore, saveStore, loadStore, toSixParts, fromSixParts, storeToJson, storeFromJson } = require('./lib/Store');
-const { checkIfRegistered, requestSmsCode, verifyCode } = require('./lib/Registration');
+const { checkIfRegistered, requestSmsCode, verifyCode, resetTwoFactorPin } = require('./lib/Registration');
 const { SignalProtocol } = require('./lib/signal/SignalProtocol');
 const WAM = require('./lib/WAM');
 const { SignalStore } = require('./lib/signal/SignalStore');
@@ -103,6 +103,7 @@ const { copySession, compareSessions } = StoreMigrate;
 
 const Client           = require('./lib/Client');
 const Registration     = require('./lib/Registration');
+const RegistrationSteps = require('./lib/RegistrationSteps');
 const Store            = require('./lib/Store');
 const WebStore         = require('./lib/WebStore');
 const DeviceConfig     = require('./lib/DeviceConfig');
@@ -248,6 +249,7 @@ module.exports = {
   checkIfRegistered,
   requestSmsCode,
   verifyCode,
+  resetTwoFactorPin,
   receivePushCode,
   supportsPush,
   assertRegistrationKeys,
@@ -370,6 +372,7 @@ module.exports = {
   // Registration, sessions and the device a session presents itself as
   Client,
   Registration,
+  RegistrationSteps,
   Store,
   WebStore,
   DeviceConfig,

@@ -1873,6 +1873,8 @@ export declare class WhalibmobClient extends EventEmitter {
   static requestCode(storeOrPhone: WhalibmobStore | string, method?: CodeMethod, opts?: RegistrationOptions & { sessionDir?: string }): Promise<RegistrationResult>;
   /** `verifyCode(store, code, opts)`. Takes a session, not a phone number. */
   static confirmCode(storeOrPhone: WhalibmobStore | string, code: string, opts?: RegistrationOptions & { sessionDir?: string }): Promise<RegistrationResult>;
+  /** `resetTwoFactorPin(store, opts)`: take a forgotten two-step PIN off the account. */
+  static resetPin(storeOrPhone: WhalibmobStore | string, opts?: PinResetOptions & { sessionDir?: string }): Promise<RegistrationResult>;
   /** The terms notice checked, and accepted if outstanding, on the first connect. */
   static readonly FIRST_LOGIN_TOS_NOTICE: string;
 
@@ -2407,6 +2409,8 @@ export interface RegistrationResult {
   store?: WhalibmobStore;
   canonicalPhoneNumber?: string;
   typedPhoneNumber?: string;
+  /** From `requestSmsCode`: no code is needed any more, the number is registered. */
+  verified?: boolean;
   [key: string]: any;
 }
 
@@ -2415,14 +2419,52 @@ export interface RegistrationOptions {
   name?: string;
   /** Called when the server answers with a CAPTCHA. Return the answer, or `null` to give up. */
   solveCaptcha?: (challenge: { image: Buffer | null; audio: Buffer | null }) => Promise<string | null>;
-  /** Called when the account has two-step verification on. Return the six-digit PIN. */
-  twoFactorPin?: () => Promise<string | null>;
+  /**
+   * Called when the account has two-step verification on. Return the six-digit
+   * PIN, or `{ reset: true }` to take a forgotten one off once `info.reset` is `ready`.
+   */
+  twoFactorPin?: (info?: { reset: PinResetState }) => Promise<string | { reset: true } | null>;
+  /** The owner's date of birth, `YYYY-MM-DD`, when WhatsApp asks for it. */
+  dateOfBirth?: string | Date | ((info: { response: RegistrationResult }) => Promise<string | Date | null>);
+  /** Any other consent: return the fields to answer with, or `null` to stop. */
+  consent?: (ask: { pending: string | null; reason: string; consentId?: any; consentVersion?: any; jurisdiction: string | null; ageSource: string | null; response: RegistrationResult }) => Promise<Record<string, string | number> | null>;
+  /**
+   * Called after WhatsApp wanted a code by another way and it was asked for.
+   * Without it `verifyCode` throws with `err.codeRequested` and `err.method`.
+   */
+  nextCode?: (ask: { method: CodeMethod; reason: string; response: RegistrationResult }) => Promise<string | null>;
+  /** A number in use on another phone: wait for a yes there (`device`, default) or ask for a second code. */
+  accountDefence?: 'device' | 'code';
+  /** How long the old phone is waited for. Default 10 minutes. */
+  confirmTimeoutMs?: number;
   onProgress?: (line: string) => void;
   [key: string]: any;
 }
 
+/** What is known about resetting a forgotten two-step PIN. */
+export interface PinResetState {
+  state: 'unknown' | 'not_allowed' | 'wait' | 'ready' | 'expired';
+  waitMs: number | null;
+  /** What the reset costs, in the server's word: `offline` or `full`. */
+  type: string | null;
+  method: string | null;
+}
+
+export interface PinResetOptions extends RegistrationOptions {
+  /** The word sent as `reset`; the server's own `reset_method` by default, else `wipe`. */
+  mode?: string;
+  /** Ask even before the wait WhatsApp gave is over. */
+  force?: boolean;
+}
+
 export declare function requestSmsCode(store: WhalibmobStore, method?: CodeMethod, opts?: RegistrationOptions): Promise<RegistrationResult>;
 export declare function verifyCode(store: WhalibmobStore, code: string, opts?: RegistrationOptions): Promise<RegistrationResult>;
+/**
+ * Take a forgotten two-step PIN off the account, after the wait WhatsApp gave
+ * with the answer that asked for it. `result.login` says the number is registered.
+ * Messages still waiting for the account can be lost.
+ */
+export declare function resetTwoFactorPin(store: WhalibmobStore, opts?: PinResetOptions): Promise<RegistrationResult>;
 export declare function checkIfRegistered(store: WhalibmobStore): Promise<RegistrationResult>;
 
 export interface NumberStatusResult {
@@ -3025,6 +3067,7 @@ export declare const Image: LibModule & {
 /** Registration, sessions, and the device a session presents itself as. */
 export declare const Client: LibModule;
 export declare const Registration: LibModule;
+export declare const RegistrationSteps: LibModule;
 export declare const Store: LibModule;
 export declare const WebStore: LibModule;
 export declare const DeviceConfig: LibModule;

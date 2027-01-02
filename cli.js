@@ -48,6 +48,7 @@ const {
   checkNumberStatus,
   requestSmsCode,
   verifyCode,
+  resetTwoFactorPin,
   assertRegistrationKeys,
   fetchWaVersion,
   getDeviceConfig,
@@ -57,6 +58,7 @@ const {
 } = require('./lib/Client');
 
 const { isFlashCaller } = require('./lib/Registration');
+const { inWords: waitInWords } = require('./lib/RegistrationSteps');
 const { assertMeId, initAuthCreds } = require('./lib/auth-utils');
 const { defaultBaseDir, sessionDirFor, storeFileFor, webStoreFileFor,
         listSessions, migrateSession, isLegacyLayout } = require('./lib/SessionPaths');
@@ -859,6 +861,7 @@ const HELP = `
     /reg code    <phone> [sms|voice|wa_old|flash|email_otp]  request verification code
     /reg push    <phone> [sms|voice]                  request code and receive it over push
     /reg confirm <phone> <code>                       complete registration
+    /reg reset-pin <phone>                            take a forgotten two-step PIN off the account
                add --name "Your Name" to code, push or confirm to set the display name
 
   Connection
@@ -1264,13 +1267,81 @@ function registrationPrompts() {
       return answer || null;
     },
 
-    async twoFactorPin() {
+    async twoFactorPin(info) {
+      const reset = (info && info.reset) || { state: 'unknown' };
       out('');
       out('  this number has two-step verification switched on');
+      if (reset.state === 'ready') out('  forgotten: type  reset  to take the PIN off the account (messages still waiting for it can be lost)');
+      if (reset.state === 'wait')  out('  forgotten: WhatsApp allows a reset in ' + waitInWords(reset.waitMs) + ' — then run  /reg reset-pin <phone>');
       const pin = await prompt('  six-digit PIN:  ');
+      if (/^reset$/i.test(pin || '') && reset.state === 'ready') return { reset: true };
       return pin || null;
+    },
+
+    async dateOfBirth() {
+      out('');
+      out('  WhatsApp asks for your date of birth before it finishes this registration');
+      const date = await prompt('  date of birth (YYYY-MM-DD):  ');
+      return date || null;
+    },
+
+    async nextCode({ method }) {
+      if (!process.stdin.isTTY) return null;
+      out('  the new code comes by ' + method);
+      if (method === 'flash') out('  type the whole number that called');
+      const code = await prompt('  new code (enter alone to do it later):  ');
+      return code || null;
     }
   };
+}
+
+// Confirm a code and file the session. A refusal is saved as well: it can say
+// which way the next code comes, or when a forgotten PIN can be reset.
+async function confirmAndSave(store, ph, opts, run) {
+  let r;
+  try { r = await run(Object.assign(registrationPrompts(), { onProgress: out }, opts)); }
+  catch (e) {
+    sessionDirFor(_sessDir, ph, { create: true });
+    saveStore(store, storeFileFor(_sessDir, ph));
+    throw e;
+  }
+  return r;
+}
+
+// File a session WhatsApp accepted, under the number it gave back: that can
+// differ from the one typed. Returns the number and the file.
+async function saveRegistered(store, ph, r) {
+  const finalStore = (r && r.store) || store;
+  finalStore.registered  = true;
+  finalStore.codePending = false;
+  const savedPhone = String(finalStore.phoneNumber || ph);
+  sessionDirFor(_sessDir, savedPhone, { create: true });
+  const savedFile  = storeFileFor(_sessDir, savedPhone);
+  saveStore(finalStore, savedFile);
+  await startMessageStoreAtRegistration(finalStore, savedPhone);
+  if (r && r.canonicalPhoneNumber) {
+    out('note: WhatsApp knows this account as +' + r.canonicalPhoneNumber +
+        ', not +' + r.typedPhoneNumber);
+    out('      the session is saved under that number');
+  }
+  out('registered  session saved to ' + savedFile);
+  return { savedPhone, finalStore };
+}
+
+// The forgotten PIN, from the shell and from the command line.
+async function resetPinFor(ph, opts) {
+  const store = loadStore(storeFileFor(_sessDir, ph));
+  if (!store) throw new Boom('no session for +' + ph + ' — request a code and confirm it first', { statusCode: 404 });
+  const r = await confirmAndSave(store, ph, opts, o => resetTwoFactorPin(store, o));
+  if (r && r.login) {
+    out('the PIN is off');
+    const { savedPhone } = await saveRegistered(store, ph, r);
+    out('now run: /connect ' + savedPhone);
+  } else {
+    saveStore(store, storeFileFor(_sessDir, ph));
+    out('  status  ' + (r && r.status));
+    out('  WhatsApp took the request; confirm a new code to finish');
+  }
 }
 
 // Link as a companion device.
@@ -3010,7 +3081,12 @@ async function handleLine(line) {
           const codeOpts = { onProgress: out, name: regName };
           if (regName) out('  registering as "' + (store.name || regName) + '"');
           const calls = method === 'flash' ? await FlashCall.readCalls() : null;
-          const r = await requestSmsCode(store, method, codeOpts);
+          const r = await confirmAndSave(store, ph, codeOpts, o => requestSmsCode(store, method, o));
+          if (r && r.verified) {
+            const { savedPhone } = await saveRegistered(store, ph, r);
+            out('now run: /connect ' + savedPhone);
+            break;
+          }
           store.codePending = true;
           saveStore(store, sessFile);
           out('  status  ' + (r && r.status));
@@ -3026,25 +3102,9 @@ async function handleLine(line) {
           const file  = storeFileFor(_sessDir, ph);
           const store = loadStore(file) || initAuthCreds(ph, { name: regName });
           out('verifying...');
-          const r = await verifyCode(store, code,
-            Object.assign(registrationPrompts(), { onProgress: out, name: regName }));
+          const r = await confirmAndSave(store, ph, { name: regName }, o => verifyCode(store, code, o));
           if (r && (r.status === 'ok' || r.status === 'sent' || r.status === 'verified')) {
-            sessionDirFor(_sessDir, ph, { create: true });
-            const finalStore = r.store || store;
-            finalStore.registered  = true;
-            finalStore.codePending = false;
-            // Save under the number WhatsApp filed the account as, not the one
-            // that was typed — they differ often enough to matter.
-            const savedPhone = String(finalStore.phoneNumber || ph);
-            const savedFile  = storeFileFor(_sessDir, savedPhone);
-            saveStore(finalStore, savedFile);
-            await startMessageStoreAtRegistration(finalStore, savedPhone);
-            if (r.canonicalPhoneNumber) {
-              out('note: WhatsApp knows this account as +' + r.canonicalPhoneNumber +
-                  ', not +' + r.typedPhoneNumber);
-              out('      the session is saved under that number');
-            }
-            out('registered  session saved to ' + savedFile);
+            const { savedPhone, finalStore } = await saveRegistered(store, ph, r);
             if (finalStore.name && finalStore.name !== 'User') {
               out('  name        ' + finalStore.name + '  (announced on every connect)');
             } else {
@@ -3054,6 +3114,17 @@ async function handleLine(line) {
           } else {
             fail('verification failed  ' + JSON.stringify(r));
           }
+        }
+        else if (sub === 'reset-pin') {
+          const ph = normalizePhone(p[2]);
+          if (!ph) {
+            fail('usage: /reg reset-pin <phone>');
+            out('  takes a forgotten two-step PIN off the account, once the wait WhatsApp');
+            out('  gave is over. Messages still waiting for the account can be lost.');
+            break;
+          }
+          out('resetting the two-step PIN of +' + ph + '...');
+          await resetPinFor(ph, { name: regName });
         }
         else if (sub === 'push') {
           // Full push flow: open the MCS listener, request the code, and wait
@@ -3123,7 +3194,12 @@ async function handleLine(line) {
           }
 
           out('requesting ' + method + ' code for +' + ph + '...');
-          const r = await requestSmsCode(store, method, { onProgress: out, name: regName });
+          const r = await confirmAndSave(store, ph, { name: regName }, o => requestSmsCode(store, method, o));
+          if (r && r.verified) {
+            const { savedPhone } = await saveRegistered(store, ph, r);
+            out('now run: /connect ' + savedPhone);
+            break;
+          }
           store.codePending = true;
           saveStore(store, sessFile);
           out('  status  ' + (r && r.status));
@@ -3137,8 +3213,7 @@ async function handleLine(line) {
             break;
           }
           out('code received over push: ' + code + ' — confirming...');
-          const v = await verifyCode(store, code,
-            Object.assign(registrationPrompts(), { onProgress: out, name: regName }));
+          const v = await confirmAndSave(store, ph, { name: regName }, o => verifyCode(store, code, o));
           if (v && (v.status === 'ok' || v.status === 'sent' || v.status === 'verified')) {
             const finalStore = v.store || store;
             finalStore.registered = true; finalStore.codePending = false;
@@ -3152,7 +3227,7 @@ async function handleLine(line) {
           }
         }
         else {
-          fail('usage: /reg check|code|push|confirm ...');
+          fail('usage: /reg check|code|push|confirm|reset-pin ...');
         }
         break;
       }
@@ -3402,6 +3477,7 @@ usage:
   wa listen  <phone>                        connect and listen (stay-alive)
   wa registration --request-code <phone> [--name "Your Name"]
   wa registration --register <phone> --code <code> [--name "Your Name"]
+  wa registration --reset-pin <phone>   take a forgotten two-step PIN off the account
   wa registration --check <phone>
                                             (wa reg is short for wa registration)
   wa apk-material <base.apk> [split.apk ...]  read the Android token material
@@ -3802,7 +3878,13 @@ async function main() {
         const codeOpts = { onProgress: out, name: regName };
         if (regName) out('  registering as "' + (store.name || regName) + '"');
         const calls = method === 'flash' ? await FlashCall.readCalls() : null;
-        const r = await requestSmsCode(store, method, codeOpts);
+        const r = await confirmAndSave(store, ph, codeOpts, o => requestSmsCode(store, method, o));
+        if (r && r.verified) {
+          const { savedPhone } = await saveRegistered(store, ph, r);
+          out('\nstaying in shell — type /connect ' + savedPhone + ' to start chatting');
+          openShell(); _rl.prompt();
+          return;
+        }
         store.codePending = true;
         saveStore(store, sessFile);
         out('  status  ' + (r && r.status));
@@ -3828,25 +3910,9 @@ async function main() {
       const store = loadStore(file) || initAuthCreds(ph, { name: regName });
       out('verifying code for +' + ph + '...');
       try {
-        const r = await verifyCode(store, code,
-          Object.assign(registrationPrompts(), { onProgress: out, name: regName }));
+        const r = await confirmAndSave(store, ph, { name: regName }, o => verifyCode(store, code, o));
         if (r && (r.status === 'ok' || r.status === 'sent' || r.status === 'verified')) {
-          if (!fs.existsSync(_sessDir)) fs.mkdirSync(_sessDir, { recursive: true });
-          const finalStore = r.store || store;
-          finalStore.registered  = true;
-          finalStore.codePending = false;
-          // The account can come back filed under a different form of the
-          // number, and that is the one the session belongs to.
-          const savedPhone = String(finalStore.phoneNumber || ph);
-          sessionDirFor(_sessDir, savedPhone, { create: true });
-          const savedFile  = storeFileFor(_sessDir, savedPhone);
-          saveStore(finalStore, savedFile);
-          await startMessageStoreAtRegistration(finalStore, savedPhone);
-          if (r.canonicalPhoneNumber) {
-            out('note: WhatsApp knows this account as +' + r.canonicalPhoneNumber +
-                ', not +' + r.typedPhoneNumber);
-          }
-          out('registered  session saved to ' + savedFile);
+          const { savedPhone } = await saveRegistered(store, ph, r);
           out('run: wa connect ' + savedPhone);
           ph = savedPhone;
         } else {
@@ -3858,7 +3924,17 @@ async function main() {
       return;
     }
 
-    fail('specify --check, --request-code, or --register');
+    if (flags['reset-pin'] !== undefined) {
+      const ph = normalizePhone(flags['reset-pin'] !== true ? String(flags['reset-pin']) : rawPhone);
+      if (!ph) { fail('phone number required'); process.exit(1); }
+      out('resetting the two-step PIN of +' + ph + '...');
+      try { await resetPinFor(ph, {}); } catch (e) { fail(e.message); }
+      out('\nstaying in shell — type /help for commands');
+      openShell(); _rl.prompt();
+      return;
+    }
+
+    fail('specify --check, --request-code, --register or --reset-pin');
     process.exit(1);
     return;
   }

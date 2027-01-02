@@ -2556,13 +2556,45 @@ const result = await verifyCode(store, '123456', {
 
   // The six-digit PIN set on the phone under
   // Settings → Account → Two-step verification.
-  async twoFactorPin() {
+  async twoFactorPin({ reset }) {
+    return await askTheUser()
+  },
+
+  // YYYY-MM-DD, when WhatsApp asks for the owner's age.
+  async dateOfBirth() {
+    return await askTheUser()
+  },
+
+  // WhatsApp wanted a code by another way, and it was asked for.
+  async nextCode({ method }) {
     return await askTheUser()
   }
 })
 ```
 
-Os dois são opcionais e os dois continuam funcionando quando omitidos — você recebe um erro nomeando o que foi pedido, em vez de uma falha silenciosa, com os blobs do CAPTCHA anexados em `err.captcha`. Uma resposta errada de CAPTCHA é respondida com outro CAPTCHA, então o `solveCaptcha` pode ser chamado várias vezes. A CLI pergunta pelos dois, gravando a imagem em um arquivo temporário primeiro.
+Os dois são opcionais e os dois continuam funcionando quando omitidos — você recebe um erro nomeando o que foi pedido, em vez de uma falha silenciosa, com os blobs do CAPTCHA anexados em `err.captcha`. Uma resposta errada de CAPTCHA é respondida com outro CAPTCHA, então o `solveCaptcha` pode ser chamado várias vezes. A CLI pergunta por todos, gravando a imagem em um arquivo temporário primeiro.
+
+O que mais o servidor pode querer, e o que acontece então:
+
+| A resposta | O que o whalibmob faz |
+|---|---|
+| O número está em uso em outro celular (`device_confirm_or_second_code`) | O WhatsApp mostra um aviso naquele celular. O whalibmob espera pelo sim dado lá, 10 minutos por padrão (`confirmTimeoutMs`). `accountDefence: 'code'` pede um segundo código em vez disso. |
+| Outro caminho para o código (`next_method`, `sms_required`, `second_code`) | Pede por esse caminho. O `requestSmsCode` muda sozinho; depois de um código enviado, `nextCode` é chamado, e sem ele você recebe um erro com `err.codeRequested` e `err.method`: confirme o novo código quando ele chegar. |
+| Uma data de nascimento (`consent`, pending `dob`) | É enviada sozinha, sem o código. Informe a verdadeira: o WhatsApp pode encerrar uma conta por causa da idade. |
+| Outro consentimento | `consent({ pending, consentId, consentVersion })` devolve os campos da resposta. |
+
+O `requestSmsCode` pode voltar com `verified: true`: o número foi registrado pelo PIN ou pelo celular antigo, e nenhum código vem depois.
+
+**Um PIN esquecido.** A resposta que pede o PIN também diz quando ele pode ser tirado da conta. Isso fica guardado na sessão, e quando a espera acaba:
+
+```js
+const { resetTwoFactorPin } = require('whalibmob')
+
+const result = await resetTwoFactorPin(store)     // or: WhalibmobClient.resetPin(phone, { sessionDir })
+if (result.login) { store.registered = true; saveStore(store, storeFileFor(sessDir, store.phoneNumber)) }
+```
+
+Na CLI é `wa registration --reset-pin <phone>`, ou `reset` digitado na pergunta do PIN. Cedo demais, ela diz quanto falta. Mensagens que ainda esperam pela conta podem se perder, então nada faz isso sozinho.
 
 > [!NOTE]
 > O registro reporta as telas pelas quais passa ao `/client_log` do WhatsApp, do jeito que os clientes de celular fazem — um cliente que registra em silêncio total faz algo que nenhuma instalação real faz. É "dispare e esqueça" e toda falha é engolida, então isso nunca pode derrubar um registro. Defina `WA_FUNNEL_LOG=0` para não enviar nada disso.
